@@ -1,6 +1,7 @@
-# Python cache
+# Python cache & virtualenv
 __pycache__/
 *.pyc
+.venv/
 
 # Môi trường & biến bảo mật
 .env
