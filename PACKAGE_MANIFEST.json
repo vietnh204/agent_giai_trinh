@@ -1,0 +1,247 @@
+{
+  "package": "Mentee_AI_GiaiTrinh_Starter_20261102",
+  "synthetic_only": true,
+  "note": "Hashes cover files at packaging time; local edits will change hashes. Manifest does not hash itself.",
+  "files": [
+    {
+      "path": ".gitignore",
+      "bytes": 109,
+      "sha256": "aa669ca8b555caa40a08a06067807fc54f287dde4422e959b7dcf51c64ba892d"
+    },
+    {
+      "path": "backend/__init__.py",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "backend/baseline.py",
+      "bytes": 5778,
+      "sha256": "e5cae7b83f57a7f60225fab94d1557fb9971482023de2c30dfc0a697fe520a1f"
+    },
+    {
+      "path": "data/synthetic/case_splits.json",
+      "bytes": 319,
+      "sha256": "eeafbe795e6bd932ca252f21d89d3193ff8d64e00fef422001c52cdf1af0e0a2"
+    },
+    {
+      "path": "data/synthetic/cases.jsonl",
+      "bytes": 6385,
+      "sha256": "ede99b82ba10e61b0a67e5a48b4856af40dcfb1722b78993201032c7079a00b4"
+    },
+    {
+      "path": "data/synthetic/events.jsonl",
+      "bytes": 4250,
+      "sha256": "db06c2a9bbf14a3aa58c1cf1f2968e77261d7c12e9cc93300cc5dd010d1c355d"
+    },
+    {
+      "path": "data/synthetic/evidence/DEMO_E005.png",
+      "bytes": 27185,
+      "sha256": "1a8ee23b91a798c7b658a126eeaf37d5c054605e09869700cc0293e116ae7fba"
+    },
+    {
+      "path": "data/synthetic/evidence/DEMO_E007.png",
+      "bytes": 56192,
+      "sha256": "3d8c0150e72258a8e19daf9122028f728c2c8783e8816f54000309c2c6e03421"
+    },
+    {
+      "path": "data/synthetic/evidence/DEMO_E010.png",
+      "bytes": 28824,
+      "sha256": "94b3a417a96921b46d7015a4e5ff2363ce04502cd66cf29c73355a8689839a00"
+    },
+    {
+      "path": "data/synthetic/evidence/expected_ocr.jsonl",
+      "bytes": 538,
+      "sha256": "c703b5334b492720acf0ffb2c8c4cb45b8cb1ecdd9b697df9a3e36ecd270efa5"
+    },
+    {
+      "path": "data/synthetic/evidence/manifest.jsonl",
+      "bytes": 990,
+      "sha256": "3e850dfbf7bd8e864491fb89bf48b9395b7ac10818179f5be8633064892d26da"
+    },
+    {
+      "path": "data/synthetic/explanations.jsonl",
+      "bytes": 4199,
+      "sha256": "c919f03ce5b3c1e7bd9330c2c603e89874793dd45cf717b70411f32969a44948"
+    },
+    {
+      "path": "data/synthetic/gold_labels.jsonl",
+      "bytes": 5751,
+      "sha256": "67bac2c94a28eab484e618c701e29f9ec28abdd6e468c46ad266f7c616030624"
+    },
+    {
+      "path": "data/synthetic/gps.csv",
+      "bytes": 2173,
+      "sha256": "56ece97dc30092a22004f45eb585d3c3d0da8573c035f6093e39f496bef9d034"
+    },
+    {
+      "path": "data/synthetic/policies/documents/DEMO_OTHER_TENANT.md",
+      "bytes": 119,
+      "sha256": "b83727ab3bfc9a23aa6001d0bb7c0e8fee6559d20a35faf94fd141801cb65ef3"
+    },
+    {
+      "path": "data/synthetic/policies/documents/DEMO_POLICY_01_v09.md",
+      "bytes": 129,
+      "sha256": "02d125a913062e3a55e7c81d93aff3d09312cbd987f71d49fade1189d2fd5881"
+    },
+    {
+      "path": "data/synthetic/policies/documents/DEMO_POLICY_01_v1.md",
+      "bytes": 591,
+      "sha256": "5dbd248855dc8ea6e2ea4d436cc6b343410f2c04ad77ac41dbebf55e65a69c23"
+    },
+    {
+      "path": "data/synthetic/policies/metadata.jsonl",
+      "bytes": 2961,
+      "sha256": "3ead3c885aab76651625f064321162b12c74a17d2f9336b8937cc3eec4a99347"
+    },
+    {
+      "path": "data/synthetic/rag_eval.jsonl",
+      "bytes": 3120,
+      "sha256": "7266e52c27d6693c5e5b9664329eceac059f78b6ff5f3ef622f9b1b71f6281be"
+    },
+    {
+      "path": "data/synthetic/README.md",
+      "bytes": 1635,
+      "sha256": "50e906d87e65e5b687ff51c6cde22f9cd75f28dd9b7a64dd68e51766b6b304ad"
+    },
+    {
+      "path": "data/synthetic/trips.jsonl",
+      "bytes": 4140,
+      "sha256": "25af01cd0dc2769bacf99519b3b43b1a7d5e9979a450e0cedeaf3178e5783d46"
+    },
+    {
+      "path": "docs/DAY_1_2.md",
+      "bytes": 1368,
+      "sha256": "4b95ea6701a1083f3a27e3f79aa4fead81451f4b04fc67c33d2435be95c3cc9b"
+    },
+    {
+      "path": "docs/Huong_dan_mentee_AI_tham_dinh_giai_trinh_tai_xe.docx",
+      "bytes": 56453,
+      "sha256": "1fabe3d21edc68d770267225f5b357b943adde602b5b5eadcc8a62532f156c0d"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_BACKLOG.md",
+      "bytes": 1339,
+      "sha256": "28275acb049d4115e22bc055c95d429570479b47ca5571c7159bd104d7c1f4fe"
+    },
+    {
+      "path": "docs/LABELING_RUBRIC.md",
+      "bytes": 989,
+      "sha256": "c11ad8ab1424710bfea07b5f792c76600bd0a54570066877fd36f586227958c7"
+    },
+    {
+      "path": "docs/MENTOR_CHECKLIST.md",
+      "bytes": 1269,
+      "sha256": "06b3a3234c3c94bad9f1abc659310677890bcbbd747d8222f37c88defaf87ed6"
+    },
+    {
+      "path": "docs/openapi.json",
+      "bytes": 7414,
+      "sha256": "40cfc6919bed4e258e00d129958c7adf8a31c849b9a4695f46342abe662c6956"
+    },
+    {
+      "path": "docs/PACKAGE_CHECK_REPORT.json",
+      "bytes": 4328,
+      "sha256": "c2b24170469af36d1fb7eab600384ae69513f32869d64fb097781f13c9eeee4a"
+    },
+    {
+      "path": "docs/USE_CASE_SPEC.md",
+      "bytes": 1642,
+      "sha256": "ef3f0371b3b8470048c4d565ee889bac74703f86d633e7a114c72490ff32f033"
+    },
+    {
+      "path": "mobile-host/bridge_contract.json",
+      "bytes": 1703,
+      "sha256": "871444f603cd1720c4a5b0682d4612177bf9b7477df4267673e7ac8574cde7d7"
+    },
+    {
+      "path": "mobile-host/README.md",
+      "bytes": 873,
+      "sha256": "6e845e64225d0c6332eb99e8cb75c3536b05a564756a803fc05f18ee7d96fc38"
+    },
+    {
+      "path": "README.md",
+      "bytes": 4167,
+      "sha256": "b90ffcb48d692b7f8aafcc7ef0c6fb02380c28de139f40776949e2064e51b433"
+    },
+    {
+      "path": "requirements.txt",
+      "bytes": 136,
+      "sha256": "48fe019b47b0b04668c9e04b4c2127a327e4acef6088f452045b967cfb4626a2"
+    },
+    {
+      "path": "schemas/assessment.schema.json",
+      "bytes": 3536,
+      "sha256": "e409702d69a9ad702eae11ece34a3e3e75788d99ab485f25bfffc963ba2ac91d"
+    },
+    {
+      "path": "schemas/bridge_request.schema.json",
+      "bytes": 560,
+      "sha256": "08061caf661164112e9546d564fd8c05f0e284b7dc019846c656288ce6a37fa1"
+    },
+    {
+      "path": "schemas/case.schema.json",
+      "bytes": 1650,
+      "sha256": "3bab5cc2df541910a91704aef6f57d9cc1064b7744c940c6848d806dada58c18"
+    },
+    {
+      "path": "schemas/event.schema.json",
+      "bytes": 1010,
+      "sha256": "8dd1755128c2c0f2bd74a1d106b62e5bbe617df7586185d4cf0338d910bfd3e6"
+    },
+    {
+      "path": "schemas/explanation.schema.json",
+      "bytes": 849,
+      "sha256": "2c55f8be6bc8cb672bf66c85d57f2a7df211e1e9f6d1ce728b78c52b96ce0872"
+    },
+    {
+      "path": "schemas/trip.schema.json",
+      "bytes": 1652,
+      "sha256": "b6ce82aa337b7607198d96d9c17d4cff26951d1dfa08994979648f8c4715e616"
+    },
+    {
+      "path": "scripts/__init__.py",
+      "bytes": 1,
+      "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+    },
+    {
+      "path": "scripts/evaluate_baseline.py",
+      "bytes": 1341,
+      "sha256": "6a538f19e323a5dee51a852abdcbab072536646079592f4deffbde76b5c13714"
+    },
+    {
+      "path": "scripts/run_demo.py",
+      "bytes": 654,
+      "sha256": "8c26bbedaf32c0b1e4c0242e7ee2cb8f40fcd5dd18e3938c5d18bf7ab8d97d9d"
+    },
+    {
+      "path": "scripts/verify_package.py",
+      "bytes": 2218,
+      "sha256": "97aad2d106786d08623480d4361e2d240c97dc1358b18a6eeab71fd0980b2955"
+    },
+    {
+      "path": "START_HERE.md",
+      "bytes": 1169,
+      "sha256": "1da82d9977ffeb1eeeed9b21ae1725671c3d340697c63e88191b030fdd9287ab"
+    },
+    {
+      "path": "tests/test_starter.py",
+      "bytes": 2212,
+      "sha256": "131772cf982011fe07b74a1039cc9d0ddcc0268bb3f1f71467b8e9533b4cc2c9"
+    },
+    {
+      "path": "web/demo_results.json",
+      "bytes": 29697,
+      "sha256": "7464a1649871310a7bc376c492ce709e477d2e220e43098a768dcea841c49fb6"
+    },
+    {
+      "path": "web/index.html",
+      "bytes": 1972,
+      "sha256": "4b45d9994b7338e386317ee462a95665455bad614c2c553e2c7348b5195901cf"
+    },
+    {
+      "path": "web/README.md",
+      "bytes": 337,
+      "sha256": "c3d5ae8b635bf8a7e921e928239a0a425cefc44966b2165c840d0d9edcfdf04e"
+    }
+  ]
+}

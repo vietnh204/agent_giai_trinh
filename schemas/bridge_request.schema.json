@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Bridge request",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": "1.0"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "type": {
+      "enum": [
+        "GET_CONTEXT",
+        "PICK_EVIDENCE",
+        "SUBMISSION_COMPLETED",
+        "CLOSE_SCREEN"
+      ]
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "version",
+    "request_id",
+    "type",
+    "payload"
+  ],
+  "additionalProperties": false
+}

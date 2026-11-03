@@ -1,0 +1,17 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# Môi trường & biến bảo mật
+.env
+secrets/
+
+# File docx & tài liệu nội bộ
+*.docx
+~$*.docx
+docs/MENTOR_CHECKLIST.md
+docs/PACKAGE_CHECK_REPORT.json
+
+# Dữ liệu thật & kết quả chạy
+data/*
+outputs/
