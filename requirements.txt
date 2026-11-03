@@ -1,0 +1,2 @@
+# Baseline uses Python standard library only. No pip installation required.
+# Choose and pin dependencies when replacing mock adapters.

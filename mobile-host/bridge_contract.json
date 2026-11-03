@@ -1,0 +1,73 @@
+{
+  "status": "PROPOSED_NOT_IMPLEMENTED",
+  "version": "1.0",
+  "request_schema": "../schemas/bridge_request.schema.json",
+  "messages": [
+    {
+      "type": "GET_CONTEXT",
+      "payload": {},
+      "response_fields": [
+        "case_id",
+        "bridge_version",
+        "capabilities"
+      ],
+      "notes": "Backend validates session and case permission."
+    },
+    {
+      "type": "PICK_EVIDENCE",
+      "payload": {
+        "case_id": "DEMO_C001",
+        "allowed_types": [
+          "image/jpeg",
+          "image/png"
+        ]
+      },
+      "response_fields": [
+        "evidence_id"
+      ],
+      "notes": "Host uploads using its permitted flow and returns evidence ID; avoid large base64 messages."
+    },
+    {
+      "type": "SUBMISSION_COMPLETED",
+      "payload": {
+        "case_id": "DEMO_C001",
+        "explanation_id": "DEMO_X001",
+        "case_version": 2
+      },
+      "response_fields": [
+        "acknowledged"
+      ]
+    },
+    {
+      "type": "CLOSE_SCREEN",
+      "payload": {
+        "has_unsent_changes": false
+      },
+      "response_fields": [
+        "acknowledged"
+      ]
+    }
+  ],
+  "response_envelope": {
+    "version": "1.0",
+    "request_id": "DEMO_BR001",
+    "ok": true,
+    "payload": {
+      "evidence_id": "DEMO_E001"
+    }
+  },
+  "errors": [
+    "USER_CANCELLED",
+    "PERMISSION_DENIED",
+    "TIMEOUT",
+    "UNSUPPORTED_CAPABILITY",
+    "INVALID_MESSAGE",
+    "UPLOAD_FAILED"
+  ],
+  "controls": [
+    "Origin allowlist and message schema/size validation",
+    "No long-lived credential in URL or JavaScript log",
+    "Server authorizes case access; request ID is correlation only",
+    "Reply matches request ID and is handled at most once"
+  ]
+}

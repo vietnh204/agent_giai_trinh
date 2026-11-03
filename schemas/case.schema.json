@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Case header",
+  "type": "object",
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trip_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "driver_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "market": {
+      "type": "string",
+      "minLength": 1
+    },
+    "use_case_code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "flagged_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "flag_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "flag_source": {
+      "type": "string",
+      "minLength": 1
+    },
+    "case_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "explanation_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "gps_availability": {
+      "enum": [
+        "AVAILABLE",
+        "PARTIAL",
+        "MISSING"
+      ]
+    },
+    "status": {
+      "enum": [
+        "AWAITING_EXPLANATION",
+        "SUBMITTED",
+        "ANALYZING",
+        "PENDING_REVIEW",
+        "NEEDS_MORE_INFORMATION",
+        "REVIEW_COMPLETED"
+      ]
+    }
+  },
+  "required": [
+    "case_id",
+    "trip_id",
+    "driver_ref",
+    "tenant_id",
+    "market",
+    "use_case_code",
+    "occurred_at",
+    "flagged_at",
+    "flag_reason",
+    "flag_source",
+    "case_version",
+    "explanation_version",
+    "gps_availability",
+    "status"
+  ],
+  "additionalProperties": false
+}

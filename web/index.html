@@ -1,0 +1,14 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEMO · Thẩm định giải trình</title>
+<style>body{font:16px system-ui;max-width:960px;margin:36px auto;padding:0 20px;background:#f4f7fa;color:#17324d}main{background:white;padding:24px;border-radius:12px}label,select,button{display:block;margin:12px 0}select,button{font:inherit;padding:9px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eef2f7;padding:16px;border-radius:8px}.badge{color:#9b4200;font-weight:bold}</style>
+<main><p class="badge">DỮ LIỆU GIẢ LẬP · MOCK BASELINE</p><h1>Thẩm định giải trình tài xế</h1>
+<p>Trang xem fixture. Chưa tích hợp API, OCR/LLM hoặc Driver App.</p>
+<label for="case">Chọn hồ sơ</label><select id="case"></select>
+<h2>Giải trình mẫu</h2><p id="explanation"></p>
+<button id="show" disabled>Xem kết quả baseline</button><pre id="result">Đang tải fixtures…</pre></main>
+<script>
+let records=[];const select=document.getElementById('case'),result=document.getElementById('result'),explanation=document.getElementById('explanation'),button=document.getElementById('show');
+function choose(){const item=records.find(x=>x.case_id===select.value);explanation.textContent=item.explanation;result.textContent='Bấm nút để xem kết quả baseline đã sinh.'}
+fetch('demo_results.json').then(r=>{if(!r.ok)throw Error('Không tải được fixture');return r.json()}).then(data=>{records=data;for(const x of data){const o=document.createElement('option');o.value=x.case_id;o.textContent=x.case_id;select.appendChild(o)}button.disabled=false;choose()}).catch(()=>{result.textContent='Chạy HTTP server theo README rồi mở lại trang.'});
+select.addEventListener('change',choose);button.addEventListener('click',()=>{const x=records.find(x=>x.case_id===select.value);result.textContent=JSON.stringify(x.assessment,null,2)});
+</script></html>
