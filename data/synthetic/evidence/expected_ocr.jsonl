@@ -1,0 +1,3 @@
+{"evidence_id":"DEMO_E005","status":"OK","fields":[{"field":"case_reference","value":"DEMO_C005","bbox":[0.03,0.15,0.8,0.3],"page":1,"source_ref":"evidence:DEMO_E005:page1"}],"quality_flags":[],"synthetic":true}
+{"evidence_id":"DEMO_E007","status":"UNREADABLE","fields":[],"quality_flags":["SYNTHETIC_BLUR"],"synthetic":true}
+{"evidence_id":"DEMO_E010","status":"OK","fields":[{"field":"case_reference","value":"DEMO_C010","bbox":[0.03,0.15,0.8,0.3],"page":1,"source_ref":"evidence:DEMO_E010:page1"}],"quality_flags":[],"synthetic":true}

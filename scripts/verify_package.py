@@ -30,7 +30,11 @@ def verify(root=ROOT):
         json.loads(file.read_text(encoding="utf-8"))
     contract = json.loads((root / "docs" / "openapi.json").read_text(encoding="utf-8"))
     assert contract["openapi"] == "3.1.0"
-    assert (root / "docs" / "Huong_dan_mentee_AI_tham_dinh_giai_trinh_tai_xe.docx").is_file()
+    # The source .docx is intentionally Git-ignored, so a fresh clone may not have it.
+    # Validate it only when the optional source document is present.
+    source_doc = root / "docs" / "Huong_dan_mentee_AI_tham_dinh_giai_trinh_tai_xe.docx"
+    if source_doc.is_file():
+        assert source_doc.stat().st_size > 0
     return len(cases)
 
 if __name__ == "__main__":

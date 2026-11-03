@@ -12,6 +12,7 @@ secrets/
 docs/MENTOR_CHECKLIST.md
 docs/PACKAGE_CHECK_REPORT.json
 
-# Dữ liệu thật & kết quả chạy
-data/*
+# Dữ liệu thật & kết quả chạy (chỉ commit fixtures giả lập trong data/synthetic)
+data/real/
+data/**/real/
 outputs/
