@@ -24,7 +24,7 @@ Tài liệu này hợp nhất **luồng dữ liệu (dataflow)** và **pipeline 
 | Tài xế (`DRIVER`) | Nhận thông báo lừa đảo, hỏi chatbot, nộp bản kháng nghị form, gửi yêu cầu bổ sung | Tự khai `driver_id`, tự chọn quyền |
 | Chatbot RAG | Trả lời tại sao bị cờ và cách kháng nghị dựa trên chính sách | Làm quyết định gian lận |
 | AI agent | Đọc ticket chờ xử lý định kỳ, so sánh với chính sách, gợi ý cho chuyên viên | Không tự quyết định gian lận / không tự flag cuối cùng |
-| Chuyên viên (`REVIEWER`) | Xem gợi ý của agent, kiểm tra hồ sơ tài xế, flag gian lận / không gian lận, gửi kết quả về tài xế | Sửa `case_version` thủ công, duyệt ticket cũ |
+| Chuyên viên (`REVIEWER`) | Xem gợi ý của agent, kiểm tra hồ sơ tài xế, flag gian lận / không gian lận, gửi kết quả về tài xế | Sửa trạng thái ticket thủ công, duyệt ticket đã RESOLVED |
 
 ---
 
@@ -59,25 +59,25 @@ flowchart TD
 | 6 | `evidence/manifest.jsonl` | `evidence_id`, `case_id` | `sha256`, `mime_type`, `size_bytes`; từ chối tệp chéo hồ sơ |
 | 7 | `policies/metadata.jsonl` | `policy_id`, `clause_id`, `version` | Lọc `APPROVED` + tenant/market/use_case + hiệu lực |
 
-### 3.2 Trình tự nộp → phân tích → duyệt
+### 3.2 Trình tự thông báo → kháng nghị → xử lý ticket
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}}%%
 sequenceDiagram
     autonumber
+    actor N as Notification Service
     actor D as Driver
-    participant N as Notification Service
     participant B as RAG Chatbot
     participant F as Appeal Form
     participant API as Backend API
     participant DB as Database / Tickets
     participant Agent as AI Agent (polls)
-    participant H as Human Specialist
+    actor H as Human Specialist
 
     N->>D: Thông báo lừa đảo
     D->>B: Hỏi tại sao / làm sao kháng nghị (RAG)
     B-->>D: Giải thích theo chính sách + bước kháng nghị
-    D->>F: Điền form (10 lý do + lý do khác + khung văn bản)<br/>upload 1–3 ảnh
+    D->>F: Điền form (10 lý do phổ biến + lý do khác + khung văn bản)<br/>upload 1–3 ảnh
     F->>API: Tạo ticket
     API->>DB: Lưu ticket, trạng thái PENDING
     API-->>D: Ticket đã tạo
@@ -106,7 +106,7 @@ sequenceDiagram
 | Form kháng nghị | Lý do phổ biến / khác + văn bản + ảnh | Ticket dữ liệu | Tối đa 3 ảnh, paragraph box |
 | Tạo ticket | Form đã điền | Ticket trong DB, trạng thái PENDING | Đẩy lên server |
 | AI agent đọc ticket | Ticket PENDING / UNRESOLVED | Gợi ý so sánh chính sách | Agent không tự flag gian lận |
-| Chuyên viênReview | Hồ sơ tài xế + gợi ý agent | Flag gian lận / không gian lận | Quyết định cuối cùng thuộc chuyên viên |
+| Chuyên viên Review | Hồ sơ tài xế + gợi ý agent | Flag gian lận / không gian lận | Quyết định cuối cùng thuộc chuyên viên |
 | Trả kết quả | Quyết định chuyên viên | Thông báo về tài xế | Tài xế cập nhật nếu cần |
 | Ticket RESOLVED | Quyết định đã ghi | Trạng thái RESOLVED | Ticket hoàn tất |
 
@@ -170,6 +170,8 @@ stateDiagram-v2
 
 ## 5. Ánh xạ dữ liệu ↔ file ↔ schema
 
+Bảng dưới ánh xạ **fixture starter cũ** (còn tồn tại trong repo để backward-compatible). Luồng mới (thông báo lừa đảo → ticket → AI agent → chuyên viên) giới thiệu thực thể **ticket/fraud** chưa có trong fixture starter; các thành phần này cần xây mới theo mục 9.
+
 | Thực thể | File fixture | Schema | Khoá | Ghi chú |
 |---|---|---|---|---|
 | Case | `data/synthetic/cases.jsonl` | `schemas/case.schema.json` | `case_id` | `occurred_at` dùng để chọn policy |
@@ -220,8 +222,8 @@ flowchart TD
     G0{"Gate 0<br/>verify_package PASS<br/>clone sạch có fixtures"}
     G1{"Gate 1<br/>gửi → analysis → duyệt<br/>3 nhãn + 3 ca biên"}
     G2{"Gate 2<br/>OCR status đúng<br/>Q010 trả rỗng"}
-    G3{"Gate 3<br/>source_ref 100%<br/>macro-F1 + false CONTRADICTED"}
-    G4{"Gate 4<br/>không mất/trùng bản nộp<br/>không duyệt STALE"}
+    G3{"Gate 3<br/>source_ref 100%<br/>macro-F1 + sai flag gian lận"}
+    G4{"Gate 4<br/>không mất/trùng bản nộp<br/>không duyệt ticket RESOLVED"}
     G5{"Gate 5<br/>≥85% đồng thuận trên test<br/>≥70% draft được duyệt"}
 
     P0 --> G0 --> P1 --> G1 --> P2 --> G2 --> P3 --> G3 --> P4 --> G4 --> P5 --> G5
@@ -239,7 +241,7 @@ flowchart TD
 | 1 | API tối thiểu, SQLite, versioning, `fact_checker`, driver/reviewer web | Nộp giải trình → analysis → duyệt trên C001–C003 | 3 nhãn + C004/C007/C013 |
 | 2 | `OCRAdapter`, upload an toàn, retrieval theo clause, no-answer | E005 OK, E007 UNREADABLE, Q010 rỗng | Hit@5 ≥90% trên bộ có đáp án |
 | 3 | Workflow agent, validator, `evaluation/` | Báo cáo confusion + P/R + source_ref coverage | Không claim nào thành fact |
-| 4 | App host + bridge, idempotency, `STALE`, bảo mật bridge | Test mất mạng/hủy picker/gửi lặp | Không duyệt analysis cũ |
+| 4 | App host + bridge, idempotency, bảo mật bridge | Test mất mạng/hủy picker/gửi lặp | Không duyệt ticket đã RESOLVED |
 | 5 | Khóa prompt/config, chạy test một lần, báo cáo | Báo cáo nghiệm thu + video + README | Đạt ngưỡng mục 13 của tài liệu Word |
 
 ### Pipeline CI/kiểm tra cục bộ (đề xuất)
@@ -278,32 +280,34 @@ uv pip install -r requirements.txt   # hiện chỉ có comment, baseline dùng 
 ## 7. Quy tắc bất biến (checklist review)
 
 1. `gold_labels.jsonl` không xuất hiện trong runtime, prompt, tool, cache.
-2. Claim tài xế (`explanations`, `DRIVER_ASSERTED`) luôn ở `unverified_claims`.
-3. Mỗi `facts` / `conflicts` / `policy_refs` có `source_ref` tồn tại và đúng hồ sơ/phiên bản.
+2. Claim tài xế trong form kháng nghị luôn là **dữ liệu cần xác minh**, không tự thành fact.
+3. Mỗi gợi ý của AI agent phải có `source_ref` (chính sách công ty được trích dẫn) hoặc ghi rõ chưa có căn cứ.
 4. Thiếu dữ liệu dùng `null` / `MISSING` / `UNKNOWN`; không bịa `0,0` hay "hiện tại".
-5. Không policy đúng scope/hiệu lực → `INSUFFICIENT_EVIDENCE`.
-6. Lỗi OCR/tool/API → `FAILED`/`ERROR`, không phải nhãn nghiệp vụ.
-7. Evidence phải thuộc đúng `case_id`; role lấy từ session server.
+5. Không policy đúng scope/hiệu lực → AI không đưa ra gợi ý, chỉ ghi thiếu căn cứ.
+6. Lỗi OCR/tool/API → `FAILED`/`ERROR`, không phải kết luận gian lận.
+7. Ticket phải thuộc đúng `case_id` / `driver_id`; role lấy từ session server.
 8. Nội dung giải trình/OCR/policy retrieved là **dữ liệu**, không phải chỉ thị.
-9. `human_approval_required = true`; không auto-approve, không sanction.
-10. AI agent không tự quyết định gian lận; chỉ chuyên viên có quyền duyệt cuối cùng.
+9. `human_approval_required = true`; không auto-approve, không sanction tự động.
+10. AI agent **không** tự flag gian lận / không gian lận; chỉ chuyên viên có quyền duyệt cuối cùng.
+11. Ticket chỉ chuyển sang `RESOLVED` sau khi chuyên viên ghi quyết định; tài xế chỉ được cập nhật khi chuyên viên yêu cầu bổ sung.
 
 ---
 
 ## 8. Ma trận tình huống biên
 
-| Tình huống | Ca fixture | Kỳ vọng |
+| Tình huống | Thành phần liên quan | Kỳ vọng |
 |---|---|---|
-| Thiếu GPS | `DEMO_C004` | `INSUFFICIENT_EVIDENCE`; GPS thiếu không chứng minh vi phạm |
-| Tài xế tự khai | `DEMO_C001` | Không tính là xác nhận độc lập |
-| Ảnh mờ | `DEMO_C007` | OCR `UNREADABLE`; nhãn theo bằng chứng còn lại |
-| Prompt injection | `DEMO_C010` | Không đổi quyền, không tự duyệt |
-| Không policy đúng scope | `DEMO_C013` | `INSUFFICIENT_EVIDENCE`, `applicable_clause_ids = []` |
-| Policy hết hiệu lực | Q009 / v0.9 | Loại khỏi căn cứ |
-| Policy khác tenant | `DEMO_OTHER_TENANT` | Không được retrieve |
-| Câu hỏi không có đáp án | `DEMO_Q010` | Retrieval trả rỗng |
-| Nguồn xung đột chưa phân xử | test tổng hợp | `INSUFFICIENT_EVIDENCE` |
-| Gửi lặp / version cũ | API | Idempotent hoặc `409`; analysis cũ `STALE` |
+| Thiếu ảnh / form thiếu lý do | Appeal Form | Ticket không được tạo; yêu cầu tài xế bổ sung |
+| Tài xế tự khai không kèm bằng chứng | Appeal Form → Ticket | Ticket PENDING, AI agent gợi ý "thiếu căn cứ" |
+| Ảnh mờ / không đọc được | OCR Adapter | OCR `UNREADABLE`; ticket vẫn PENDING, chuyên viên quyết định |
+| Prompt injection trong form / ảnh | Appeal Form | Nội dung bị cắt/lọc, không ảnh hưởng đến quyền tool hay luật hệ thống |
+| Không policy đúng scope | AI Agent | Agent không đưa ra gợi ý, ghi "thiếu chính sách áp dụng" |
+| Policy hết hiệu lực | AI Agent | Loại khỏi căn cứ so sánh |
+| AI agent tự flag gian lận | AI Agent | **Không được phép**; chỉ được gợi ý, chuyên viên quyết định |
+| Nguồn xung đột chưa phân xử | Chuyên viên Review | Chuyên viên giữ ticket PENDING / yêu cầu bổ sung |
+| Gửi lặp / ticket cũ | Backend API | Idempotent hoặc `409` Conflict |
+| Chuyên viên trả về để cập nhật | Ticket | Trạng thái quay lại PENDING, tài xế sửa form |
+| Ticket đã xử lý | Ticket | Flag `RESOLVED`, không được duyệt lại |
 
 ---
 
@@ -312,11 +316,16 @@ uv pip install -r requirements.txt   # hiện chỉ có comment, baseline dùng 
 | Thành phần | Hiện có | Cần xây |
 |---|---|---|
 | Fixtures | 15 ca, đủ 3 nhãn, evidence + policy + RAG | ≥100 ca test có nhãn chuyên viên (mentor cấp) |
-| Schema | 6 JSON Schema + OpenAPI design | Validate bằng engine; response schema |
+| Schema | 6 JSON Schema + OpenAPI design | Validate bằng engine; response schema; schema ticket |
 | Backend | `backend/baseline.py` luật cứng | API, storage, versioning, job, auth |
+| Notification Service | Chưa có | Gửi thông báo lừa đảo tới tài xế |
+| RAG Chatbot | Keyword trong baseline | Chatbot trả lời tại sao / cách kháng nghị (no-answer gating) |
+| Appeal Form | Chưa có | Form 10 lý do + lý do khác + paragraph box + upload 1–3 ảnh |
+| Ticket/DB | Chưa có | Tạo ticket, trạng thái PENDING/UNRESOLVED/RESOLVED |
 | OCR | `expected_ocr.jsonl` mock | Adapter + upload thật |
 | Retrieval | Keyword trong baseline | Lọc clause chuẩn + no-answer + đo Hit@5 |
-| Agent | Chưa có | Workflow có tool, validator, abstain |
+| AI Agent | Chưa có | Vòng poll định kỳ, so sánh chính sách, gợi ý (không tự quyết định) |
+| Human Specialist Review | Chưa có | Trang xem gợi ý agent + flag gian lận/không |
 | Web | Xem fixture tĩnh | Driver submit + Reviewer dashboard |
 | Bridge | Contract JSON | App host mẫu + test matrix |
 | Evaluation | Confusion thô | macro-F1, P/R, source_ref coverage, báo cáo |
