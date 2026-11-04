@@ -1,0 +1,111 @@
+"""SQLAlchemy models for case / analysis / review persistence."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    func,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+from backend.db import Base
+
+
+class CaseORM(Base):
+    __tablename__ = "cases"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    case_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    trip_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    driver_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    market: Mapped[str] = mapped_column(String(16), nullable=False)
+    use_case_code: Mapped[str] = mapped_column(String(64), nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    flagged_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    flag_reason: Mapped[str] = mapped_column(Text, nullable=False)
+    flag_source: Mapped[str] = mapped_column(String(64), nullable=False)
+    case_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    explanation_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    gps_availability: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+
+    explanations: Mapped[list["ExplanationORM"]] = relationship(
+        back_populates="case", cascade="all, delete-orphan"
+    )
+    evidence: Mapped[list["EvidenceORM"]] = relationship(
+        back_populates="case", cascade="all, delete-orphan"
+    )
+    analyses: Mapped[list["AnalysisORM"]] = relationship(
+        back_populates="case", cascade="all, delete-orphan"
+    )
+
+    def __repr__(self) -> str:  # pragma: no cover
+        return f"<CaseORM(case_id={self.case_id!r})>"
+
+
+class ExplanationORM(Base):
+    __tablename__ = "explanations"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    explanation_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+
+    case: Mapped["CaseORM"] = relationship(back_populates="explanations")
+
+
+class EvidenceORM(Base):
+    __tablename__ = "evidence"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    evidence_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False)
+    uploader_role: Mapped[str] = mapped_column(String(32), nullable=False)
+    mime_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    storage_ref: Mapped[str] = mapped_column(String(128), nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    claimed_captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    case: Mapped["CaseORM"] = relationship(back_populates="evidence")
+
+
+class AnalysisORM(Base):
+    __tablename__ = "analyses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    analysis_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False)
+    case_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    assessment: Mapped[str] = mapped_column(String(32), nullable=False)
+    mode: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    status: Mapped[str] = mapped_column(String(32), default="QUEUED", nullable=False)  # QUEUED/RUNNING/SUCCEEDED/FAILED/STALE
+
+    case: Mapped["CaseORM"] = relationship(back_populates="analyses")
+
+
+class ReviewORM(Base):
+    __tablename__ = "reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    review_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False)
+    analysis_id: Mapped[str] = mapped_column(String(64), ForeignKey("analyses.analysis_id"), nullable=False)
+    reviewer_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)  # ACCEPT_DRAFT / EDIT_DRAFT / REQUEST_MORE_INFORMATION
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+__all__ = ["CaseORM", "ExplanationORM", "EvidenceORM", "AnalysisORM", "ReviewORM"]

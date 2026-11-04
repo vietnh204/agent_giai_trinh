@@ -16,4 +16,5 @@ docs/PACKAGE_CHECK_REPORT.json
 # Dữ liệu thật & kết quả chạy (chỉ commit fixtures giả lập trong data/synthetic)
 data/real/
 data/**/real/
+data/app.db
 outputs/
