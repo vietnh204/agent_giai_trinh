@@ -49,14 +49,14 @@ flowchart TD
 
 ### 3.1 Nạp & chuẩn hoá đầu vào
 
-| Bước | Nguồn | Khoá nối | Ghi chú |
+| Bước | Nguồn | Khoá nối | Ghi chú (ràng buộc schema) |
 |---|---|---|---|
-| 1 | `cases.jsonl` | `case_id` | `tenant_id`, `market`, `use_case_code`, `occurred_at`, `case_version`, `status` |
-| 2 | `trips.jsonl` | `trip_id`, `driver_ref` | Kiểm tra `trip.driver_ref == case.driver_ref` |
-| 3 | `gps.csv` | `trip_id` | `availability = AVAILABLE / PARTIAL / MISSING`; không thay thiếu bằng `0,0` |
-| 4 | `events.jsonl` | `case_id`, `trip_id` | `verification = SYSTEM_VERIFIED / DRIVER_ASSERTED` |
-| 5 | `explanations.jsonl` | `case_id`, `version` | Mỗi lần nộp là **một version**, không ghi đè |
-| 6 | `evidence/manifest.jsonl` | `evidence_id`, `case_id` | `sha256`, `mime_type`, `size_bytes`; từ chối tệp chéo hồ sơ |
+| 1 | `cases.jsonl` | `case_id` | `status` ∈ {AWAITING_EXPLANATION, SUBMITTED, ANALYZING, PENDING_REVIEW, NEEDS_MORE_INFORMATION, REVIEW_COMPLETED}; `gps_availability` ∈ {AVAILABLE, PARTIAL, MISSING}; `occurred_at`/`flagged_at` ISO 8601 có múi giờ |
+| 2 | `trips.jsonl` | `trip_id`, `driver_ref` | Kiểm tra `trip.driver_ref == case.driver_ref`; `planned_dropoff`/`recorded_dropoff` = {lat: -90..90, lon: -180..180}, có thể null |
+| 3 | `gps.csv` | `trip_id` | `availability` ∈ {AVAILABLE, PARTIAL, MISSING}; `accuracy_m` có thể null; không thay thiếu bằng `0,0` |
+| 4 | `events.jsonl` | `case_id`, `trip_id` | `verification` ∈ {SYSTEM_VERIFIED, DRIVER_ASSERTED, UNVERIFIED}; `DRIVER_ASSERTED` không phải nguồn độc lập |
+| 5 | `explanations.jsonl` | `case_id`, `version` | Mỗi lần nộp là **một version**, không ghi đè; `text` maxLength 10000; `evidence_ids` maxItems 5, uniqueItems |
+| 6 | `evidence/manifest.jsonl` | `evidence_id`, `case_id` | `sha256`, `mime_type`, `size_bytes` bắt buộc; từ chối tệp chéo hồ sơ |
 | 7 | `policies/metadata.jsonl` | `policy_id`, `clause_id`, `version` | Lọc `APPROVED` + tenant/market/use_case + hiệu lực |
 
 ### 3.2 Trình tự thông báo → kháng nghị → xử lý ticket
@@ -99,16 +99,17 @@ sequenceDiagram
 
 ### 3.3 Trách nhiệm từng bước trong lõi
 
-| Bước | Đầu vào | Đầu ra | Quy tắc |
+| Bước | Đầu vào | Đầu ra (theo schema) | Quy tắc |
 |---|---|---|---|
 | Thông báo lừa đảo | Hệ thống phát hiện | Thông báo tới tài xế | Tài xế được biết lý do bị cờ |
 | Chatbot RAG | Câu hỏi tài xế + chính sách | Giải thích + bước kháng nghị | Chỉ trả lời, không kết luận gian lận |
-| Form kháng nghị | Lý do phổ biến / khác + văn bản + ảnh | Ticket dữ liệu | Tối đa 3 ảnh, paragraph box |
+| Form kháng nghị | Lý do phổ biến / khác + văn bản + ảnh | Ticket dữ liệu | Tối đa 3 ảnh, paragraph box; text maxLength 10000 |
 | Tạo ticket | Form đã điền | Ticket trong DB, trạng thái PENDING | Đẩy lên server |
-| AI agent đọc ticket | Ticket PENDING / UNRESOLVED | Gợi ý so sánh chính sách | Agent không tự flag gian lận |
+| AI agent đọc ticket | Ticket PENDING / UNRESOLVED | Gợi ý so sánh chính sách | Agent không tự flag gian lận; chỉ gợi ý |
 | Chuyên viên Review | Hồ sơ tài xế + gợi ý agent | Flag gian lận / không gian lận | Quyết định cuối cùng thuộc chuyên viên |
+| Assessment output | Facts + claims + conflicts + missing + policy | `assessment` ∈ {SUPPORTED, CONTRADICTED, INSUFFICIENT_EVIDENCE}; `human_approval_required` const `true` | Mỗi fact/claim có `source_ref[]`; `recommended_action` ∈ {REQUEST_MORE_INFORMATION, HUMAN_REVIEW} |
 | Trả kết quả | Quyết định chuyên viên | Thông báo về tài xế | Tài xế cập nhật nếu cần |
-| Ticket RESOLVED | Quyết định đã ghi | Trạng thái RESOLVED | Ticket hoàn tất |
+| Ticket RESOLVED | Quyết định đã ghi | Trạng thái RESOLVED | Ticket hoàn tất; không được duyệt lại |
 
 ### 3.4 Dòng dữ liệu sinh nhãn & đánh giá (offline)
 
@@ -141,6 +142,28 @@ flowchart LR
 
 ## 4. Trạng thái hồ sơ & analysis
 
+### 4.1 Trạng thái case (theo `schemas/case.schema.json`)
+
+Trường `status` của case tuân theo enum trong schema: `AWAITING_EXPLANATION → SUBMITTED → ANALYZING → PENDING_REVIEW → {REVIEW_COMPLETED | NEEDS_MORE_INFORMATION → SUBMITTED}`.
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}}%%
+stateDiagram-v2
+    [*] --> AWAITING_EXPLANATION: Hồ sơ bị gắn cờ
+    AWAITING_EXPLANATION --> SUBMITTED: Tài xế nộp giải trình
+    SUBMITTED --> ANALYZING: Tạo analysis job
+    ANALYZING --> PENDING_REVIEW: Analysis SUCCEEDED
+    ANALYZING --> SUBMITTED: Analysis FAILED (lỗi kỹ thuật)
+    PENDING_REVIEW --> REVIEW_COMPLETED: Chuyên viên duyệt
+    PENDING_REVIEW --> NEEDS_MORE_INFORMATION: Yêu cầu bổ sung
+    NEEDS_MORE_INFORMATION --> SUBMITTED: Tài xế nộp version mới
+    REVIEW_COMPLETED --> [*]
+```
+
+### 4.2 Trạng thái ticket (luồng mới, cần schema mới)
+
+Ticket follow luồng fraud-appeal, **riêng biệt** so với case.status ở trên:
+
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}}%%
 stateDiagram-v2
@@ -152,10 +175,12 @@ stateDiagram-v2
     RESOLVED --> [*]
 ```
 
+### 4.3 Vòng làm việc của AI agent
+
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}}%%
 stateDiagram-v2
-    state "AI agent job (chạy định kỳ)" as AGENT {
+    state "AI agent job (poll định kỳ)" as AGENT {
         [*] --> IDLE
         IDLE --> POLLING: Tick định kỳ
         POLLING --> READING: Có ticket chưa xử lý
@@ -164,7 +189,7 @@ stateDiagram-v2
     }
 ```
 
-**Bất biến:** AI agent **không** tự flag gian lận / không gian lận; chỉ chuyên viên có quyền đưa ra quyết định cuối cùng.
+**Bất biến:** AI agent **không** tự flag gian lận / không gian lận; chỉ chuyên viên có quyền đưa ra quyết định cuối cùng. `human_approval_required` const `true` theo `schemas/assessment.schema.json`.
 
 ---
 
@@ -172,21 +197,43 @@ stateDiagram-v2
 
 Bảng dưới ánh xạ **fixture starter cũ** (còn tồn tại trong repo để backward-compatible). Luồng mới (thông báo lừa đảo → ticket → AI agent → chuyên viên) giới thiệu thực thể **ticket/fraud** chưa có trong fixture starter; các thành phần này cần xây mới theo mục 9.
 
-| Thực thể | File fixture | Schema | Khoá | Ghi chú |
+| Thực thể | File fixture | Schema | Khoá | Ghi chú (ràng buộc schema) |
 |---|---|---|---|---|
-| Case | `data/synthetic/cases.jsonl` | `schemas/case.schema.json` | `case_id` | `occurred_at` dùng để chọn policy |
-| Trip | `data/synthetic/trips.jsonl` | `schemas/trip.schema.json` | `trip_id` | `planned_dropoff` vs `recorded_dropoff` chỉ là **fact**, không phải kết luận |
+| Case | `data/synthetic/cases.jsonl` | `schemas/case.schema.json` | `case_id` | `status` ∈ {AWAITING_EXPLANATION, SUBMITTED, ANALYZING, PENDING_REVIEW, NEEDS_MORE_INFORMATION, REVIEW_COMPLETED}; `gps_availability` ∈ {AVAILABLE, PARTIAL, MISSING}; `additionalProperties: false` |
+| Trip | `data/synthetic/trips.jsonl` | `schemas/trip.schema.json` | `trip_id` | `planned_dropoff`/`recorded_dropoff` = {lat: -90..90, lon: -180..180}, có thể null; `source_ref` bắt buộc; chỉ là **fact**, không phải kết luận |
 | GPS | `data/synthetic/gps.csv` | — | `point_id` | `accuracy_m` có thể null; thiếu GPS ≠ gian lận |
-| Event | `data/synthetic/events.jsonl` | `schemas/event.schema.json` | `event_id` | `DRIVER_ASSERTED` không phải nguồn độc lập |
-| Explanation | `data/synthetic/explanations.jsonl` | `schemas/explanation.schema.json` | `case_id` + `version` | `evidence_ids = []` hợp lệ |
-| Evidence | `evidence/manifest.jsonl` + `*.png` | — | `evidence_id` | `sha256` trùng chỉ chứng minh byte giống nhau |
+| Event | `data/synthetic/events.jsonl` | `schemas/event.schema.json` | `event_id` | `verification` ∈ {SYSTEM_VERIFIED, DRIVER_ASSERTED, UNVERIFIED}; `DRIVER_ASSERTED` không phải nguồn độc lập |
+| Explanation | `data/synthetic/explanations.jsonl` | `schemas/explanation.schema.json` | `case_id` + `version` | `text` maxLength 10000; `evidence_ids` maxItems 5, uniqueItems; `evidence_ids = []` hợp lệ |
+| Evidence | `evidence/manifest.jsonl` + `*.png` | — | `evidence_id` | `sha256`, `mime_type`, `size_bytes` bắt buộc; từ chối tệp chéo hồ sơ |
 | OCR label | `evidence/expected_ocr.jsonl` | — | `evidence_id` | Mock; chưa dùng để tuyên bố chất lượng |
 | Policy | `policies/metadata.jsonl` + `documents/*.md` | — | `policy_id` + `clause_id` + `version` | Có bản hết hiệu lực và khác tenant để test lọc |
 | Gold label | `data/synthetic/gold_labels.jsonl` | `schemas/assessment.schema.json` (tham chiếu) | `case_id` + `case_version` | Chỉ dùng cho evaluation |
 | RAG eval | `data/synthetic/rag_eval.jsonl` | — | `question_id` | Q008/Q009/Q010 là bộ **no-answer** |
 | Split | `data/synthetic/case_splits.json` | — | `case_id` | 9 dev / 3 validation / 3 test; không độc lập ngữ nghĩa |
-| Assessment | output runtime | `schemas/assessment.schema.json` | `analysis_id` | `human_approval_required` luôn `true` |
-| API | `docs/openapi.json` | `schemas/bridge_request.schema.json` | `analysis_id` | Hợp đồng đề xuất, chưa có server |
+| Assessment | output runtime | `schemas/assessment.schema.json` | `analysis_id` | `assessment` ∈ {SUPPORTED, CONTRADICTED, INSUFFICIENT_EVIDENCE}; `recommended_action` ∈ {REQUEST_MORE_INFORMATION, HUMAN_REVIEW}; `human_approval_required` const `true`; `mode` const `"SYNTHETIC_RULE_BASELINE"` |
+| API | `docs/openapi.json` | `schemas/bridge_request.schema.json` | `analysis_id` | `version` const `"1.0"`; `type` ∈ {GET_CONTEXT, PICK_EVIDENCE, SUBMISSION_COMPLETED, CLOSE_SCREEN}; hợp đồng đề xuất, chưa có server |
+
+### Schema chi tiết (trích yếu)
+
+**`schemas/case.schema.json`** — Case header
+- Required: case_id, trip_id, driver_ref, tenant_id, market, use_case_code, occurred_at, flagged_at, flag_reason, flag_source, case_version, explanation_version, gps_availability, status
+- `occurred_at`/`flagged_at`: format date-time (ISO 8601 có múi giờ)
+
+**`schemas/trip.schema.json`** — Trip
+- Required: trip_id, driver_ref, started_at, ended_at, planned_dropoff, recorded_dropoff, status, source_ref
+- `planned_dropoff`/`recorded_dropoff`: object {lat, lon} hoặc null; lat ∈ [-90,90], lon ∈ [-180,180]
+
+**`schemas/event.schema.json`** — Event
+- Required: event_id, case_id, trip_id, type, occurred_at, actor, source, verification, source_ref
+
+**`schemas/explanation.schema.json`** — Explanation
+- Required: case_id, explanation_id, version, submitted_at, text, evidence_ids
+- `text`: minLength 1, maxLength 10000; `evidence_ids`: maxItems 5, uniqueItems
+
+**`schemas/assessment.schema.json`** — Assessment output
+- Required: case_id, case_version, analysis_id, assessment, facts[], unverified_claims[], conflicts[], missing_information[], policy_refs[], draft, recommended_action, human_approval_required, mode
+- `facts`/`unverified_claims`: [{text, source_refs[]}]; `conflicts`: [{claim_ref, evidence_refs[], text}]; `policy_refs`: [{policy_id, version, clause_id, source_ref}]
+- `additionalProperties: false` trên tất cả schema
 
 ### Liên kết khoá
 
@@ -203,7 +250,15 @@ erDiagram
     POLICY ||--o{ POLICY_CLAUSE : "policy_id"
     CASE }o--o{ POLICY_CLAUSE : "tenant + market + use_case + hiệu lực"
     CASE ||--|| GOLD_LABEL : "case_id (offline only)"
+    TICKET ||--o{ CASE : "case_id (luồng mới, cần schema mới)"
 ```
+
+### Lưu ý về thực thể mới (ticket/fraud)
+
+Các thực thể **ticket/fraud** trong luồng mới (thông báo lừa đảo, form kháng nghị, ticket PENDING/UNRESOLVED/RESOLVED, gợi ý của AI agent) **chưa có schema** trong `schemas/`. Cần bổ sung schema mới cho:
+- Ticket: ticket_id, case_id, driver_ref, status (PENDING/UNRESOLVED/HUMAN_REVIEW/RESOLVED), created_at, resolved_at, decision, reviewer_ref, evidence_ids (1–3 ảnh), appeal_text
+- Agent suggestion: suggestion_id, ticket_id, policy_refs[], suggested_flag, confidence, source_refs[]
+- Review decision: review_id, ticket_id, reviewer_ref, decision (FRAUD / NOT_FRAUD), reasons, decided_at
 
 ---
 
