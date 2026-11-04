@@ -1,2 +1,52 @@
-# Baseline uses Python standard library only. No pip installation required.
-# Choose and pin dependencies when replacing mock adapters.
+# ---------------------------------------------------------------------------
+# Python dependencies — Python 3.11
+# Dự án: Trợ lý AI kiểm chứng & thẩm định giải trình tài xế
+# ---------------------------------------------------------------------------
+# Cài đặt:
+#   uv venv --python 3.11 .venv
+#   source .venv/bin/activate
+#   uv pip install -r requirements.txt
+#   cp .env.example .env   # rồi điền giá trị thật
+#
+# Lưu ý: SQLite đã có sẵn trong Python 3.11 (stdlib sqlite3), KHÔNG cần cài thêm.
+# ---------------------------------------------------------------------------
+
+# --- Backend API (FastAPI theo docs/openapi.json) ---------------------------
+fastapi==0.115.0
+uvicorn[standard]==0.32.1
+pydantic-settings==2.4.0
+python-dotenv==1.0.1
+python-multipart==0.0.9
+
+# --- Cơ sở dữ liệu (SQLite qua stdlib sqlite3, không cài thêm) --------------
+sqlalchemy==2.0.36
+alembic==1.14.1
+
+# --- NVIDIA NIM client (OpenAI-compatible SDK cho Nemotron 3.5 family) ------
+openai==1.58.1
+httpx==0.27.2
+
+# --- Kiểm thử ---------------------------------------------------------------
+pytest==8.3.3
+pytest-asyncio==0.24.0
+httpx-mock==0.8.0
+
+# --- Tiện ích ---------------------------------------------------------------
+python-dateutil==2.9.0.post0
+tzdata==2024.1
+
+# ---------------------------------------------------------------------------
+# Tuỳ chọn (bật khi cần session auth / JWT) — cryptography nặng (~4-6 MB tải)
+# ---------------------------------------------------------------------------
+# python-jose[cryptography]==3.3.0
+# passlib[bcrypt]==1.7.4
+
+# ---------------------------------------------------------------------------
+# Lời khuyên khi hạn chế dung lượng download:
+#   1. Chỉ cài core (không auth, không test):
+#        uv pip install fastapi uvicorn sqlalchemy alembic openai httpx \
+#            python-dotenv python-multipart pydantic-settings python-dateutil tzdata
+#      (~5-8 MB tải)
+#   2. Thêm pytest sau khi cần viết test.
+#   3. Thêm python-jose[cryptography] + passlib[bcrypt] sau khi cần auth session.
+# ---------------------------------------------------------------------------
