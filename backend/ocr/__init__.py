@@ -227,10 +227,17 @@ class NIMParseAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         except Exception as exc:  # noqa: BLE001 — network / API errors become ERROR status
+            msg = str(exc)
+            if "404" in msg:
+                msg = (
+                    f"Model '{self.settings.nim_model_parse}' không tồn tại trên NIM API "
+                    f"({self.settings.nvidia_base_url}/v1/models). "
+                    f"Kiểm tra lại NIM_MODEL_PARSE trong .env. Lỗi gốc: {msg}"
+                )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
-                error_message=str(exc),
+                error_message=msg,
                 source_ref=f"evidence:{evidence_id}",
             )
 
@@ -347,10 +354,17 @@ class NIMVLMAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         except Exception as exc:  # noqa: BLE001
+            msg = str(exc)
+            if "404" in msg:
+                msg = (
+                    f"Model '{self.settings.nim_model_vlm}' không tồn tại trên NIM API "
+                    f"({self.settings.nvidia_base_url}/v1/models). "
+                    f"Kiểm tra lại NIM_MODEL_VLM trong .env. Lỗi gốc: {msg}"
+                )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
-                error_message=str(exc),
+                error_message=msg,
                 source_ref=f"evidence:{evidence_id}",
             )
 
