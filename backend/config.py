@@ -36,8 +36,9 @@ class Settings(BaseSettings):
     )
 
     # Nemotron 3.5 model IDs (per docs/workflow.md §9)
+    # Kiểm tra model ID hợp lệ tại https://integrate.api.nvidia.com/v1/models
     nim_model_parse: str = Field(
-        default="nvidia/nemotron-3.5-parse",
+        default="nvidia/nemotron-parse-2.0",
         description="Document/OCR parse model",
     )
     nim_model_embed: str = Field(
@@ -46,7 +47,7 @@ class Settings(BaseSettings):
     )
     nim_model_rerank: str = Field(
         default="nvidia/nemotron-3.5-rerank-8b",
-        description="Reranking model for RAG",
+        description="Reranking model for RAG (may require on-prem NIM)",
     )
     nim_model_vlm: str = Field(
         default="nvidia/nemotron-3.5-super-vl-120b-a12b",
