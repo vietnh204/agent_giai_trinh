@@ -37,7 +37,11 @@ class RerankedResult:
 
 
 class EmbeddingAdapter:
-    """Call NIM ``nemotron-3.5-embed-8b`` to embed text chunks."""
+    """Call NIM ``nemotron-3.5-embed-8b`` to embed text chunks.
+
+    Uses the OpenAI-compatible embeddings endpoint:
+        POST https://integrate.api.nvidia.com/v1/embeddings
+    """
 
     def __init__(self, settings=None) -> None:
         from backend.config import get_settings
@@ -50,26 +54,36 @@ class EmbeddingAdapter:
 
                 self._client = OpenAI(
                     api_key=self.settings.nvidia_api_key,
-                    base_url=self.settings.nvidia_base_url,
+                    base_url=f"{self.settings.nvidia_base_url}/v1",
                 )
             except ImportError:
                 self._client = None
 
-    def embed(self, texts: list[str]) -> list[list[float]]:
-        """Return one embedding vector per input text."""
+    def embed(self, texts: list[str], input_type: str = "query") -> list[list[float]]:
+        """Return one embedding vector per input text.
+        
+        Args:
+            texts: List of text strings to embed.
+            input_type: "query" for query text, "passage" for document text.
+        """
         if self._client is None:
-            return [[0.0] * 384 for _ in texts]  # dummy dimension
+            return [[0.0] * 4096 for _ in texts]  # Nemotron-3.5-Embed-8B is 4096-dim
         try:
             response = self._client.embeddings.create(
                 model=self.settings.nim_model_embed,
                 input=texts,
+                encoding_format="float",
+                extra_body={
+                    "input_type": input_type,
+                    "truncate": "END",
+                },
             )
             return [item.embedding for item in response.data]
         except Exception:  # noqa: BLE001 — degrade gracefully
-            return [[0.0] * 384 for _ in texts]
+            return [[0.0] * 4096 for _ in texts]
 
-    def embed_one(self, text: str) -> list[float]:
-        return self.embed([text])[0]
+    def embed_one(self, text: str, input_type: str = "query") -> list[float]:
+        return self.embed([text], input_type=input_type)[0]
 
 
 class RerankAdapter:
@@ -102,11 +116,12 @@ class RerankAdapter:
         try:
             model_id = self.settings.nim_model_rerank
             # model_id có dạng "nvidia/nemotron-3.5-rerank-8b" → giữ nguyên trong URL path
-            url = f"/v1/retrieval/{model_id}/rerank"
+            url = f"/v1/retrieval/{model_id}/reranking"
 
             payload = {
-                "query": query,
-                "passages": passages,
+                "model": model_id,
+                "query": {"text": query},
+                "passages": [{"text": p} for p in passages],
             }
 
             response = self._client.post(url, json=payload)
@@ -115,25 +130,10 @@ class RerankAdapter:
             response.raise_for_status()
 
             data = response.json()
-            # Parse scores from response (format may vary)
-            scores: list[float] = []
-            if isinstance(data, dict):
-                # Try common fields
-                results = data.get("results", data.get("data", data.get("scores", [])))
-                if isinstance(results, list):
-                    for item in results:
-                        if isinstance(item, dict):
-                            scores.append(float(item.get("score", item.get("relevance", 0.5))))
-                        elif isinstance(item, (int, float)):
-                            scores.append(float(item))
-                elif isinstance(results, (int, float)):
-                    scores.append(float(results))
-
-            # Nếu không parse được, gán điểm mặc định
-            if not scores or len(scores) != len(passages):
-                scores = [0.5] * len(passages)
-
-            scored = list(enumerate(scores))
+            # NIM rerank returns rankings: [{"index": i, "logit": score}, ...]
+            rankings = data.get("rankings", [])
+            score_map = {r["index"]: float(r["logit"]) for r in rankings}
+            scored = [(i, score_map.get(i, 0.5)) for i in range(len(passages))]
             scored.sort(key=lambda x: x[1], reverse=True)
             if top_k is not None:
                 scored = scored[:top_k]
