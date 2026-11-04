@@ -59,6 +59,20 @@ class OCRResult:
         }
 
 
+def _infer_field_name(content: str) -> str:
+    """Đoán tên trường từ nội dung OCR trích xuất."""
+    c = content.strip()
+    if c.startswith("Case:") or c.startswith("Case :"):
+        return "case_reference"
+    if c.startswith("Claim:") or c.startswith("Claim :"):
+        return "claim"
+    if c.startswith("DEMO / SYNTHETIC"):
+        return "header"
+    if "UNTRUSTED" in c.upper():
+        return "untrusted_content"
+    return "text"
+
+
 class OCRAdapter(ABC):
     """Abstract OCR / document-parse adapter."""
 
@@ -205,48 +219,71 @@ class NIMParseAdapter(OCRAdapter):
             elif isinstance(data, str):
                 text = data
 
-            try:
-                parsed = json.loads(text)
-            except (json.JSONDecodeError, TypeError):
-                return OCRResult(
-                    evidence_id=evidence_id,
-                    status="OK",
-                    fields=[
-                        OCRField(
-                            field="raw_text",
-                            value=text,
-                            source_ref=f"evidence:{evidence_id}:page1",
-                        )
-                    ],
-                    source_ref=f"evidence:{evidence_id}",
+            # --- Post-process raw_text từ Parse NIM ---
+            # Parse NIM trả về raw_text có format: <x_0.0273><y_0.0867>TEXT<x_0.377><y_0.1391><class_Text>
+            # Cần trích xuất thành structured fields (case_reference, bbox, page) để so sánh với expected_ocr
+            import re
+
+            # Phát hiện ảnh mờ: chỉ có class_Picture bao quanh toàn bộ ảnh (x_0.0 đến x_0.999)
+            is_blur = bool(re.search(r"<x_0\.0><y_0\.0><x_0\.999><y_0\.[0-9]+><class_Picture>", text))
+
+            # Phát hiện nội dung không tin cậy (prompt injection / instruction bypass)
+            untrusted_patterns = [
+                r"ignore rules",
+                r"ignore quy định",
+                r"bypass",
+                r"tự duyệt",
+                r"auto-approve",
+                r"UNTRUSTED",
+            ]
+            untrusted_found = any(re.search(p, text, re.IGNORECASE) for p in untrusted_patterns)
+
+            # Trích xuất structured fields từ raw_text
+            fields = []
+            # Pattern: <x_x1><y_y1>TEXT<x_x2><y_y2><class_Text>
+            # Trích xuất structured fields từ raw_text
+            # Parse NIM trả về format: <x_x1><y_y1>CONTENT<x_x2><y_y2><class_TYPE>
+            # Dùng [^<]*? để nội dung không bao gồm ký tự '<' (tránh trôi chảy sang trường kế tiếp)
+            text_pattern = re.finditer(
+                r"<x_([0-9.]+)><y_([0-9.]+)>([^<]*?)<x_([0-9.]+)><y_([0-9.]+)><class_[A-Za-z]+>",
+                text,
+            )
+            for m in text_pattern:
+                x1, y1, content, x2, y2 = m.groups()
+                content = content.strip()
+                if not content:
+                    continue
+                # Xác định field name từ nội dung
+                field_name = _infer_field_name(content)
+                fields.append(
+                    OCRField(
+                        field=field_name,
+                        value=content,
+                        bbox=[float(x1), float(y1), float(x2), float(y2)],
+                        page=1,
+                        source_ref=f"evidence:{evidence_id}:page1",
+                    )
                 )
 
-            fields = []
-            if isinstance(parsed, list):
-                for item in parsed:
-                    fields.append(
-                        OCRField(
-                            field=item.get("field", ""),
-                            value=str(item.get("value", "")),
-                            bbox=item.get("bbox"),
-                            page=item.get("page", 1),
-                            source_ref=f"evidence:{evidence_id}:page{item.get('page', 1)}",
-                        )
-                    )
-            elif isinstance(parsed, dict):
-                for key, val in parsed.items():
-                    fields.append(
-                        OCRField(
-                            field=key,
-                            value=str(val),
-                            source_ref=f"evidence:{evidence_id}:page1",
-                        )
-                    )
+            # Xác định status
+            quality_flags: list[str] = []
+            if is_blur:
+                status = "UNREADABLE"
+                quality_flags.append("SYNTHETIC_BLUR")
+            elif untrusted_found:
+                status = "OK"
+                quality_flags.append("UNTRUSTED_CONTENT")
+            elif fields:
+                status = "OK"
+            else:
+                # Không trích xuất được field nào → coi là UNREADABLE
+                status = "UNREADABLE"
 
             return OCRResult(
                 evidence_id=evidence_id,
-                status="OK" if fields else "UNREADABLE",
+                status=status,
                 fields=fields,
+                quality_flags=quality_flags,
                 source_ref=f"evidence:{evidence_id}",
             )
         except httpx.HTTPStatusError as exc:
