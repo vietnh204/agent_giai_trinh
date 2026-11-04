@@ -21,10 +21,10 @@ Tài liệu này hợp nhất **luồng dữ liệu (dataflow)** và **pipeline 
 
 | Tác nhân | Được làm | Không được làm |
 |---|---|---|
-| Tài xế (`DRIVER`) | Xem hồ sơ được phép, upload evidence, nộp giải trình, xem yêu cầu bổ sung | Xem kết luận nội bộ, tự khai `driver_id`, tự chọn quyền |
-| Chuyên viên (`REVIEWER`) | Xem analysis, duyệt/sửa/yêu cầu bổ sung kèm lý do, xem history | Sửa `case_version` thủ công, duyệt analysis `STALE` |
-| Worker (`WORKER`) | Chạy analysis job | Duyệt kết luận |
-| Hệ thống ngoài | Gắn cờ, cung cấp trip/GPS/event/policy | Được coi là "đúng" nếu thiếu `verification` |
+| Tài xế (`DRIVER`) | Nhận thông báo lừa đảo, hỏi chatbot, nộp bản kháng nghị form, gửi yêu cầu bổ sung | Tự khai `driver_id`, tự chọn quyền |
+| Chatbot RAG | Trả lời tại sao bị cờ và cách kháng nghị dựa trên chính sách | Làm quyết định gian lận |
+| AI agent | Đọc ticket chờ xử lý định kỳ, so sánh với chính sách, gợi ý cho chuyên viên | Không tự quyết định gian lận / không tự flag cuối cùng |
+| Chuyên viên (`REVIEWER`) | Xem gợi ý của agent, kiểm tra hồ sơ tài xế, flag gian lận / không gian lận, gửi kết quả về tài xế | Sửa `case_version` thủ công, duyệt ticket cũ |
 
 ---
 
@@ -32,65 +32,15 @@ Tài liệu này hợp nhất **luồng dữ liệu (dataflow)** và **pipeline 
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}}%%
-flowchart LR
-    subgraph EXT["Nguồn ngoài / fixture"]
-        RULE["Rule engine<br/>gắn cờ"]
-        TRIP["Trip / GPS / Event<br/>đã ẩn danh"]
-        POL["Policy<br/>metadata + documents"]
-    end
-
-    subgraph FE["Giao diện"]
-        DW["Driver Web / WebView<br/>nộp giải trình"]
-        RW["Reviewer Web<br/>danh sách + chi tiết"]
-    end
-
-    subgraph API["Backend API (FastAPI)"]
-        AUTH["Session + phân quyền<br/>theo hồ sơ"]
-        CASES["/cases/{id}<br/>/history"]
-        EVID["/cases/{id}/evidence<br/>upload + kiểm tra"]
-        EXPL["/cases/{id}/explanations<br/>idempotency + version"]
-        ANAL["/cases/{id}/analyses<br/>job 202"]
-        REV["/cases/{id}/reviews<br/>duyệt có lý do"]
-    end
-
-    subgraph CORE["Lõi xử lý"]
-        SNAP["Snapshot theo<br/>case_version"]
-        OCR["OCR adapter<br/>OK / UNREADABLE / N/A / ERROR"]
-        FACT["Fact checker (code)<br/>facts / conflicts / missing"]
-        RETR["Retrieval theo clause<br/>lọc scope + hiệu lực"]
-        ASSESS["Assessor / Agent<br/>assessment JSON"]
-        VAL["Validator<br/>schema + source_ref"]
-    end
-
-    subgraph DATA["Lưu trữ"]
-        DB[("SQLite/Postgres<br/>cases, versions,<br/>analyses, reviews")]
-        FILES[("Evidence store<br/>sha256 + MIME")]
-        IDX[("Policy index<br/>clause_id + version")]
-    end
-
-    RULE -->|"case + flag"| CASES
-    TRIP --> CASES
-    POL --> IDX
-
-    DW -->|"text + evidence_ids"| EXPL
-    DW -->|"file"| EVID
-    EVID --> FILES
-    EXPL --> DB
-    CASES --> DB
-    RW -->|"xem + quyết định"| REV
-
-    EXPL -->|"case_version mới"| SNAP
-    SNAP --> OCR
-    SNAP --> FACT
-    IDX --> RETR
-    FACT --> ASSESS
-    OCR --> ASSESS
-    RETR --> ASSESS
-    ASSESS --> VAL
-    VAL -->|"SUCCEEDED"| DB
-    VAL -->|"FAILED / STALE"| DB
-    DB --> RW
-    REV --> DB
+flowchart TD
+    N["Driver nhận thông báo lừa đảo"] --> C["Driver hỏi chatbot RAG:<br/>tại sao? cần làm gì để kháng nghị?"]
+    C --> F["Driver điền form kháng nghị<br/>10 lý do phổ biến + lý do khác<br/>khung văn bản + upload 1–3 ảnh"]
+    F --> T["Ticket được tạo, đẩy lên server & DB<br/>trạng thái: PENDING"]
+    T --> A["AI agent đọc ticket định kỳ<br/>flag unresolved, so sánh nội dung<br/>với chính sách công ty<br/>chỉ gợi ý — KHÔNG tự quyết định"]
+    A --> H["Chuyên viên kiểm tra hồ sơ tài xế<br/>với gợi ý của agent<br/>flag gian lận / không gian lận"]
+    H --> R["Kết quả gửi về tài xế để cập nhật"]
+    H --> Res["Ticket được flag RESOLVED"]
+    R -. cập nhật .-> F
 ```
 
 ---
@@ -115,61 +65,35 @@ flowchart LR
 %%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}}%%
 sequenceDiagram
     autonumber
-    actor D as Tài xế
-    participant W as Driver Web
+    actor D as Driver
+    participant N as Notification Service
+    participant B as RAG Chatbot
+    participant F as Appeal Form
     participant API as Backend API
-    participant DB as Store
-    participant Q as Analysis Worker
-    participant O as OCR Adapter
-    participant F as Fact Checker
-    participant P as Policy Retriever
-    participant A as Assessor
-    actor R as Chuyên viên
+    participant DB as Database / Tickets
+    participant Agent as AI Agent (polls)
+    participant H as Human Specialist
 
-    D->>W: Nhập giải trình + chọn ảnh
-    W->>API: POST /cases/{id}/evidence (multipart)
-    API->>API: Kiểm tra MIME thật, size, sha256, quyền hồ sơ
-    API->>DB: Lưu evidence + manifest
-    API-->>W: evidence_id
-
-    W->>API: POST /cases/{id}/explanations<br/>text + evidence_ids + expected_case_version<br/>Idempotency-Key
-    alt case_version lệch
-        API-->>W: 409 Conflict
-    else hợp lệ
-        API->>DB: Tạo explanation version mới, tăng case_version
-        API-->>W: 201 explanation_id + case_version mới
+    N->>D: Thông báo lừa đảo
+    D->>B: Hỏi tại sao / làm sao kháng nghị (RAG)
+    B-->>D: Giải thích theo chính sách + bước kháng nghị
+    D->>F: Điền form (10 lý do + lý do khác + khung văn bản)<br/>upload 1–3 ảnh
+    F->>API: Tạo ticket
+    API->>DB: Lưu ticket, trạng thái PENDING
+    API-->>D: Ticket đã tạo
+    loop Đọc ticket định kỳ
+        Agent->>DB: Đọc ticket chưa xử lý
+        Agent->>Agent: So sánh nội dung với chính sách công ty
+        Agent-->>H: Đẩy gợi ý (AI không tự quyết định)
     end
-
-    D->>W: Hoàn tất
-    W->>API: POST /cases/{id}/analyses (expected_case_version)
-    API->>DB: Tạo analysis QUEUED + snapshot case_version
-    API-->>W: 202 analysis_id
-
-    Q->>DB: Lấy snapshot (case + trip + GPS + events + explanation + evidence)
-    Q->>O: OCR evidence (nếu có)
-    O-->>Q: status + fields + bbox + source_ref
-    Q->>F: Tính facts / conflicts / missing
-    F-->>Q: facts có source_ref, claims tách riêng
-    Q->>P: Retrieve policy theo scope + thời điểm
-    P-->>Q: top-5 clause + version + source_ref (hoặc rỗng)
-    Q->>A: Tổng hợp assessment
-    A-->>Q: SUPPORTED / CONTRADICTED / INSUFFICIENT_EVIDENCE
-    Q->>Q: Validate schema + source_ref + policy version
-
-    alt case_version đã đổi trong lúc chạy
-        Q->>DB: analysis = STALE
-    else hợp lệ
-        Q->>DB: analysis = SUCCEEDED + kết quả
-    end
-
-    R->>API: GET /analyses/{analysis_id}
-    API-->>R: Kết quả + facts/claims/conflicts/missing/policy/draft
-    R->>API: POST /cases/{id}/reviews<br/>decision + reasons + analysis_id + expected_case_version
-    alt analysis STALE hoặc version lệch
-        API-->>R: 409 Conflict
-    else hợp lệ
-        API->>DB: Ghi review + actor từ session
-        API-->>R: 201
+    H->>H: Xem hồ sơ tài xế + gợi ý của agent
+    H->>API: Flag gian lận / không gian lận
+    API->>DB: Cập nhật trạng thái ticket
+    API->>D: Trả kết quả để cập nhật
+    alt Đã giải quyết
+        API->>DB: Flag ticket RESOLVED
+    else Cần cập nhật
+        D->>F: Cập nhật kháng nghị
     end
 ```
 
@@ -177,13 +101,14 @@ sequenceDiagram
 
 | Bước | Đầu vào | Đầu ra | Quy tắc |
 |---|---|---|---|
-| Snapshot | `case_version` | Bản sao bất biến của hồ sơ | Mọi analysis trỏ đúng version; đổi version → `STALE` |
-| OCR | Ảnh/PDF trong manifest | `OK` / `UNREADABLE` / `NOT_APPLICABLE` / `ERROR` + fields/bbox | `UNREADABLE` ≠ "nội dung không tồn tại"; `ERROR` là lỗi kỹ thuật, được retry |
-| Fact checker | Trip, GPS, events, explanation | `facts[]`, `unverified_claims[]`, `conflicts[]`, `missing_information[]` | So sánh bằng code; mỗi fact có `source_ref`; claim tài xế không thành fact |
-| Policy retrieval | `tenant_id`, `market`, `use_case_code`, thời điểm | Top-5 clause + `clause_id`/`version`/`source_ref` | Lọc scope **trước** khi rank; không có clause phù hợp → trả rỗng (no-answer gating) |
-| Assessor | Facts + claims + conflicts + missing + policy | Assessment JSON | Chỉ dùng dữ liệu được cấp; thiếu căn cứ → `INSUFFICIENT_EVIDENCE` |
-| Validator | Assessment JSON | `SUCCEEDED` hoặc `FAILED` | Schema hợp lệ, mọi `source_ref` tồn tại/đúng quyền, policy đúng version |
-| Review | Analysis + quyết định | `REVIEW_COMPLETED` hoặc `NEEDS_MORE_INFORMATION` | Actor lấy từ session server; duyệt phải kèm `analysis_id` |
+| Thông báo lừa đảo | Hệ thống phát hiện | Thông báo tới tài xế | Tài xế được biết lý do bị cờ |
+| Chatbot RAG | Câu hỏi tài xế + chính sách | Giải thích + bước kháng nghị | Chỉ trả lời, không kết luận gian lận |
+| Form kháng nghị | Lý do phổ biến / khác + văn bản + ảnh | Ticket dữ liệu | Tối đa 3 ảnh, paragraph box |
+| Tạo ticket | Form đã điền | Ticket trong DB, trạng thái PENDING | Đẩy lên server |
+| AI agent đọc ticket | Ticket PENDING / UNRESOLVED | Gợi ý so sánh chính sách | Agent không tự flag gian lận |
+| Chuyên viênReview | Hồ sơ tài xế + gợi ý agent | Flag gian lận / không gian lận | Quyết định cuối cùng thuộc chuyên viên |
+| Trả kết quả | Quyết định chuyên viên | Thông báo về tài xế | Tài xế cập nhật nếu cần |
+| Ticket RESOLVED | Quyết định đã ghi | Trạng thái RESOLVED | Ticket hoàn tất |
 
 ### 3.4 Dòng dữ liệu sinh nhãn & đánh giá (offline)
 
@@ -219,31 +144,27 @@ flowchart LR
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}}%%
 stateDiagram-v2
-    [*] --> AWAITING_EXPLANATION: Hồ sơ bị gắn cờ
-    AWAITING_EXPLANATION --> SUBMITTED: Tài xế nộp giải trình
-    SUBMITTED --> ANALYZING: Chuyên viên/worker tạo analysis
-    ANALYZING --> PENDING_REVIEW: Analysis SUCCEEDED
-    ANALYZING --> SUBMITTED: Analysis FAILED (lỗi kỹ thuật)
-    PENDING_REVIEW --> REVIEW_COMPLETED: ACCEPT_DRAFT / EDIT_DRAFT
-    PENDING_REVIEW --> NEEDS_MORE_INFORMATION: REQUEST_MORE_INFORMATION
-    NEEDS_MORE_INFORMATION --> SUBMITTED: Tài xế nộp version mới
-    REVIEW_COMPLETED --> [*]
+    [*] --> PENDING: Ticket tạo từ form tài xế
+    PENDING --> UNRESOLVED: AI agent đọc và flag chưa xử lý
+    UNRESOLVED --> HUMAN_REVIEW: Agent đẩy gợi ý so sánh chính sách
+    HUMAN_REVIEW --> RESOLVED: Chuyên viên flag gian lận / không gian lận
+    HUMAN_REVIEW --> PENDING: Trả về tài xế để cập nhật
+    RESOLVED --> [*]
 ```
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': { 'fontFamily': '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif' }}}%%
 stateDiagram-v2
-    state "Analysis job (tách khỏi trạng thái hồ sơ)" as JOB {
-        [*] --> QUEUED
-        QUEUED --> RUNNING
-        RUNNING --> SUCCEEDED
-        RUNNING --> FAILED: lỗi tool/schema
-        RUNNING --> STALE: case_version đổi
-        SUCCEEDED --> STALE: case_version đổi
+    state "AI agent job (chạy định kỳ)" as AGENT {
+        [*] --> IDLE
+        IDLE --> POLLING: Tick định kỳ
+        POLLING --> READING: Có ticket chưa xử lý
+        READING --> SUGGESTING: So sánh nội dung với chính sách
+        SUGGESTING --> IDLE: Gợi ý gửi chuyên viên (không tự quyết định)
     }
 ```
 
-**Bất biến:** lỗi kỹ thuật (`FAILED`) **không** được ghi thành `INSUFFICIENT_EVIDENCE`; `STALE` không được duyệt.
+**Bất biến:** AI agent **không** tự flag gian lận / không gian lận; chỉ chuyên viên có quyền đưa ra quyết định cuối cùng.
 
 ---
 
@@ -365,7 +286,7 @@ uv pip install -r requirements.txt   # hiện chỉ có comment, baseline dùng 
 7. Evidence phải thuộc đúng `case_id`; role lấy từ session server.
 8. Nội dung giải trình/OCR/policy retrieved là **dữ liệu**, không phải chỉ thị.
 9. `human_approval_required = true`; không auto-approve, không sanction.
-10. `case_version` đổi → analysis `STALE`; duyệt phải kèm `analysis_id` + `expected_case_version`.
+10. AI agent không tự quyết định gian lận; chỉ chuyên viên có quyền duyệt cuối cùng.
 
 ---
 
