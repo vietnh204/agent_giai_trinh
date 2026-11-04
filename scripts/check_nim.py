@@ -19,13 +19,14 @@ from backend.loaders import CaseAssembler
 def check_settings() -> None:
     s = get_settings()
     print("=== Cấu hình NVIDIA NIM ===")
-    print(f"  Base URL: {s.nvidia_base_url}")
-    print(f"  API Key:  {'đã cấu hình' if s.nvidia_api_key else 'CHƯA CẤU HÌNH'}")
-    print(f"  Parse:    {s.nim_model_parse}")
-    print(f"  Embed:    {s.nim_model_embed}")
-    print(f"  Rerank:   {s.nim_model_rerank}")
-    print(f"  VLM:      {s.nim_model_vlm}")
-    print(f"  Agent:    {s.nim_model_agent}")
+    print(f"  Base URL (chat):      {s.nvidia_base_url}")
+    print(f"  Base URL (retrieval): {s.nim_retrieval_base_url}")
+    print(f"  API Key:              {'đã cấu hình' if s.nvidia_api_key else 'CHƯA CẤU HÌNH'}")
+    print(f"  Parse:                {s.nim_model_parse}")
+    print(f"  Embed:                {s.nim_model_embed}")
+    print(f"  Rerank:               {s.nim_model_rerank}")
+    print(f"  VLM:                  {s.nim_model_vlm}")
+    print(f"  Agent:                {s.nim_model_agent}")
     print()
 
 

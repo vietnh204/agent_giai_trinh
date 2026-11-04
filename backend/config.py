@@ -32,7 +32,11 @@ class Settings(BaseSettings):
     nvidia_api_key: str = Field(default="", description="NVIDIA NIM API key")
     nvidia_base_url: str = Field(
         default="https://integrate.api.nvidia.com",
-        description="NIM base URL (cloud or on-prem)",
+        description="NIM base URL for chat/completions/embeddings (cloud or on-prem)",
+    )
+    nim_retrieval_base_url: str = Field(
+        default="https://ai.api.nvidia.com",
+        description="NIM Retrieval base URL for parse/rerank models",
     )
 
     # Nemotron 3.5 model IDs (per docs/workflow.md §9)

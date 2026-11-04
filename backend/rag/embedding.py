@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+import httpx
+
 from backend.config import get_settings
 
 
@@ -71,23 +73,25 @@ class EmbeddingAdapter:
 
 
 class RerankAdapter:
-    """Call NIM ``nemotron-3.5-rerank-8b`` to score query vs passages."""
+    """Call NIM ``nemotron-3.5-rerank-8b`` to score query vs passages.
+
+    Uses the NVIDIA Retrieval API endpoint:
+        POST {nim_retrieval_base_url}/v1/retrieval/{model_id}/rerank
+    """
 
     def __init__(self, settings=None) -> None:
         from backend.config import get_settings
 
         self.settings = settings or get_settings()
-        self._client = None
-        if self.settings.nvidia_api_key:
-            try:
-                from openai import OpenAI
-
-                self._client = OpenAI(
-                    api_key=self.settings.nvidia_api_key,
-                    base_url=self.settings.nvidia_base_url,
-                )
-            except ImportError:
-                self._client = None
+        self._client = httpx.Client(
+            base_url=self.settings.nim_retrieval_base_url,
+            headers={
+                "Authorization": f"Bearer {self.settings.nvidia_api_key}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            },
+            timeout=60.0,
+        ) if self.settings.nvidia_api_key else None
 
     def rerank(
         self, query: str, passages: list[str], top_k: int | None = None
@@ -96,31 +100,40 @@ class RerankAdapter:
         if self._client is None or not passages:
             return list(enumerate([0.5] * len(passages)))
         try:
-            # NIM rerank API shape may vary; use chat.completions as fallback
-            # that scores each passage against the query.
-            scored: list[tuple[int, float]] = []
-            for idx, passage in enumerate(passages):
-                response = self._client.chat.completions.create(
-                    model=self.settings.nim_model_rerank,
-                    messages=[
-                        {
-                            "role": "user",
-                            "content": (
-                                "Score how relevant the passage is to the query. "
-                                "Return only a float between 0 and 1.\n"
-                                f"Query: {query}\nPassage: {passage}"
-                            ),
-                        }
-                    ],
-                    temperature=0.0,
-                    max_tokens=10,
-                    extra_body={"chat_template_kwargs": {"enable_thinking": False}},
-                )
-                try:
-                    score = float((response.choices[0].message.content or "0.5").strip())
-                except ValueError:
-                    score = 0.5
-                scored.append((idx, max(0.0, min(1.0, score))))
+            model_id = self.settings.nim_model_rerank
+            # model_id có dạng "nvidia/nemotron-3.5-rerank-8b" → giữ nguyên trong URL path
+            url = f"/v1/retrieval/{model_id}/rerank"
+
+            payload = {
+                "query": query,
+                "passages": passages,
+            }
+
+            response = self._client.post(url, json=payload)
+            if response.status_code == 404:
+                return list(enumerate([0.5] * len(passages)))
+            response.raise_for_status()
+
+            data = response.json()
+            # Parse scores from response (format may vary)
+            scores: list[float] = []
+            if isinstance(data, dict):
+                # Try common fields
+                results = data.get("results", data.get("data", data.get("scores", [])))
+                if isinstance(results, list):
+                    for item in results:
+                        if isinstance(item, dict):
+                            scores.append(float(item.get("score", item.get("relevance", 0.5))))
+                        elif isinstance(item, (int, float)):
+                            scores.append(float(item))
+                elif isinstance(results, (int, float)):
+                    scores.append(float(results))
+
+            # Nếu không parse được, gán điểm mặc định
+            if not scores or len(scores) != len(passages):
+                scores = [0.5] * len(passages)
+
+            scored = list(enumerate(scores))
             scored.sort(key=lambda x: x[1], reverse=True)
             if top_k is not None:
                 scored = scored[:top_k]

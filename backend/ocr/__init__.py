@@ -8,7 +8,9 @@ trace each extracted field back to its source file / page.
 """
 from __future__ import annotations
 
+import base64
 import json
+import httpx
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -114,28 +116,27 @@ class MockOCRAdapter(OCRAdapter):
 
 
 class NIMParseAdapter(OCRAdapter):
-    """Real adapter calling NVIDIA NIM ``nemotron-3.5-parse``.
+    """Adapter gọi NVIDIA NIM Retrieval API ``nemotron-3.5-parse``.
 
-    Sends the image/document to the Parse NIM and converts the structured
-    output into :class:`OCRResult`. Falls back gracefully when the API key is
-    missing (returns ERROR so the pipeline can continue with other evidence).
+    Endpoint (theo tài liệu NVIDIA):
+        POST {nim_retrieval_base_url}/v1/retrieval/{model_id}/parse
+
+    Body dạng JSON, bao gồm ảnh/base64. Trả về OCRResult chuẩn.
     """
 
     def __init__(self, settings=None) -> None:
         from backend.config import get_settings
 
         self.settings = settings or get_settings()
-        self._client = None
-        if self.settings.nvidia_api_key:
-            try:
-                from openai import OpenAI
-
-                self._client = OpenAI(
-                    api_key=self.settings.nvidia_api_key,
-                    base_url=self.settings.nvidia_base_url,
-                )
-            except ImportError:
-                self._client = None
+        self._client = httpx.Client(
+            base_url=self.settings.nim_retrieval_base_url,
+            headers={
+                "Authorization": f"Bearer {self.settings.nvidia_api_key}",
+                "Accept": "application/json",
+                # Không set Content-Type mặc định để httpx tự xử lý multipart boundary
+            },
+            timeout=60.0,
+        ) if self.settings.nvidia_api_key else None
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
         if not file_path.is_file():
@@ -154,48 +155,59 @@ class NIMParseAdapter(OCRAdapter):
             )
 
         try:
-            # Read file as data URL for the Parse NIM.
-            import base64
-
-            mime = "application/pdf"
+            # Đọc file làm multipart upload cho NIM Retrieval API
+            file_bytes = file_path.read_bytes()
             suffix = file_path.suffix.lower()
             if suffix in (".jpg", ".jpeg"):
                 mime = "image/jpeg"
             elif suffix == ".png":
                 mime = "image/png"
-            b64 = base64.b64encode(file_path.read_bytes()).decode("ascii")
-            data_url = f"data:{mime};base64,{b64}"
+            elif suffix == ".pdf":
+                mime = "application/pdf"
+            else:
+                mime = "application/octet-stream"
 
-            response = self._client.chat.completions.create(
-                model=self.settings.nim_model_parse,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {
-                                "type": "text",
-                                "text": (
-                                    "Extract all visible fields from this document. "
-                                    "Return JSON with fields: field, value, bbox [x1,y1,x2,y2] 0-1, page. "
-                                    "Do not hallucinate."
-                                ),
-                            },
-                            {"type": "image_url", "image_url": {"url": data_url}},
-                        ],
-                    }
-                ],
-                temperature=self.settings.nim_temperature,
-                max_tokens=self.settings.nim_max_tokens,
-                extra_body={
-                    "chat_template_kwargs": {"enable_thinking": False},
-                },
-            )
+            model_id = self.settings.nim_model_parse
+            # model_id có dạng "nvidia/nemotron-3.5-parse" → giữ nguyên trong URL path
+            url = f"/v1/retrieval/{model_id}/parse"
 
-            text = response.choices[0].message.content or ""
-            # Best-effort JSON parse; if it fails, return the raw text as a single field.
+            # NVIDIA Retrieval API dùng multipart/form-data cho file upload
+            files = {
+                "document": (file_path.name, file_bytes, mime),
+            }
+
+            response = self._client.post(url, files=files)
+            if response.status_code == 404:
+                return OCRResult(
+                    evidence_id=evidence_id,
+                    status="ERROR",
+                    error_message=(
+                        f"Model '{self.settings.nim_model_parse}' không tồn tại trên "
+                        f"NIM Retrieval API ({url}). "
+                        f"Kiểm tra lại NIM_MODEL_PARSE trong .env. "
+                        f"Phản hồi: {response.text[:200]}"
+                    ),
+                    source_ref=f"evidence:{evidence_id}",
+                )
+            response.raise_for_status()
+
+            data = response.json()
+
+            text = ""
+            if isinstance(data, dict):
+                text = (
+                    data.get("text")
+                    or data.get("content")
+                    or data.get("output")
+                    or data.get("result")
+                    or json.dumps(data, ensure_ascii=False)
+                )
+            elif isinstance(data, str):
+                text = data
+
             try:
                 parsed = json.loads(text)
-            except json.JSONDecodeError:
+            except (json.JSONDecodeError, TypeError):
                 return OCRResult(
                     evidence_id=evidence_id,
                     status="OK",
@@ -210,30 +222,42 @@ class NIMParseAdapter(OCRAdapter):
                 )
 
             fields = []
-            for item in parsed:
-                fields.append(
-                    OCRField(
-                        field=item.get("field", ""),
-                        value=str(item.get("value", "")),
-                        bbox=item.get("bbox"),
-                        page=item.get("page", 1),
-                        source_ref=f"evidence:{evidence_id}:page{item.get('page', 1)}",
+            if isinstance(parsed, list):
+                for item in parsed:
+                    fields.append(
+                        OCRField(
+                            field=item.get("field", ""),
+                            value=str(item.get("value", "")),
+                            bbox=item.get("bbox"),
+                            page=item.get("page", 1),
+                            source_ref=f"evidence:{evidence_id}:page{item.get('page', 1)}",
+                        )
                     )
-                )
+            elif isinstance(parsed, dict):
+                for key, val in parsed.items():
+                    fields.append(
+                        OCRField(
+                            field=key,
+                            value=str(val),
+                            source_ref=f"evidence:{evidence_id}:page1",
+                        )
+                    )
+
             return OCRResult(
                 evidence_id=evidence_id,
                 status="OK" if fields else "UNREADABLE",
                 fields=fields,
                 source_ref=f"evidence:{evidence_id}",
             )
+        except httpx.HTTPStatusError as exc:
+            return OCRResult(
+                evidence_id=evidence_id,
+                status="ERROR",
+                error_message=f"HTTP {exc.response.status_code}: {exc.response.text[:200]}",
+                source_ref=f"evidence:{evidence_id}",
+            )
         except Exception as exc:  # noqa: BLE001 — network / API errors become ERROR status
             msg = str(exc)
-            if "404" in msg:
-                msg = (
-                    f"Model '{self.settings.nim_model_parse}' không tồn tại trên NIM API "
-                    f"({self.settings.nvidia_base_url}/v1/models). "
-                    f"Kiểm tra lại NIM_MODEL_PARSE trong .env. Lỗi gốc: {msg}"
-                )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
