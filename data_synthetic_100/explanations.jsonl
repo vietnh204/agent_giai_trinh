@@ -1,0 +1,100 @@
+{"case_id": "SYN_C001", "explanation_id": "SYN_X001", "version": 1, "submitted_at": "2026-10-01T02:00:00+07:00", "text": "Xe hỏng, tôi đã đến depot.", "evidence_ids": ["SYN_E001_01"]}
+{"case_id": "SYN_C002", "explanation_id": "SYN_X002", "version": 1, "submitted_at": "2026-10-15T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E002_01"]}
+{"case_id": "SYN_C003", "explanation_id": "SYN_X003", "version": 1, "submitted_at": "2026-10-12T02:00:00+07:00", "text": "Xe hỏng, tôi đã đến depot.", "evidence_ids": ["SYN_E003_01"]}
+{"case_id": "SYN_C004", "explanation_id": "SYN_X004", "version": 1, "submitted_at": "2026-10-22T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến, tôi đã xác nhận trên ứng dụng.", "evidence_ids": []}
+{"case_id": "SYN_C005", "explanation_id": "SYN_X005", "version": 1, "submitted_at": "2026-10-22T02:00:00+07:00", "text": "Đường bị cấm / đường hầm đóng, phải đi đường khác.", "evidence_ids": ["SYN_E005_01"]}
+{"case_id": "SYN_C006", "explanation_id": "SYN_X006", "version": 1, "submitted_at": "2026-10-27T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E006_01", "SYN_E006_02", "SYN_E006_03"]}
+{"case_id": "SYN_C007", "explanation_id": "SYN_X007", "version": 1, "submitted_at": "2026-10-18T02:00:00+07:00", "text": "Tôi đã dừng giữa đường theo yêu cầu khách.", "evidence_ids": ["SYN_E007_01"]}
+{"case_id": "SYN_C008", "explanation_id": "SYN_X008", "version": 1, "submitted_at": "2026-10-20T02:00:00+07:00", "text": "Tôi đã đi đúng đường, không có sai lối.", "evidence_ids": []}
+{"case_id": "SYN_C009", "explanation_id": "SYN_X009", "version": 1, "submitted_at": "2026-10-25T02:00:00+07:00", "text": "GPS bị gián đoạn, ứng dụng không nhận diện được vị trí.", "evidence_ids": []}
+{"case_id": "SYN_C010", "explanation_id": "SYN_X010", "version": 1, "submitted_at": "2026-10-27T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C011", "explanation_id": "SYN_X011", "version": 1, "submitted_at": "2026-10-29T02:00:00+07:00", "text": "Tôi phải đi đón khách khẩn cấp.", "evidence_ids": []}
+{"case_id": "SYN_C012", "explanation_id": "SYN_X012", "version": 1, "submitted_at": "2026-10-09T02:00:00+07:00", "text": "Tôi đã đến điểm đón nhưng khách không xuất hiện.", "evidence_ids": ["SYN_E012_01", "SYN_E012_02"]}
+{"case_id": "SYN_C013", "explanation_id": "SYN_X013", "version": 1, "submitted_at": "2026-10-03T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E013_01"]}
+{"case_id": "SYN_C014", "explanation_id": "SYN_X014", "version": 1, "submitted_at": "2026-10-07T02:00:00+07:00", "text": "Khách mang vật cấm, tôi phải dừng xe giữa đường.", "evidence_ids": ["SYN_E014_01", "SYN_E014_02"]}
+{"case_id": "SYN_C015", "explanation_id": "SYN_X015", "version": 1, "submitted_at": "2026-10-22T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến, tôi đã xác nhận trên ứng dụng.", "evidence_ids": []}
+{"case_id": "SYN_C016", "explanation_id": "SYN_X016", "version": 1, "submitted_at": "2026-10-28T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E016_01", "SYN_E016_02", "SYN_E016_03"]}
+{"case_id": "SYN_C017", "explanation_id": "SYN_X017", "version": 1, "submitted_at": "2026-10-29T02:00:00+07:00", "text": "Tôi đi nhầm lối, dẫn đến chênh lệch điểm trả.", "evidence_ids": []}
+{"case_id": "SYN_C018", "explanation_id": "SYN_X018", "version": 1, "submitted_at": "2026-10-07T02:00:00+07:00", "text": "Khách không xuất hiện tại điểm đón.", "evidence_ids": ["SYN_E018_01"]}
+{"case_id": "SYN_C019", "explanation_id": "SYN_X019", "version": 1, "submitted_at": "2026-10-03T02:00:00+07:00", "text": "Tôi đã đến điểm đón nhưng khách không xuất hiện.", "evidence_ids": ["SYN_E019_01", "SYN_E019_02"]}
+{"case_id": "SYN_C020", "explanation_id": "SYN_X020", "version": 1, "submitted_at": "2026-10-22T02:00:00+07:00", "text": "Khách không xuất hiện tại điểm đón.", "evidence_ids": ["SYN_E020_01", "SYN_E020_02"]}
+{"case_id": "SYN_C021", "explanation_id": "SYN_X021", "version": 1, "submitted_at": "2026-10-12T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E021_01"]}
+{"case_id": "SYN_C022", "explanation_id": "SYN_X022", "version": 1, "submitted_at": "2026-10-04T02:00:00+07:00", "text": "GPS bị gián đoạn, ứng dụng không nhận diện được vị trí.", "evidence_ids": []}
+{"case_id": "SYN_C023", "explanation_id": "SYN_X023", "version": 1, "submitted_at": "2026-10-03T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến, tôi đã xác nhận trên ứng dụng.", "evidence_ids": []}
+{"case_id": "SYN_C024", "explanation_id": "SYN_X024", "version": 1, "submitted_at": "2026-10-04T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến giữa đường.", "evidence_ids": []}
+{"case_id": "SYN_C025", "explanation_id": "SYN_X025", "version": 1, "submitted_at": "2026-10-07T02:00:00+07:00", "text": "Tôi phải đi đón khách khẩn cấp.", "evidence_ids": []}
+{"case_id": "SYN_C026", "explanation_id": "SYN_X026", "version": 1, "submitted_at": "2026-10-01T02:00:00+07:00", "text": "Tôi đã đi đúng đường, không có sai lối.", "evidence_ids": []}
+{"case_id": "SYN_C027", "explanation_id": "SYN_X027", "version": 1, "submitted_at": "2026-10-28T02:00:00+07:00", "text": "Tôi đi nhầm lối, dẫn đến chênh lệch điểm trả.", "evidence_ids": []}
+{"case_id": "SYN_C028", "explanation_id": "SYN_X028", "version": 1, "submitted_at": "2026-10-28T02:00:00+07:00", "text": "GPS bị gián đoạn, ứng dụng không nhận diện được vị trí.", "evidence_ids": []}
+{"case_id": "SYN_C029", "explanation_id": "SYN_X029", "version": 1, "submitted_at": "2026-10-02T02:00:00+07:00", "text": "GPS bị gián đoạn, ứng dụng không nhận diện được vị trí.", "evidence_ids": []}
+{"case_id": "SYN_C030", "explanation_id": "SYN_X030", "version": 1, "submitted_at": "2026-10-17T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến giữa đường.", "evidence_ids": []}
+{"case_id": "SYN_C031", "explanation_id": "SYN_X031", "version": 1, "submitted_at": "2026-10-24T02:00:00+07:00", "text": "Xe hỏng, tôi đã đến depot.", "evidence_ids": ["SYN_E031_01", "SYN_E031_02"]}
+{"case_id": "SYN_C032", "explanation_id": "SYN_X032", "version": 1, "submitted_at": "2026-10-10T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C033", "explanation_id": "SYN_X033", "version": 1, "submitted_at": "2026-10-17T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C034", "explanation_id": "SYN_X034", "version": 1, "submitted_at": "2026-10-23T02:00:00+07:00", "text": "Đường bị cấm / đường hầm đóng, phải đi đường khác.", "evidence_ids": ["SYN_E034_01", "SYN_E034_02", "SYN_E034_03"]}
+{"case_id": "SYN_C035", "explanation_id": "SYN_X035", "version": 1, "submitted_at": "2026-10-05T02:00:00+07:00", "text": "Khách mang vật cấm lên xe, tôi phải xuống khách.", "evidence_ids": ["SYN_E035_01", "SYN_E035_02", "SYN_E035_03"]}
+{"case_id": "SYN_C036", "explanation_id": "SYN_X036", "version": 1, "submitted_at": "2026-10-25T02:00:00+07:00", "text": "GPS bị gián đoạn, ứng dụng không nhận diện được vị trí.", "evidence_ids": []}
+{"case_id": "SYN_C037", "explanation_id": "SYN_X037", "version": 1, "submitted_at": "2026-10-03T02:00:00+07:00", "text": "Tôi đã dừng giữa đường theo yêu cầu khách.", "evidence_ids": ["SYN_E037_01", "SYN_E037_02", "SYN_E037_03"]}
+{"case_id": "SYN_C038", "explanation_id": "SYN_X038", "version": 1, "submitted_at": "2026-10-10T02:00:00+07:00", "text": "Tôi phải đi đón khách khẩn cấp.", "evidence_ids": []}
+{"case_id": "SYN_C039", "explanation_id": "SYN_X039", "version": 1, "submitted_at": "2026-10-01T02:00:00+07:00", "text": "Khách mang vật cấm, tôi phải dừng xe giữa đường.", "evidence_ids": ["SYN_E039_01"]}
+{"case_id": "SYN_C040", "explanation_id": "SYN_X040", "version": 1, "submitted_at": "2026-10-28T02:00:00+07:00", "text": "Khách không xuất hiện tại điểm đón.", "evidence_ids": ["SYN_E040_01"]}
+{"case_id": "SYN_C041", "explanation_id": "SYN_X041", "version": 1, "submitted_at": "2026-10-24T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến giữa đường.", "evidence_ids": []}
+{"case_id": "SYN_C042", "explanation_id": "SYN_X042", "version": 1, "submitted_at": "2026-10-08T02:00:00+07:00", "text": "Khách không xuất hiện tại điểm đón.", "evidence_ids": ["SYN_E042_01"]}
+{"case_id": "SYN_C043", "explanation_id": "SYN_X043", "version": 1, "submitted_at": "2026-10-04T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C044", "explanation_id": "SYN_X044", "version": 1, "submitted_at": "2026-10-28T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C045", "explanation_id": "SYN_X045", "version": 1, "submitted_at": "2026-10-04T02:00:00+07:00", "text": "Khách mang vật cấm, tôi phải dừng xe giữa đường.", "evidence_ids": ["SYN_E045_01", "SYN_E045_02", "SYN_E045_03"]}
+{"case_id": "SYN_C046", "explanation_id": "SYN_X046", "version": 1, "submitted_at": "2026-10-09T02:00:00+07:00", "text": "Xe bị hỏng, cần đến depot sửa.", "evidence_ids": ["SYN_E046_01", "SYN_E046_02"]}
+{"case_id": "SYN_C047", "explanation_id": "SYN_X047", "version": 1, "submitted_at": "2026-10-07T02:00:00+07:00", "text": "Khách yêu cầu dừng giữa đường để mua đồ.", "evidence_ids": ["SYN_E047_01"]}
+{"case_id": "SYN_C048", "explanation_id": "SYN_X048", "version": 1, "submitted_at": "2026-10-10T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E048_01"]}
+{"case_id": "SYN_C049", "explanation_id": "SYN_X049", "version": 1, "submitted_at": "2026-10-04T02:00:00+07:00", "text": "Có khách khác gọi khẩn cấp, tôi phải đi trước.", "evidence_ids": []}
+{"case_id": "SYN_C050", "explanation_id": "SYN_X050", "version": 1, "submitted_at": "2026-10-06T02:00:00+07:00", "text": "Tôi phải đi đón khách khẩn cấp.", "evidence_ids": []}
+{"case_id": "SYN_C051", "explanation_id": "SYN_X051", "version": 1, "submitted_at": "2026-10-19T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến giữa đường.", "evidence_ids": []}
+{"case_id": "SYN_C052", "explanation_id": "SYN_X052", "version": 1, "submitted_at": "2026-10-05T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến, tôi đã xác nhận trên ứng dụng.", "evidence_ids": []}
+{"case_id": "SYN_C053", "explanation_id": "SYN_X053", "version": 1, "submitted_at": "2026-10-15T02:00:00+07:00", "text": "Tôi đi nhầm lối, dẫn đến chênh lệch điểm trả.", "evidence_ids": []}
+{"case_id": "SYN_C054", "explanation_id": "SYN_X054", "version": 1, "submitted_at": "2026-10-06T02:00:00+07:00", "text": "Xe bị hỏng, cần đến depot sửa.", "evidence_ids": ["SYN_E054_01"]}
+{"case_id": "SYN_C055", "explanation_id": "SYN_X055", "version": 1, "submitted_at": "2026-10-26T02:00:00+07:00", "text": "GPS bị gián đoạn, ứng dụng không nhận diện được vị trí.", "evidence_ids": []}
+{"case_id": "SYN_C056", "explanation_id": "SYN_X056", "version": 1, "submitted_at": "2026-10-15T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C057", "explanation_id": "SYN_X057", "version": 1, "submitted_at": "2026-10-01T02:00:00+07:00", "text": "GPS bị gián đoạn, ứng dụng không nhận diện được vị trí.", "evidence_ids": []}
+{"case_id": "SYN_C058", "explanation_id": "SYN_X058", "version": 1, "submitted_at": "2026-10-30T02:00:00+07:00", "text": "Khách mang vật cấm lên xe, tôi phải xuống khách.", "evidence_ids": ["SYN_E058_01", "SYN_E058_02"]}
+{"case_id": "SYN_C059", "explanation_id": "SYN_X059", "version": 1, "submitted_at": "2026-10-22T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C060", "explanation_id": "SYN_X060", "version": 1, "submitted_at": "2026-10-14T02:00:00+07:00", "text": "Khách mang vật cấm lên xe, tôi phải xuống khách.", "evidence_ids": ["SYN_E060_01", "SYN_E060_02", "SYN_E060_03"]}
+{"case_id": "SYN_C061", "explanation_id": "SYN_X061", "version": 1, "submitted_at": "2026-10-10T02:00:00+07:00", "text": "Tôi đã đến điểm đón nhưng khách không xuất hiện.", "evidence_ids": ["SYN_E061_01", "SYN_E061_02"]}
+{"case_id": "SYN_C062", "explanation_id": "SYN_X062", "version": 1, "submitted_at": "2026-10-15T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E062_01", "SYN_E062_02"]}
+{"case_id": "SYN_C063", "explanation_id": "SYN_X063", "version": 1, "submitted_at": "2026-10-27T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C064", "explanation_id": "SYN_X064", "version": 1, "submitted_at": "2026-10-19T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E064_01", "SYN_E064_02", "SYN_E064_03"]}
+{"case_id": "SYN_C065", "explanation_id": "SYN_X065", "version": 1, "submitted_at": "2026-10-04T02:00:00+07:00", "text": "Khách mang vật cấm lên xe, tôi phải xuống khách.", "evidence_ids": ["SYN_E065_01", "SYN_E065_02", "SYN_E065_03"]}
+{"case_id": "SYN_C066", "explanation_id": "SYN_X066", "version": 1, "submitted_at": "2026-10-21T02:00:00+07:00", "text": "Có khách khác gọi khẩn cấp, tôi phải đi trước.", "evidence_ids": []}
+{"case_id": "SYN_C067", "explanation_id": "SYN_X067", "version": 1, "submitted_at": "2026-10-15T02:00:00+07:00", "text": "Xe hỏng, tôi đã đến depot.", "evidence_ids": ["SYN_E067_01"]}
+{"case_id": "SYN_C068", "explanation_id": "SYN_X068", "version": 1, "submitted_at": "2026-10-20T02:00:00+07:00", "text": "Xe bị hỏng, cần đến depot sửa.", "evidence_ids": ["SYN_E068_01"]}
+{"case_id": "SYN_C069", "explanation_id": "SYN_X069", "version": 1, "submitted_at": "2026-10-19T02:00:00+07:00", "text": "Tôi phải đi đón khách khẩn cấp.", "evidence_ids": []}
+{"case_id": "SYN_C070", "explanation_id": "SYN_X070", "version": 1, "submitted_at": "2026-10-19T02:00:00+07:00", "text": "Tôi phải đi đón khách khẩn cấp.", "evidence_ids": []}
+{"case_id": "SYN_C071", "explanation_id": "SYN_X071", "version": 1, "submitted_at": "2026-10-27T02:00:00+07:00", "text": "Khách mang vật cấm, tôi phải dừng xe giữa đường.", "evidence_ids": ["SYN_E071_01"]}
+{"case_id": "SYN_C072", "explanation_id": "SYN_X072", "version": 1, "submitted_at": "2026-10-10T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến, tôi đã xác nhận trên ứng dụng.", "evidence_ids": []}
+{"case_id": "SYN_C073", "explanation_id": "SYN_X073", "version": 1, "submitted_at": "2026-10-17T02:00:00+07:00", "text": "Khách yêu cầu dừng giữa đường để mua đồ.", "evidence_ids": ["SYN_E073_01"]}
+{"case_id": "SYN_C074", "explanation_id": "SYN_X074", "version": 1, "submitted_at": "2026-10-28T02:00:00+07:00", "text": "Tôi đi nhầm lối, dẫn đến chênh lệch điểm trả.", "evidence_ids": []}
+{"case_id": "SYN_C075", "explanation_id": "SYN_X075", "version": 1, "submitted_at": "2026-10-16T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E075_01", "SYN_E075_02", "SYN_E075_03"]}
+{"case_id": "SYN_C076", "explanation_id": "SYN_X076", "version": 1, "submitted_at": "2026-10-10T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến, tôi đã xác nhận trên ứng dụng.", "evidence_ids": []}
+{"case_id": "SYN_C077", "explanation_id": "SYN_X077", "version": 1, "submitted_at": "2026-10-21T02:00:00+07:00", "text": "Tôi đã đi đúng đường, không có sai lối.", "evidence_ids": []}
+{"case_id": "SYN_C078", "explanation_id": "SYN_X078", "version": 1, "submitted_at": "2026-10-18T02:00:00+07:00", "text": "Tôi phải đi đón khách khẩn cấp.", "evidence_ids": []}
+{"case_id": "SYN_C079", "explanation_id": "SYN_X079", "version": 1, "submitted_at": "2026-10-26T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến, tôi đã xác nhận trên ứng dụng.", "evidence_ids": []}
+{"case_id": "SYN_C080", "explanation_id": "SYN_X080", "version": 1, "submitted_at": "2026-10-26T02:00:00+07:00", "text": "Khách không xuất hiện tại điểm đón.", "evidence_ids": ["SYN_E080_01", "SYN_E080_02"]}
+{"case_id": "SYN_C081", "explanation_id": "SYN_X081", "version": 1, "submitted_at": "2026-10-09T02:00:00+07:00", "text": "Tôi đã đến điểm đón nhưng khách không xuất hiện.", "evidence_ids": ["SYN_E081_01"]}
+{"case_id": "SYN_C082", "explanation_id": "SYN_X082", "version": 1, "submitted_at": "2026-10-02T02:00:00+07:00", "text": "Khách yêu cầu đổi điểm đến giữa đường.", "evidence_ids": []}
+{"case_id": "SYN_C083", "explanation_id": "SYN_X083", "version": 1, "submitted_at": "2026-10-20T02:00:00+07:00", "text": "GPS bị gián đoạn, ứng dụng không nhận diện được vị trí.", "evidence_ids": []}
+{"case_id": "SYN_C084", "explanation_id": "SYN_X084", "version": 1, "submitted_at": "2026-10-24T02:00:00+07:00", "text": "Tôi đã dừng giữa đường theo yêu cầu khách.", "evidence_ids": ["SYN_E084_01", "SYN_E084_02"]}
+{"case_id": "SYN_C085", "explanation_id": "SYN_X085", "version": 1, "submitted_at": "2026-10-03T02:00:00+07:00", "text": "Xe bị hỏng, cần đến depot sửa.", "evidence_ids": ["SYN_E085_01"]}
+{"case_id": "SYN_C086", "explanation_id": "SYN_X086", "version": 1, "submitted_at": "2026-10-12T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C087", "explanation_id": "SYN_X087", "version": 1, "submitted_at": "2026-10-28T02:00:00+07:00", "text": "Tôi đã đi đúng đường, không có sai lối.", "evidence_ids": []}
+{"case_id": "SYN_C088", "explanation_id": "SYN_X088", "version": 1, "submitted_at": "2026-10-30T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C089", "explanation_id": "SYN_X089", "version": 1, "submitted_at": "2026-10-06T02:00:00+07:00", "text": "Có khách khác gọi khẩn cấp, tôi phải đi trước.", "evidence_ids": []}
+{"case_id": "SYN_C090", "explanation_id": "SYN_X090", "version": 1, "submitted_at": "2026-10-16T02:00:00+07:00", "text": "Tôi đã đi đúng đường, không có sai lối.", "evidence_ids": []}
+{"case_id": "SYN_C091", "explanation_id": "SYN_X091", "version": 1, "submitted_at": "2026-10-02T02:00:00+07:00", "text": "Ứng dụng bị lỗi, GPS không hoạt động.", "evidence_ids": []}
+{"case_id": "SYN_C092", "explanation_id": "SYN_X092", "version": 1, "submitted_at": "2026-10-06T02:00:00+07:00", "text": "Tôi đã đi đúng đường, không có sai lối.", "evidence_ids": []}
+{"case_id": "SYN_C093", "explanation_id": "SYN_X093", "version": 1, "submitted_at": "2026-10-30T02:00:00+07:00", "text": "Khách mang vật cấm lên xe, tôi phải xuống khách.", "evidence_ids": ["SYN_E093_01", "SYN_E093_02", "SYN_E093_03"]}
+{"case_id": "SYN_C094", "explanation_id": "SYN_X094", "version": 1, "submitted_at": "2026-10-14T02:00:00+07:00", "text": "Đường bị cấm, tôi không thể đến được.", "evidence_ids": ["SYN_E094_01"]}
+{"case_id": "SYN_C095", "explanation_id": "SYN_X095", "version": 1, "submitted_at": "2026-10-08T02:00:00+07:00", "text": "Khách không xuất hiện tại điểm đón.", "evidence_ids": ["SYN_E095_01", "SYN_E095_02", "SYN_E095_03"]}
+{"case_id": "SYN_C096", "explanation_id": "SYN_X096", "version": 1, "submitted_at": "2026-10-16T02:00:00+07:00", "text": "Xe bị hỏng, cần đến depot sửa.", "evidence_ids": ["SYN_E096_01", "SYN_E096_02", "SYN_E096_03"]}
+{"case_id": "SYN_C097", "explanation_id": "SYN_X097", "version": 1, "submitted_at": "2026-10-11T02:00:00+07:00", "text": "Đường bị cấm / đường hầm đóng, phải đi đường khác.", "evidence_ids": ["SYN_E097_01"]}
+{"case_id": "SYN_C098", "explanation_id": "SYN_X098", "version": 1, "submitted_at": "2026-10-15T02:00:00+07:00", "text": "Khách mang vật cấm lên xe, tôi phải xuống khách.", "evidence_ids": ["SYN_E098_01", "SYN_E098_02"]}
+{"case_id": "SYN_C099", "explanation_id": "SYN_X099", "version": 1, "submitted_at": "2026-10-22T02:00:00+07:00", "text": "Tôi đã dừng giữa đường theo yêu cầu khách.", "evidence_ids": ["SYN_E099_01", "SYN_E099_02", "SYN_E099_03"]}
+{"case_id": "SYN_C100", "explanation_id": "SYN_X100", "version": 1, "submitted_at": "2026-10-27T02:00:00+07:00", "text": "Có khách khác gọi khẩn cấp, tôi phải đi trước.", "evidence_ids": []}
