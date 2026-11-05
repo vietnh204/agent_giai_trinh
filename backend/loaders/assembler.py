@@ -22,13 +22,13 @@ class CaseAssembler:
     """Assemble a complete case view from all fixture sources."""
 
     def __init__(self, data_dir: Path | None = None) -> None:
-        self.data_dir = data_dir or DATA_DIR
-        self.case_loader = CaseLoader()
-        self.trip_loader = TripLoader()
-        self.event_loader = EventLoader()
-        self.explanation_loader = ExplanationLoader()
-        self.evidence_loader = EvidenceLoader()
-        self.policy_loader = PolicyLoader()
+        self.data_dir = Path(data_dir) if data_dir else DATA_DIR
+        self.case_loader = CaseLoader(data_dir=self.data_dir)
+        self.trip_loader = TripLoader(data_dir=self.data_dir)
+        self.event_loader = EventLoader(data_dir=self.data_dir)
+        self.explanation_loader = ExplanationLoader(data_dir=self.data_dir)
+        self.evidence_loader = EvidenceLoader(data_dir=self.data_dir)
+        self.policy_loader = PolicyLoader(data_dir=self.data_dir)
 
     def load_case(self, case_id: str) -> dict[str, Any]:
         case = self.case_loader.load(case_id, data_dir=self.data_dir)

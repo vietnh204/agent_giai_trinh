@@ -34,6 +34,10 @@ class Settings(BaseSettings):
         default="https://integrate.api.nvidia.com",
         description="NIM base URL for chat/completions/embeddings (cloud or on-prem)",
     )
+    nim_base_url_vlm: str | None = Field(
+        default=None,
+        description="Base URL riêng cho mô hình VLM (tùy chọn). Nếu để trống, dùng nvidia_base_url.",
+    )
     nim_retrieval_base_url: str = Field(
         default="https://ai.api.nvidia.com",
         description="NIM Retrieval base URL for parse/rerank models",

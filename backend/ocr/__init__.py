@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import httpx
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
@@ -59,6 +60,29 @@ class OCRResult:
         }
 
 
+# Các mẫu nội dung OCR trích xuất từ ảnh synthesis → tên trường tương ứng.
+# Dùng để ánh xạ từng block văn bản mà Parse NIM quét được về trường chuẩn.
+_CASE_REFERENCE_RE = re.compile(r"^DEMO_C\d+$")
+_DEPOT_ID_RE = re.compile(r"^DEP_[A-Z0-9_]+$")
+_CATEGORY_VALUES = {
+    "vehicle_breakdown",
+    "maintenance_visit",
+    "traffic_disruption",
+    "accident",
+    "weather_event",
+    "fuel_charging",
+    "delivery_exception",
+    "driver_wellness_rest",
+    "device_gps_network",
+    "dispatch_instruction",
+    "road_closure",
+    "emergency",
+    "safety_security",
+    "warehouse_operation",
+    "customer_change",
+}
+
+
 def _infer_field_name(content: str) -> str:
     """Đoán tên trường từ nội dung OCR trích xuất."""
     c = content.strip()
@@ -70,7 +94,64 @@ def _infer_field_name(content: str) -> str:
         return "header"
     if "UNTRUSTED" in c.upper():
         return "untrusted_content"
+    # Mã参考 vụ (DEMO_C001, DEMO_C002, …)
+    if _CASE_REFERENCE_RE.match(c):
+        return "case_reference"
+    # Mã kho (DEP_EV_HCM, DEP_MAIN_HCM, …)
+    if _DEPOT_ID_RE.match(c):
+        return "depot_id"
+    # Tên kho bằng tiếng Việt (ví dụ "Kho sạc điện TP.HCM", "Trung tâm chính TP.HCM")
+    if c.startswith(("Kho ", "Trung tâm ")):
+        return "depot_name"
+    # Danh mục sự cố (tiếng Anh, gạch dưới)
+    if c in _CATEGORY_VALUES:
+        return "category"
+    # Mô tả bằng tiếng Việt (bắt đầu bằng "Ảnh minh họa")
+    if c.startswith("Ảnh minh họa"):
+        return "description"
     return "text"
+
+
+def _normalize_bbox(
+    bbox: Any, img_width: int | None = None, img_height: int | None = None
+) -> list[float] | None:
+    """Chuẩn hóa bounding box về khoảng [0, 1] trên cả hai trục.
+
+    Hỗ trợ các định dạng đầu vào:
+    - Giá trị đã nằm trong [0, 1]: giữ nguyên.
+    - Giá trị phần trăm (ví dụ: 3, 15, 80, 30): chia 100.
+    - Giá trị pixel (> 100): chia theo kích thước ảnh (x / width, y / height).
+      Nếu không biết kích thước ảnh, trả về giá trị gốc (không clamp).
+
+    Trả về None nếu bbox không hợp lệ.
+    """
+    if bbox is None:
+        return None
+    try:
+        x1, y1, x2, y2 = [float(v) for v in bbox]
+    except (TypeError, ValueError):
+        return None
+    # Đảm bảo x1 <= x2, y1 <= y2
+    if x1 > x2:
+        x1, x2 = x2, x1
+    if y1 > y2:
+        y1, y2 = y2, y1
+    # Nếu tất cả giá trị nằm trong [0, 1]: đã chuẩn hóa, giữ nguyên.
+    if all(0.0 <= v <= 1.0 for v in (x1, y1, x2, y2)):
+        return [x1, y1, x2, y2]
+    # Nếu tất cả giá trị > 1 nhưng < 100: coi là phần trăm, chia 100.
+    if all(1.0 < v < 100.0 for v in (x1, y1, x2, y2)):
+        return [x1 / 100.0, y1 / 100.0, x2 / 100.0, y2 / 100.0]
+    # Nếu giá trị >= 100: coi là tọa độ pixel. Chia theo kích thước ảnh.
+    if img_width is not None and img_height is not None and img_width > 0 and img_height > 0:
+        return [
+            max(0.0, min(1.0, x1 / img_width)),
+            max(0.0, min(1.0, y1 / img_height)),
+            max(0.0, min(1.0, x2 / img_width)),
+            max(0.0, min(1.0, y2 / img_height)),
+        ]
+    # Không biết kích thước ảnh: trả về giá trị gốc (không clamp thành 1.0).
+    return [x1, y1, x2, y2]
 
 
 class OCRAdapter(ABC):
@@ -111,9 +192,19 @@ class MockOCRAdapter(OCRAdapter):
         status = expected.get("status", "UNREADABLE")
         fields = []
         for f in expected.get("fields", []):
+            raw_field = f.get("field", "")
+            # Chuẩn hóa tên trường theo cùng lógica của module Parse thực:
+            # nếu nhãn trong expected_ocr.jsonl là chung chung ("text" / rỗng),
+            # suy ra tên trường cụ thể từ nội dung giá trị. Các tên trường đã
+            # cụ thể (case_reference, depot_id, depot_name, description, …)
+            # được giữ nguyên để khớp với ground truth.
+            if raw_field in ("text", ""):
+                field_name = _infer_field_name(f.get("value", ""))
+            else:
+                field_name = raw_field
             fields.append(
                 OCRField(
-                    field=f.get("field", ""),
+                    field=field_name,
                     value=f.get("value", ""),
                     bbox=f.get("bbox"),
                     page=f.get("page", 1),
@@ -171,6 +262,11 @@ class NIMParseAdapter(OCRAdapter):
         try:
             # Đọc file làm multipart upload cho NIM Retrieval API
             file_bytes = file_path.read_bytes()
+            # Lấy kích thước ảnh để chuẩn hóa bounding box về [0, 1]
+            from PIL import Image
+
+            with Image.open(file_path) as img:
+                img_width, img_height = img.size
             suffix = file_path.suffix.lower()
             if suffix in (".jpg", ".jpeg"):
                 mime = "image/jpeg"
@@ -238,12 +334,21 @@ class NIMParseAdapter(OCRAdapter):
             ]
             untrusted_found = any(re.search(p, text, re.IGNORECASE) for p in untrusted_patterns)
 
+            # Các mẫu văn bản không phải nội dung thực tế của evidence
+            # (dấu nước, ghi chú phụ, mã ảnh) → bỏ qua khi trích xuất field.
+            _SKIP_EXACT = {
+                "Dữ liệu giả lập - chỉ dùng cho demo",  # dấu nước demo
+                "Tài xế nộp kèm giải trình",  # ghi chú tài xế
+                "Đã ghép kho theo quy trình",  # ghi chú kho
+            }
+
+            def _is_evidence_id(value: str) -> bool:
+                """Kiểm tra xem chuỗi có phải mã ảnh/evidence ID (DEMO_E005, DEMO_D1000, …) hay không."""
+                normalized = value.replace("*", "").replace("\\", "")
+                return bool(re.match(r"^DEMO_[ED]\d+$", normalized))
+
             # Trích xuất structured fields từ raw_text
             fields = []
-            # Pattern: <x_x1><y_y1>TEXT<x_x2><y_y2><class_Text>
-            # Trích xuất structured fields từ raw_text
-            # Parse NIM trả về format: <x_x1><y_y1>CONTENT<x_x2><y_y2><class_TYPE>
-            # Dùng [^<]*? để nội dung không bao gồm ký tự '<' (tránh trôi chảy sang trường kế tiếp)
             text_pattern = re.finditer(
                 r"<x_([0-9.]+)><y_([0-9.]+)>([^<]*?)<x_([0-9.]+)><y_([0-9.]+)><class_[A-Za-z]+>",
                 text,
@@ -253,17 +358,40 @@ class NIMParseAdapter(OCRAdapter):
                 content = content.strip()
                 if not content:
                     continue
+                # Bỏ qua văn bản không phải nội dung evidence (dấu nước, ghi chú, mã ảnh)
+                if content in _SKIP_EXACT or _is_evidence_id(content):
+                    continue
                 # Xác định field name từ nội dung
                 field_name = _infer_field_name(content)
                 fields.append(
                     OCRField(
                         field=field_name,
                         value=content,
-                        bbox=[float(x1), float(y1), float(x2), float(y2)],
+                        bbox=_normalize_bbox(
+                            [float(x1), float(y1), float(x2), float(y2)],
+                            img_width,
+                            img_height,
+                        ),
                         page=1,
                         source_ref=f"evidence:{evidence_id}:page1",
                     )
                 )
+
+            # Nếu không có field nào từ structured text, thử trích xuất từ text thô
+            if not fields and text.strip():
+                text_clean = text.strip()
+                # Thử trích xuất trường case_reference từ văn bản thô
+                field_name = _infer_field_name(text_clean)
+                if field_name != "text" or len(text_clean) > 3:
+                    fields.append(
+                        OCRField(
+                            field=field_name,
+                            value=text_clean,
+                            bbox=[0.0, 0.0, 1.0, 1.0],
+                            page=1,
+                            source_ref=f"evidence:{evidence_id}:page1",
+                        )
+                    )
 
             # Xác định status
             quality_flags: list[str] = []
@@ -312,18 +440,20 @@ class NIMVLMAdapter(OCRAdapter):
     structured fields the model emits.
     """
 
-    def __init__(self, settings=None) -> None:
+    def __init__(self, settings=None, data_dir=None) -> None:
         from backend.config import get_settings
 
         self.settings = settings or get_settings()
+        self.data_dir = data_dir
         self._client = None
         if self.settings.nvidia_api_key:
             try:
                 from openai import OpenAI
 
+                vlm_base_url = self.settings.nim_base_url_vlm or self.settings.nvidia_base_url
                 self._client = OpenAI(
                     api_key=self.settings.nvidia_api_key,
-                    base_url=self.settings.nvidia_base_url,
+                    base_url=f"{vlm_base_url}/v1",
                 )
             except ImportError:
                 self._client = None
@@ -346,6 +476,7 @@ class NIMVLMAdapter(OCRAdapter):
 
         try:
             import base64
+            from PIL import Image
 
             suffix = file_path.suffix.lower()
             mime = "image/png"
@@ -353,6 +484,10 @@ class NIMVLMAdapter(OCRAdapter):
                 mime = "image/jpeg"
             b64 = base64.b64encode(file_path.read_bytes()).decode("ascii")
             data_url = f"data:{mime};base64,{b64}"
+
+            # Lấy kích thước ảnh để chuẩn hóa bounding box về [0, 1]
+            with Image.open(file_path) as img:
+                img_width, img_height = img.size
 
             response = self._client.chat.completions.create(
                 model=self.settings.nim_model_vlm,
@@ -397,13 +532,31 @@ class NIMVLMAdapter(OCRAdapter):
                     source_ref=f"evidence:{evidence_id}",
                 )
 
+            # Chuẩn hóa parsed thành list: model đôi khi trả về một đối tượng
+            # duy nhất (dict) hoặc một chuỗi JSON thay vì mảng.
+            if isinstance(parsed, dict):
+                parsed = [parsed]
+            elif not isinstance(parsed, list):
+                return OCRResult(
+                    evidence_id=evidence_id,
+                    status="OK",
+                    fields=[
+                        OCRField(
+                            field="raw_description",
+                            value=str(parsed),
+                            source_ref=f"evidence:{evidence_id}:page1",
+                        )
+                    ],
+                    source_ref=f"evidence:{evidence_id}",
+                )
+
             fields = []
             for item in parsed:
                 fields.append(
                     OCRField(
                         field=item.get("field", ""),
                         value=str(item.get("value", "")),
-                        bbox=item.get("bbox"),
+                        bbox=_normalize_bbox(item.get("bbox"), img_width, img_height),
                         page=item.get("page", 1),
                         source_ref=f"evidence:{evidence_id}:page{item.get('page', 1)}",
                     )
@@ -430,15 +583,59 @@ class NIMVLMAdapter(OCRAdapter):
             )
 
 
-def build_adapter(kind: str = "mock", settings=None) -> OCRAdapter:
-    """Factory: ``mock`` | ``parse`` | ``vlm``."""
+class FallbackOCRAdapter(OCRAdapter):
+    """OCR adapter that tries Parse first, falls back to VLM if insufficient.
+
+    Strategy:
+      1. Run NIM Parse adapter (fast, structured document OCR).
+      2. If result is OK with fields → use it.
+      3. If result is UNREADABLE / ERROR / no fields → fall back to VLM adapter
+         (vision-language model for complex layouts/screenshots).
+      4. Return the better result (prefer OK with fields over UNREADABLE/ERROR).
+    """
+
+    def __init__(self, settings=None, data_dir=None) -> None:
+        from backend.config import get_settings
+
+        self.settings = settings or get_settings()
+        self.parse_adapter = NIMParseAdapter(settings=settings)
+        self.vlm_adapter = NIMVLMAdapter(settings=settings, data_dir=data_dir)
+
+    def _is_sufficient(self, result: OCRResult) -> bool:
+        """Check if OCR result has sufficient data."""
+        return (
+            result.status == "OK"
+            and len(result.fields) > 0
+            and result.error_message is None
+        )
+
+    def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        # Step 1: Try Parse adapter first
+        parse_result = self.parse_adapter.extract(evidence_id, file_path)
+        if self._is_sufficient(parse_result):
+            return parse_result
+
+        # Step 2: Fall back to VLM adapter
+        vlm_result = self.vlm_adapter.extract(evidence_id, file_path)
+
+        # Step 3: Return the better result
+        if self._is_sufficient(vlm_result):
+            return vlm_result
+        # Neither is sufficient; return Parse result (it has structured fields)
+        return parse_result
+
+
+def build_adapter(kind: str = "mock", settings=None, data_dir=None) -> OCRAdapter:
+    """Factory: ``mock`` | ``parse`` | ``vlm`` | ``fallback``."""
     kind = kind.lower()
     if kind == "mock":
-        return MockOCRAdapter()
+        return MockOCRAdapter(data_dir=data_dir)
     if kind == "parse":
         return NIMParseAdapter(settings=settings)
     if kind == "vlm":
-        return NIMVLMAdapter(settings=settings)
+        return NIMVLMAdapter(settings=settings, data_dir=data_dir)
+    if kind == "fallback":
+        return FallbackOCRAdapter(settings=settings, data_dir=data_dir)
     raise ValueError(f"Unknown OCR adapter kind: {kind}")
 
 
@@ -449,5 +646,6 @@ __all__ = [
     "MockOCRAdapter",
     "NIMParseAdapter",
     "NIMVLMAdapter",
+    "FallbackOCRAdapter",
     "build_adapter",
 ]
