@@ -88,14 +88,31 @@ class Settings(BaseSettings):
     max_files_per_case: int = Field(default=5)
     allowed_upload_types: str = Field(default="image/jpeg,image/png,application/pdf")
 
-    # ── Database ────────────────────────────────────────────────────────
+    # ── Database & Paths ────────────────────────────────────────────────
     database_url: str = Field(default="sqlite:///./data/app.db")
+    data_dir: Path = Field(default=Path("./data/synthetic_100"), description="Default data directory path")
+    evidence_dir: Path = Field(default=Path("./data/synthetic_100/evidence"), description="Evidence storage directory")
 
-    # ── RAG / Retrieval ─────────────────────────────────────────────────
+    # ── Vector DB / In-memory Store ─────────────────────────────────────
+    vector_store_type: str = Field(default="in_memory", description="in_memory | sqlite_vec | qdrant")
+    vector_dimension: int = Field(default=4096, description="Dimension of nemotron-3.5-embed-8b")
+    vector_index_path: str = Field(default="./data/vector_store", description="Vector index persistence path")
+
+    # ── Chatbot RAG (Driver Policy & Appeal Q&A) ────────────────────────
+    chatbot_retriever_candidates: int = Field(default=25, description="Initial candidate count from hybrid search (20-30)")
+    chatbot_reranker_top_k: int = Field(default=4, description="Top chunks kept after cross-encoder rerank (3-5)")
+    chatbot_reranker_threshold: float = Field(default=0.45, description="Minimum rerank score to consider relevant")
+    chatbot_max_history_turns: int = Field(default=6, description="Max conversation turns to keep in context")
+    chatbot_temperature: float = Field(default=0.3, description="Temperature for driver chatbot responses")
+
+    # ── Assessment RAG (Audit Agent & Fact-Checking) ────────────────────
     rag_top_k: int = Field(default=5)
     rag_chunk_size: int = Field(default=300)
     rag_chunk_overlap: int = Field(default=50)
     rag_no_answer_threshold: float = Field(default=0.40)
+    assessment_retriever_candidates: int = Field(default=25, description="Initial candidate count for assessment RAG")
+    assessment_reranker_top_k: int = Field(default=5, description="Top reranked chunks for assessment")
+    assessment_reranker_threshold: float = Field(default=0.50, description="Confidence threshold for assessment facts")
 
     # ── Logging / security ──────────────────────────────────────────────
     log_level: str = Field(default="INFO")
