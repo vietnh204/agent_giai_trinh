@@ -1,0 +1,100 @@
+{"evidence_id":"DEMO_E005","status":"OK","fields":[{"field":"case_reference","value":"DEMO_C005","bbox":[0.03,0.15,0.8,0.3],"page":1,"source_ref":"evidence:DEMO_E005:page1"}],"quality_flags":[],"synthetic":true}
+{"evidence_id":"DEMO_E007","status":"UNREADABLE","fields":[],"quality_flags":["SYNTHETIC_BLUR"],"synthetic":true}
+{"evidence_id":"DEMO_E010","status":"OK","fields":[{"field":"case_reference","value":"DEMO_C010","bbox":[0.03,0.15,0.8,0.3],"page":1,"source_ref":"evidence:DEMO_E010:page1"}],"quality_flags":[],"synthetic":true}
+{"evidence_id": "DEMO_E004", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C001", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E004:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E013", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C004", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E013:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E014", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C004", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E014:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E016", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C005", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E016:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E019", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C006", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E019:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E022", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C007", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E022:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E028", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C009", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E028:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E031", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C010", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E031:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E034", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E035", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E041", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C013", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E041:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E044", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E046", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C015", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E046:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E055", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C018", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E055:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E056", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C018", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E056:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E061", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C020", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E061:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E062", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E064", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C021", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E064:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E065", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C021", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E065:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E067", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E070", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C023", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E070:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E071", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C023", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E071:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E073", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E074", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C024", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E074:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E076", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C025", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E076:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E082", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E085", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E088", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E091", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C030", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E091:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E094", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E097", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E101", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C033", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E101:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E103", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E104", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C034", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E104:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E106", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C035", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E106:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E107", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E109", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E115", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E116", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C038", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E116:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E121", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C040", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E121:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E124", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C041", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E124:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E125", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E127", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E128", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E133", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E137", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C045", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E137:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E143", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C047", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E143:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E145", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E149", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E151", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C050", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E151:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E158", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E163", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C054", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E163:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E167", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C055", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E167:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E169", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C056", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E169:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E173", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E179", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E182", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E185", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E187", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E199", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E200", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E202", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E203", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C067", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E203:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E208", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C069", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E208:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E209", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E211", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C070", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E211:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E212", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C070", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E212:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E214", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E217", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C072", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E217:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E220", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E223", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E229", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C076", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E229:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E236", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C078", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E236:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E238", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C079", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E238:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E242", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C080", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E242:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E244", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C081", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E244:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E247", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E248", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C082", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E248:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E251", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C083", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E251:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E253", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E256", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E259", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C086", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E259:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E262", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C087", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E262:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E263", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C087", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E263:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E271", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E272", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E277", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C092", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E277:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E280", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E281", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C093", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E281:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E283", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C094", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E283:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E286", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E289", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E292", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C097", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E292:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E295", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E296", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C098", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E296:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E298", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C099", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E298:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E301", "status": "OK", "fields": [{"field": "case_reference", "value": "SYN_C100", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E301:page1"}], "quality_flags": [], "synthetic": true}
