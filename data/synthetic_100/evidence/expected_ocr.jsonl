@@ -1,0 +1,14 @@
+{"evidence_id": "DEMO_E101", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C001", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E101:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E102", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C002", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E102:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E103", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C003", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E103:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E104", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E105", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C005", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E105:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E106", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C006", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E106:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E107", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C007", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E107:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E108", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C008", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E108:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E109", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
+{"evidence_id": "DEMO_E110", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C010", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E110:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E111", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C011", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E111:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E112", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C012", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E112:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E113", "status": "OK", "fields": [{"field": "case_reference", "value": "DEMO_C013", "bbox": [0.03, 0.15, 0.8, 0.3], "page": 1, "source_ref": "evidence:DEMO_E113:page1"}], "quality_flags": [], "synthetic": true}
+{"evidence_id": "DEMO_E114", "status": "UNREADABLE", "fields": [], "quality_flags": ["SYNTHETIC_BLUR"], "synthetic": true}
