@@ -1,4 +1,4 @@
-"""Database layer — SQLite (stdlib in Python 3.11) via SQLAlchemy.
+"""Database layer — SQLite (stdlib in Python 3.11) via SQLAlchemy & Vector Repository.
 
 Stores cases, versions, explanations, evidence, analyses, and reviews.
 Designed so SQLite works for demo and PostgreSQL can be swapped in by
@@ -62,4 +62,15 @@ def init_db() -> None:
     Base.metadata.create_all(bind=get_engine())
 
 
-__all__ = ["Base", "get_engine", "get_session_factory", "session_scope", "init_db"]
+from backend.db.repository import CaseRepository
+from backend.db.vector_store import PolicyVectorRepository
+
+__all__ = [
+    "Base",
+    "get_engine",
+    "get_session_factory",
+    "session_scope",
+    "init_db",
+    "CaseRepository",
+    "PolicyVectorRepository",
+]

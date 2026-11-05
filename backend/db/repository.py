@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.db.base import session_scope
+from backend.db import session_scope
 from backend.db.models import AnalysisORM, CaseORM, EvidenceORM, ExplanationORM, ReviewORM
 
 
