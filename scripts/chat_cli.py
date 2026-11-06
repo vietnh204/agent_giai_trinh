@@ -74,7 +74,7 @@ def print_banner(case_info: dict | None, offline: bool, data_dir: Path, faq_engi
     print(f"{CYAN}--------------------------------------------------------------------{RESET}\n")
 
 
-def display_response(res: ChatbotResponse) -> None:
+def display_response(res: ChatbotResponse, debug: bool = False) -> None:
     print(f"\n{GREEN}{BOLD}[TRỢ LÝ AI]:{RESET}")
     print(f"{res.answer}\n")
 
@@ -82,8 +82,7 @@ def display_response(res: ChatbotResponse) -> None:
     if res.citations:
         print(f"{MAGENTA}{BOLD}[CĂN CỨ ĐIỀU KHOẢN TRÍCH DẪN] ({len(res.citations)} điều khoản):{RESET}")
         for idx, cit in enumerate(res.citations, 1):
-            score_bar = f"{cit.score:.3f}" if cit.score > 0 else "N/A"
-            print(f"  {BOLD}{idx}. [{cit.clause_id}] {cit.policy_id}{RESET} (Điểm tin cậy: {YELLOW}{score_bar}{RESET})")
+            print(f"  {BOLD}{idx}. [{cit.clause_id}] {cit.policy_id}{RESET}")
             print(f"     {GRAY}\"{cit.text}\"{RESET}")
             print(f"     Nguồn: {CYAN}{cit.source_ref}{RESET}")
     
@@ -93,11 +92,12 @@ def display_response(res: ChatbotResponse) -> None:
         for act in res.suggested_actions:
             print(f"  • {act}")
 
-    print(f"\n{GRAY}[Độ tin cậy: {res.confidence_score:.2f} | Grounded: {res.has_grounding}]{RESET}")
+    if debug:
+        print(f"\n{GRAY}[DEBUG | Độ tin cậy: {res.confidence_score:.2f} | Grounded: {res.has_grounding}]{RESET}")
     print(f"{CYAN}--------------------------------------------------------------------{RESET}")
 
 
-async def interactive_chat(case_id: str | None, offline: bool, data_dir: str | None = None) -> None:
+async def interactive_chat(case_id: str | None, offline: bool, data_dir: str | None = None, debug: bool = False) -> None:
     # 1. Nạp cấu hình
     settings = get_settings()
     if offline:
@@ -162,7 +162,7 @@ async def interactive_chat(case_id: str | None, offline: bool, data_dir: str | N
 
             print(f"{GRAY}Đang tra cứu cơ sở chính sách và xử lý...{RESET}", end="\r")
             response = await pipeline.answer_query(request, case_info=case_info)
-            display_response(response)
+            display_response(response, debug=debug)
 
             # Cập nhật lịch sử đàm thoại
             history.append(ChatMessage(role=MessageRole.USER, content=query))
@@ -175,7 +175,7 @@ async def interactive_chat(case_id: str | None, offline: bool, data_dir: str | N
             print(f"\n{RED}Lỗi xảy ra trong quá trình xử lý: {exc}{RESET}\n")
 
 
-async def single_query(query: str, case_id: str | None, offline: bool, data_dir: str | None = None) -> None:
+async def single_query(query: str, case_id: str | None, offline: bool, data_dir: str | None = None, debug: bool = False) -> None:
     settings = get_settings()
     if offline:
         settings.nvidia_api_key = ""
@@ -207,7 +207,7 @@ async def single_query(query: str, case_id: str | None, offline: bool, data_dir:
     )
     print(f"\n{BOLD}[TÀI XẾ HỎI]:{RESET} {query}")
     response = await pipeline.answer_query(request, case_info=case_info)
-    display_response(response)
+    display_response(response, debug=debug)
 
 
 def main() -> None:
@@ -215,13 +215,14 @@ def main() -> None:
     parser.add_argument("--case", default=None, help="Mã hồ sơ cụ thể (ví dụ: DEMO_C001, DEMO_C004)")
     parser.add_argument("--query", "-q", default=None, help="Câu hỏi đơn lẻ (không vào vòng lặp interactive)")
     parser.add_argument("--offline", action="store_true", help="Chạy chế độ offline không gọi NIM API")
+    parser.add_argument("--debug", action="store_true", help="Hiển thị thông số kỹ thuật nội bộ (score, grounded)")
     parser.add_argument("--data-dir", default="./data/synthetic_100", help="Đường dẫn thư mục dữ liệu (mặc định: ./data/synthetic_100)")
     args = parser.parse_args()
 
     if args.query:
-        asyncio.run(single_query(args.query, args.case, args.offline, args.data_dir))
+        asyncio.run(single_query(args.query, args.case, args.offline, args.data_dir, debug=args.debug))
     else:
-        asyncio.run(interactive_chat(args.case, args.offline, args.data_dir))
+        asyncio.run(interactive_chat(args.case, args.offline, args.data_dir, debug=args.debug))
 
 
 if __name__ == "__main__":

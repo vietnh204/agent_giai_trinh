@@ -42,6 +42,7 @@ class Settings(BaseSettings):
         default="https://ai.api.nvidia.com",
         description="NIM Retrieval base URL for parse/rerank models",
     )
+    
 
     # Nemotron 3.5 model IDs (per docs/workflow.md §9)
     # Kiểm tra model ID hợp lệ tại https://integrate.api.nvidia.com/v1/models
@@ -65,11 +66,15 @@ class Settings(BaseSettings):
         default="nvidia/nemotron-3.5-super-vl-120b-a12b",
         description="Text agent for reasoning / tool use",
     )
+    nim_model_decomposer: str = Field(
+        default="z-ai/glm-5.3-flash",
+        description="Lightweight LLM for query decomposition / sub-question splitting",
+    )
 
     # Inference parameters
     nim_temperature: float = Field(default=0.2)
     nim_top_p: float = Field(default=0.95)
-    nim_max_tokens: int = Field(default=4096)
+    nim_max_tokens: int = Field(default=2048)
     nim_reasoning_budget: int = Field(default=16384)
     nim_enable_thinking: bool = Field(default=True)
 
@@ -103,6 +108,10 @@ class Settings(BaseSettings):
     vector_index_path: str = Field(default="./data/vector_store", description="Vector index persistence path")
 
     # ── Chatbot RAG (Driver Policy & Appeal Q&A) ────────────────────────
+    enable_query_decomposition: bool = Field(default=True, description="Enable sub-question splitting for compound queries")
+    max_sub_queries: int = Field(default=2, description="Max sub-questions from decomposition (strict limit: 2)")
+    chatbot_dedup_similarity_threshold: float = Field(default=0.85, description="Text similarity threshold for deduplication (0.85)")
+    chatbot_score_cutoff: float = Field(default=0.85, description="Score cutoff threshold to prune low-relevance tangential chunks")
     chatbot_retriever_candidates: int = Field(default=25, description="Initial candidate count from hybrid search (20-30)")
     chatbot_reranker_top_k: int = Field(default=4, description="Top chunks kept after cross-encoder rerank (3-5)")
     chatbot_reranker_threshold: float = Field(default=0.45, description="Minimum rerank score to consider relevant")

@@ -165,3 +165,111 @@ async def test_guardrail_allows_greetings(offline_settings: Settings) -> None:
         assert len(res.citations) == 0
         assert len(res.suggested_actions) == 5
         assert "Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình cờ vi phạm và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế." in res.answer
+
+
+@pytest.mark.asyncio
+async def test_query_decomposition_atomic_query(offline_settings: Settings) -> None:
+    """Test that atomic single-intent query is preserved without unnecessary split."""
+    from backend.chatbot_rag.decomposer import QueryDecomposer
+    decomposer = QueryDecomposer(settings=offline_settings)
+    
+    q = "Xe tôi bị hỏng trên đường thì cần giấy tờ gì để giải trình?"
+    sub_queries = await decomposer.decompose(q)
+    assert len(sub_queries) == 1
+    assert sub_queries[0] == q
+
+
+@pytest.mark.asyncio
+async def test_query_decomposition_compound_query(offline_settings: Settings) -> None:
+    """Test that compound query with multiple questions is correctly separated."""
+    from backend.chatbot_rag.decomposer import QueryDecomposer
+    decomposer = QueryDecomposer(settings=offline_settings)
+    
+    q = "Xe tôi bị hỏng trên đường thì cần nộp giấy tờ gì, và thời gian lưu kho ghép kho tối đa là bao lâu?"
+    sub_queries = await decomposer.decompose(q)
+    assert len(sub_queries) == 2
+    assert any("hỏng" in sq.lower() for sq in sub_queries)
+    assert any("kho" in sq.lower() for sq in sub_queries)
+
+
+@pytest.mark.asyncio
+async def test_pipeline_multi_retrieval_and_stitched_chunks(offline_settings: Settings) -> None:
+    """Test pipeline performs multi-retrieval and pooled reranking for compound queries."""
+    pipeline = ChatbotRAGPipeline(settings=offline_settings)
+    
+    compound_query = (
+        "Xe tôi bị hỏng trên đường thì cần giấy tờ gì để giải trình, "
+        "và tài xế ghép kho ngoài khu vực quy định thì bị chế tài như thế nào?"
+    )
+    req = ChatbotQueryRequest(
+        message=compound_query,
+        tenant_id="DEMO_TENANT",
+        market="VN",
+        use_case_code="DEMO_TRIP_ROUTE_REVIEW",
+    )
+    res = await pipeline.answer_query(req)
+    
+    assert res.has_grounding is True
+    assert len(res.citations) >= 2
+    # Check that stitched citations include both breakdown and depot policies
+    clause_ids = [c.clause_id.upper() for c in res.citations]
+    has_breakdown = any("BREAKDOWN" in cid or "EMERGENCY" in cid or "EVID" in cid for cid in clause_ids)
+    has_depot = any("DEPOT" in cid for cid in clause_ids)
+    assert has_breakdown, f"Expected breakdown policy in citations, got: {clause_ids}"
+    assert has_depot, f"Expected depot policy in citations, got: {clause_ids}"
+
+    # Verify Phần 1 requirements on answer format:
+    # 1. Question Decomposition structure: "🔹 1. ...?" and "🔹 2. ...?"
+    assert "🔹 1." in res.answer
+    assert "🔹 2." in res.answer
+    # 2. End-of-clause citation in parentheses: "([CLAUSE] thuộc POLICY)"
+    assert "thuộc" in res.answer and "(" in res.answer and ")" in res.answer
+    # 3. Clean output: no technical metrics
+    assert "Điểm tin cậy" not in res.answer
+    assert "Grounded" not in res.answer
+    assert "confidence" not in res.answer.lower()
+    # 4. Concluding guidelines section
+    assert "📌 Hướng dẫn thực hiện / Lưu ý hồ sơ" in res.answer
+
+
+def test_deduplication_merges_similar_chunks_and_groups_citations() -> None:
+    """Test deduplicator merges chunks with >85% text similarity and groups their citations."""
+    from backend.chatbot_rag.deduplicator import deduplicate_chunks
+    from schemas.rag import DocumentChunk, ScoredChunk
+
+    chunk1 = DocumentChunk(
+        chunk_id="c1",
+        text="Tài xế không được tự ý ghép kho ngoài khu vực được chỉ định mà không có chỉ thị điều phối.",
+        metadata={"clause_id": "DEPOT_02", "policy_id": "DEMO_POLICY_02"},
+        source_ref="policy:DEMO_POLICY_02:v1.0:DEPOT_02",
+    )
+    sc1 = ScoredChunk(chunk=chunk1, score=0.989)
+
+    chunk2 = DocumentChunk(
+        chunk_id="c2",
+        text="Tài xế không được tự ý ghép kho ngoài khu vực được chỉ định mà không có chỉ thị điều phối.",
+        metadata={"clause_id": "DEPOT_05", "policy_id": "DEMO_POLICY_21"},
+        source_ref="policy:DEMO_POLICY_21:v1.0:DEPOT_05",
+    )
+    sc2 = ScoredChunk(chunk=chunk2, score=0.991)
+
+    chunk3 = DocumentChunk(
+        chunk_id="c3",
+        text="Hư hỏng xe phải được báo ngay cho bộ điều phối và có bản ghi sự cố hoặc gọi cứu hộ.",
+        metadata={"clause_id": "BREAKDOWN_01", "policy_id": "DEMO_POLICY_11"},
+        source_ref="policy:DEMO_POLICY_11:v1.0:BREAKDOWN_01",
+    )
+    sc3 = ScoredChunk(chunk=chunk3, score=0.956)
+
+    deduped = deduplicate_chunks([sc1, sc2, sc3], threshold=0.85)
+
+    # 3 chunks should be reduced to 2 (DEPOT_02 and DEPOT_05 merged)
+    assert len(deduped) == 2
+    # The survivor between DEMO_POLICY_02 and DEMO_POLICY_21 should be DEMO_POLICY_21 (newer policy)
+    depot_chunk = next(sc for sc in deduped if "DEPOT" in sc.chunk.metadata["clause_id"])
+    assert depot_chunk.chunk.metadata["clause_id"] == "DEPOT_05"
+    # Check grouped citation tag
+    tag = depot_chunk.chunk.metadata.get("citation_tag", "")
+    assert "[DEPOT_05] thuộc DEMO_POLICY_21" in tag
+    assert "[DEPOT_02] thuộc DEMO_POLICY_02" in tag
+    assert tag.startswith("(") and tag.endswith(")")
