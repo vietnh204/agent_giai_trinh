@@ -46,6 +46,9 @@ class CaseORM(Base):
     analyses: Mapped[list["AnalysisORM"]] = relationship(
         back_populates="case", cascade="all, delete-orphan"
     )
+    tickets: Mapped[list["TicketORM"]] = relationship(
+        back_populates="case", cascade="all, delete-orphan"
+    )
 
     def __repr__(self) -> str:  # pragma: no cover
         return f"<CaseORM(case_id={self.case_id!r})>"
@@ -108,4 +111,30 @@ class ReviewORM(Base):
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
-__all__ = ["CaseORM", "ExplanationORM", "EvidenceORM", "AnalysisORM", "ReviewORM"]
+class TicketORM(Base):
+    """Driver appeal ticket — follows PENDING → UNRESOLVED → HUMAN_REVIEW → RESOLVED."""
+    __tablename__ = "tickets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    ticket_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False)
+    driver_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="PENDING")  # PENDING/UNRESOLVED/HUMAN_REVIEW/RESOLVED
+    appeal_text: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_ids: Mapped[str] = mapped_column(Text, nullable=False, default="[]")  # JSON list of evidence_ids
+    decision: Mapped[str | None] = mapped_column(String(32), nullable=True)  # FRAUD / NOT_FRAUD
+    reviewer_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    case: Mapped["CaseORM"] = relationship(back_populates="tickets")
+
+
+__all__ = [
+    "CaseORM",
+    "ExplanationORM",
+    "EvidenceORM",
+    "AnalysisORM",
+    "ReviewORM",
+    "TicketORM",
+]
