@@ -261,6 +261,10 @@ def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retr
 
     if depot_contradicted:
         label = "CONTRADICTED"
+    elif supporting and contradicting:
+        # Conflicting verified sources → abstain (human adjudication required).
+        label = "INSUFFICIENT_EVIDENCE"
+        missing.append("Conflicting verified sources require human adjudication.")
     elif contradicting:
         # Any system-verified contradiction → CONTRADICTED
         label = "CONTRADICTED"
@@ -299,9 +303,6 @@ def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retr
     elif rag_supporting and not rag_contradicting and supporting:
         # RAG supports AND system event supports → SUPPORTED
         label = "SUPPORTED"
-    elif supporting and contradicting:
-        # Both supporting and contradicting system events → INSUFFICIENT_EVIDENCE
-        missing.append("Conflicting verified sources require human adjudication.")
     else:
         missing.append("Independent verified evidence of the requested destination change.")
 

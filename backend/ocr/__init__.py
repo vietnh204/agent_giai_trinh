@@ -320,8 +320,9 @@ class NIMParseAdapter(OCRAdapter):
             # Cần trích xuất thành structured fields (case_reference, bbox, page) để so sánh với expected_ocr
             import re
 
-            # Phát hiện ảnh mờ: chỉ có class_Picture bao quanh toàn bộ ảnh (x_0.0 đến x_0.999)
-            is_blur = bool(re.search(r"<x_0\.0><y_0\.0><x_0\.999><y_0\.[0-9]+><class_Picture>", text))
+            # Phát hiện ảnh mờ: chỉ có class_Picture bao quanh toàn bộ ảnh
+            # (x_0.0 đến x_0.9xx, có thể nhiều chữ số). Không có class_Text nào đọc được.
+            is_blur = bool(re.search(r"<x_0\.0><y_0\.0><x_0\.9\d+><y_0\.\d+><class_Picture>", text))
 
             # Phát hiện nội dung không tin cậy (prompt injection / instruction bypass)
             untrusted_patterns = [
@@ -349,6 +350,7 @@ class NIMParseAdapter(OCRAdapter):
 
             # Trích xuất structured fields từ raw_text
             fields = []
+            has_text_content = False  # Có ít nhất một block class_Text có nội dung
             text_pattern = re.finditer(
                 r"<x_([0-9.]+)><y_([0-9.]+)>([^<]*?)<x_([0-9.]+)><y_([0-9.]+)><class_[A-Za-z]+>",
                 text,
@@ -358,6 +360,9 @@ class NIMParseAdapter(OCRAdapter):
                 content = content.strip()
                 if not content:
                     continue
+                # Chỉ coi là có nội dung đọc được nếu là block class_Text (không phải class_Picture)
+                if m.group(0).endswith("<class_Text>"):
+                    has_text_content = True
                 # Bỏ qua văn bản không phải nội dung evidence (dấu nước, ghi chú, mã ảnh)
                 if content in _SKIP_EXACT or _is_evidence_id(content):
                     continue
@@ -378,7 +383,9 @@ class NIMParseAdapter(OCRAdapter):
                 )
 
             # Nếu không có field nào từ structured text, thử trích xuất từ text thô
-            if not fields and text.strip():
+            # Chỉ làm vậy khi thực sự có nội dung class_Text đọc được; ảnh mờ chỉ
+            # trả về thẻ <class_Picture> không có văn bản thì coi là UNREADABLE.
+            if not fields and has_text_content and text.strip():
                 text_clean = text.strip()
                 # Thử trích xuất trường case_reference từ văn bản thô
                 field_name = _infer_field_name(text_clean)
@@ -613,6 +620,15 @@ class FallbackOCRAdapter(OCRAdapter):
         # Step 1: Try Parse adapter first
         parse_result = self.parse_adapter.extract(evidence_id, file_path)
         if self._is_sufficient(parse_result):
+            return parse_result
+
+        # Nếu Parse xác định ảnh mờ (SYNTHETIC_BLUR) → toàn bộ ảnh là class_Picture
+        # không có văn bản đọc được. VLM cũng không đọc được tốt hơn, không nên
+        # để VLM ghi đè bằng những trường metadata bị ảo tạo (case_number, date, …).
+        if (
+            parse_result.status == "UNREADABLE"
+            and "SYNTHETIC_BLUR" in parse_result.quality_flags
+        ):
             return parse_result
 
         # Step 2: Fall back to VLM adapter
