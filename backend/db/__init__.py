@@ -65,6 +65,9 @@ def init_db() -> None:
 from backend.db.repository import CaseRepository
 from backend.db.vector_store import PolicyVectorRepository
 
+# Import models so they are registered with SQLAlchemy Base metadata
+from backend.db.models import TicketORM  # noqa: F401 — registers TicketORM table
+
 __all__ = [
     "Base",
     "get_engine",
@@ -73,4 +76,5 @@ __all__ = [
     "init_db",
     "CaseRepository",
     "PolicyVectorRepository",
+    "TicketORM",
 ]
