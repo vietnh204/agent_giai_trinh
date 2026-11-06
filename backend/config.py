@@ -62,7 +62,7 @@ class Settings(BaseSettings):
         description="Vision-language model for image evidence",
     )
     nim_model_agent: str = Field(
-        default="nvidia/nemotron-3-super-120b-a12b",
+        default="nvidia/nemotron-3.5-super-vl-120b-a12b",
         description="Text agent for reasoning / tool use",
     )
 

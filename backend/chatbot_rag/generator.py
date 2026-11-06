@@ -185,7 +185,9 @@ class ChatbotGenerator:
             "model": self.settings.nim_model_agent,
             "messages": messages,
             "temperature": self.settings.chatbot_temperature,
-            "max_tokens": 1024,
+            "top_p": self.settings.nim_top_p,
+            "max_tokens": self.settings.nim_max_tokens,
+            "stream": False,
         }
 
         try:
@@ -195,7 +197,11 @@ class ChatbotGenerator:
                     data = resp.json()
                     choices = data.get("choices", [])
                     if choices:
-                        return choices[0]["message"]["content"].strip()
+                        content = choices[0].get("message", {}).get("content")
+                        if content:
+                            return content.strip()
+                        logger.warning("LLM API returned empty content, falling back to local synthesis")
+                        return self._generate_fallback_answer(query, [context], [])
                 logger.warning("LLM API returned status %d, falling back to local synthesis", resp.status_code)
         except Exception as exc:
             logger.warning("Error invoking LLM API: %s, falling back to local synthesis", exc)
