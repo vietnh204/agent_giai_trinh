@@ -24,6 +24,7 @@ VIETNAMESE_STOPWORDS = {
     "hãy", "chỉ", "cách", "nào", "được", "có", "không", "thì", "đã", "đang", "sẽ",
     "với", "về", "ở", "này", "đó", "ra", "vào", "đến", "từ", "một", "hai", "ba",
     "bạn", "mình", "anh", "chị", "em", "như", "thế", "nào", "bao", "nhiêu", "rồi",
+    "trên", "dưới", "cần",
 }
 
 
@@ -72,7 +73,7 @@ class ChatbotReranker:
         if not candidates:
             return []
 
-        passages = [c.text for c in candidates]
+        passages = [f"{c.metadata.get('title', '')} {c.text}".strip() for c in candidates]
         scores = await self._score_passages(query, passages)
 
         scored_list: list[ScoredChunk] = []

@@ -7,30 +7,21 @@ Dynamically injects top frequent questions and contextual actions from the 100 c
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import httpx
 
 from backend.config import Settings, get_settings
+from backend.chatbot_rag.prompts import CHATBOT_SYNTHESIS_SYSTEM_PROMPT
 from backend.chatbot_rag.suggester import CaseFAQEngine
 from schemas.chatbot import ChatMessage, ChatbotResponse, CitationRef, MessageRole
 from schemas.rag import ScoredChunk
 
 logger = logging.getLogger(__name__)
 
-CHATBOT_SYSTEM_PROMPT = """Bạn là Trợ lý AI Hỗ trợ Tài xế giải trình cờ vi phạm (Driver Appeal & Policy Assistant).
-Nhiệm vụ của bạn:
-1. Giải thích lý do tài xế bị cảnh báo/gắn cờ (ví dụ: thay đổi điểm trả, sai lệch GPS, lộ trình bất thường, bảo trì, ghép kho) một cách lịch sự, thấu hiểu và rõ ràng.
-2. Hướng dẫn tài xế các bước kháng nghị và những bằng chứng cần chuẩn bị (ảnh chụp màn hình ứng dụng lúc khách đổi điểm, tin nhắn khách, hóa đơn, xác nhận kho...).
-3. BẮT BUỘC TRÍCH DẪN ĐIỀU/KHOẢN: Mọi thông tin quy định bạn cung cấp PHẢI kèm trích dẫn chính xác định dạng [Mã điều khoản - Tên quy định] dựa TRỰC TIẾP trên các điều khoản chính sách trong CONTEXT.
-4. NGUYÊN TẮC BẢO VỆ & CHỐNG SUY ĐOÁN:
-   - Bạn KHÔNG ĐƯỢC kết luận tài xế có gian lận hay vi phạm hay không. Quyết định thuộc về chuyên viên thẩm định.
-   - CHỈ trả lời dựa trên CONTEXT được cung cấp. Tuyệt đối KHÔNG tự bịa đặt điều khoản hay chính sách không có trong tài liệu.
-   - Nếu CONTEXT không chứa thông tin phù hợp, hãy thông báo rõ ràng rằng hiện chưa tìm thấy điều khoản quy định tương ứng và hướng dẫn tài xế liên hệ bộ phận hỗ trợ hoặc nộp giải trình kèm chứng từ.
-5. NGUYÊN TẮC HỘI THOẠI & PHONG CÁCH TRẢ LỜI:
-   - Trả lời thẳng vào trọng tâm câu hỏi của tài xế.
-   - TUYỆT ĐỐI KHÔNG lặp lại câu chào giới thiệu bản thân ("Chào bạn. Tôi là Manucian AI...", "Chào bạn, về thắc mắc của bạn...") ở các câu hỏi tiếp theo. Chỉ tập trung trả lời rõ ràng điều khoản và hướng dẫn bằng chứng.
-"""
+# Maintain backward compatibility
+CHATBOT_SYSTEM_PROMPT = CHATBOT_SYNTHESIS_SYSTEM_PROMPT
 
 
 class ChatbotGenerator:
@@ -50,6 +41,7 @@ class ChatbotGenerator:
         scored_chunks: list[ScoredChunk],
         history: list[ChatMessage] | None = None,
         case_info: dict[str, Any] | None = None,
+        sub_queries: list[str] | None = None,
     ) -> ChatbotResponse:
         """Generate grounded response from relevant chunks and conversation history."""
         # 1. Check for friendly conversational greeting -> suggest Top 5 most frequent questions from 100 cases
@@ -59,7 +51,7 @@ class ChatbotGenerator:
             top_5_questions = self.suggester.get_top_frequent_questions(top_k=5)
             return ChatbotResponse(
                 answer=(
-                    "Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế.\n\n"
+                    "Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình cờ vi phạm và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế.\n\n"
                     "Tôi có thể hỗ trợ bạn:\n"
                     "• Tra cứu lý do chuyến đi bị hệ thống gắn cờ cảnh báo rà soát\n"
                     "• Tìm hiểu quy định về thay đổi điểm trả, mất sóng GPS, bảo trì xe, ghép kho\n"
@@ -103,17 +95,31 @@ class ChatbotGenerator:
                 score=round(score, 4),
             )
             citations.append(citation)
+
+            # Use formatted citation_tag from deduplication layer if available
+            citation_tag = meta.get("citation_tag") or f"([{clause_id}] thuộc {policy_id})"
             context_parts.append(
-                f"- [{clause_id}] (Thuộc {policy_id}): {chunk.text}"
+                f"- {citation_tag}: {chunk.text}"
             )
 
         context_str = "\n".join(context_parts)
 
         # 4. Call LLM or use grounded fallback
         if self.settings.nvidia_api_key:
-            answer = await self._call_llm(query, context_str, history, case_info)
+            answer = await self._call_llm(
+                query=query,
+                context=context_str,
+                history=history,
+                case_info=case_info,
+                sub_queries=sub_queries,
+                scored_chunks=scored_chunks,
+            )
         else:
-            answer = self._generate_fallback_answer(query, context_parts, citations)
+            answer = self._generate_fallback_answer(
+                query=query,
+                scored_chunks=scored_chunks,
+                sub_queries=sub_queries,
+            )
 
         # 5. Dynamically select suggested actions & follow-up questions from the 100 cases
         suggested_actions = self.suggester.get_contextual_suggestions(
@@ -157,6 +163,8 @@ class ChatbotGenerator:
         context: str,
         history: list[ChatMessage] | None,
         case_info: dict[str, Any] | None,
+        sub_queries: list[str] | None = None,
+        scored_chunks: list[ScoredChunk] | None = None,
     ) -> str:
         """Call NVIDIA NIM Chat Completions endpoint."""
         messages: list[dict[str, str]] = [
@@ -169,10 +177,40 @@ class ChatbotGenerator:
             for msg in history[-limit:]:
                 messages.append({"role": msg.role.value, "content": msg.content})
 
-        user_content = f"CONTEXT CHÍNH SÁCH QUY ĐỊNH:\n{context}\n\n"
-        if case_info:
-            user_content += f"THÔNG TIN HỒ SƠ CỦA BẠN: {case_info}\n\n"
-        user_content += f"CÂU HỎI CỦA TÀI XẾ:\n{query}\n\nHãy trả lời chi tiết và kèm trích dẫn Điều/Khoản chính sách rõ ràng."
+        if sub_queries and len(sub_queries) > 1:
+            sub_q_prompts = "\n".join(
+                f"🔹 {idx}. {sq.strip(' ?')}?" for idx, sq in enumerate(sub_queries[:2], 1)
+            )
+            user_content = (
+                f"CONTEXT CHÍNH SÁCH QUY ĐỊNH:\n{context}\n\n"
+                f"{'THÔNG TIN HỒ SƠ: ' + str(case_info) + chr(10) + chr(10) if case_info else ''}"
+                f"CÂU HỎI GỐC CỦA TÀI XẾ:\n{query}\n\n"
+                f"CÁC Ý HỎI BẮT BUỘC TRẢ LỜI ĐỘC LẬP:\n{sub_q_prompts}\n\n"
+                f"QUY TẮC ĐỊNH DẠNG BẮT BUỘC:\n"
+                f"1. Phân tách câu hỏi: BẮT BUỘC trích dẫn lại từng câu hỏi con theo định dạng:\n"
+                f"   🔹 1. [Trích nguyên văn câu hỏi con 1]?\n"
+                f"   [Nội dung trả lời trực tiếp bên dưới câu hỏi con 1, cuối mỗi ý/câu bắt buộc mở ngoặc đơn trích dẫn nguồn ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY)]\n\n"
+                f"   🔹 2. [Trích nguyên văn câu hỏi con 2]?\n"
+                f"   [Nội dung trả lời trực tiếp bên dưới câu hỏi con 2, cuối mỗi ý/câu bắt buộc mở ngoặc đơn trích dẫn nguồn ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY)]\n\n"
+                f"2. Gộp trích dẫn nếu cùng nội dung quy định: ví dụ ([DEPOT_05] thuộc DEMO_POLICY_21, [DEPOT_02] thuộc DEMO_POLICY_02).\n"
+                f"3. TUYỆT ĐỐI KHÔNG đưa điểm tin cậy hay thông số kỹ thuật nội bộ vào câu trả lời.\n"
+                f"4. Kết thúc bằng phần:\n"
+                f"📌 Hướng dẫn thực hiện / Lưu ý hồ sơ:\n"
+                f"- [Lưu ý 1 ngắn gọn]\n"
+                f"- [Lưu ý 2 ngắn gọn]"
+            )
+        else:
+            user_content = (
+                f"CONTEXT CHÍNH SÁCH QUY ĐỊNH:\n{context}\n\n"
+                f"{'THÔNG TIN HỒ SƠ CỦA BẠN: ' + str(case_info) + chr(10) + chr(10) if case_info else ''}"
+                f"CÂU HỎI CỦA TÀI XẾ:\n{query}\n\n"
+                f"YÊU CẦU ĐỊNH DẠNG BẮT BUỘC:\n"
+                f"- Trả lời thẳng vào câu hỏi, cuối câu/ý trích dẫn nguồn ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY).\n"
+                f"- TUYỆT ĐỐI KHÔNG đưa bất kỳ tham số kỹ thuật (score, grounded) vào câu trả lời.\n"
+                f"- Kết thúc bằng phần:\n"
+                f"📌 Hướng dẫn thực hiện / Lưu ý hồ sơ:\n"
+                f"- [Lưu ý ngắn gọn]"
+            )
 
         messages.append({"role": "user", "content": user_content})
 
@@ -206,26 +244,80 @@ class ChatbotGenerator:
         except Exception as exc:
             logger.warning("Error invoking LLM API: %s, falling back to local synthesis", exc)
 
-        return self._generate_fallback_answer(query, [context], [])
+        return self._generate_fallback_answer(
+            query=query,
+            scored_chunks=scored_chunks or [],
+            sub_queries=sub_queries,
+        )
 
     def _generate_fallback_answer(
         self,
         query: str,
-        context_parts: list[str],
-        citations: list[CitationRef],
+        scored_chunks: list[ScoredChunk],
+        sub_queries: list[str] | None = None,
     ) -> str:
-        """Deterministic grounded answer directly answering the question without repeating greeting."""
-        clauses_summary = "\n".join(f"• {c}" for c in context_parts[:3])
-        citation_tags = ", ".join(f"[{c.clause_id}]" for c in citations[:3]) or "[Quy chế hiện hành]"
+        """Deterministic grounded answer conforming strictly to driver-facing format."""
+        if sub_queries and len(sub_queries) > 1:
+            sections = []
+            for idx, sq in enumerate(sub_queries[:2], 1):
+                sq_clean = sq.strip(" ?")
+                sq_words = set(re.findall(r"\w+", sq_clean.casefold()))
 
-        return (
-            f"Căn cứ theo quy định tại {citation_tags}, nội dung này được quy định cụ thể như sau:\n\n"
-            f"{clauses_summary}\n\n"
-            f"📌 **Hướng dẫn thực hiện:**\n"
-            f"1. Cờ nghi vấn chỉ dùng để tạo hồ sơ rà soát, chưa phải kết luận vi phạm của bạn.\n"
-            f"2. Bạn có quyền gửi giải trình chi tiết và đính kèm bằng chứng (ví dụ: ảnh chụp màn hình ứng dụng lúc khách đổi điểm trả, biên nhận cứu hộ/sửa chữa hoặc phiếu kho).\n"
-            f"3. Chuyên viên thẩm định sẽ trực tiếp đối soát chứng từ và phản hồi kết quả."
-        )
+                # Find chunks matching this sub-query
+                matches: list[tuple[int, ScoredChunk]] = []
+                for sc in scored_chunks:
+                    text_words = set(re.findall(r"\w+", sc.chunk.text.casefold()))
+                    title_words = set(re.findall(r"\w+", sc.chunk.metadata.get("title", "").casefold()))
+                    clause_words = set(re.findall(r"\w+", sc.chunk.metadata.get("clause_id", "").casefold()))
+                    overlap = len(sq_words & (text_words | title_words | clause_words))
+                    matches.append((overlap, sc))
+                matches.sort(key=lambda x: x[0], reverse=True)
+
+                matched_sc = matches[0][1] if matches and matches[0][0] > 0 else (
+                    scored_chunks[idx - 1] if idx - 1 < len(scored_chunks) else scored_chunks[0]
+                )
+                tag = (
+                    matched_sc.chunk.metadata.get("citation_tag")
+                    or f"([{matched_sc.chunk.metadata.get('clause_id')}] thuộc {matched_sc.chunk.metadata.get('policy_id')})"
+                )
+
+                sections.append(
+                    f"🔹 {idx}. {sq_clean}?\n"
+                    f"{matched_sc.chunk.text} {tag}."
+                )
+
+            body = "\n\n".join(sections)
+            return (
+                f"{body}\n\n"
+                f"📌 Hướng dẫn thực hiện / Lưu ý hồ sơ:\n"
+                f"1. Cờ nghi vấn chỉ dùng để tạo hồ sơ rà soát, chưa phải kết luận vi phạm của bạn.\n"
+                f"2. Bạn có quyền gửi giải trình chi tiết và đính kèm bằng chứng (ví dụ: ảnh chụp màn hình ứng dụng lúc khách đổi điểm trả, biên nhận cứu hộ/sửa chữa hoặc phiếu kho).\n"
+                f"3. Chuyên viên thẩm định sẽ trực tiếp đối soát chứng từ và phản hồi kết quả."
+            )
+        else:
+            # Single query format
+            unique_tags = []
+            for sc in scored_chunks[:3]:
+                t = sc.chunk.metadata.get("citation_tag") or f"([{sc.chunk.metadata.get('clause_id')}] thuộc {sc.chunk.metadata.get('policy_id')})"
+                if t not in unique_tags:
+                    unique_tags.append(t)
+            tag_summary = ", ".join(unique_tags) or "[Quy chế hiện hành]"
+
+            clauses_list = []
+            for sc in scored_chunks[:3]:
+                meta = sc.chunk.metadata
+                clause_tag = meta.get("citation_tag") or f"([{meta.get('clause_id')}] thuộc {meta.get('policy_id')})"
+                clauses_list.append(f"• {sc.chunk.text} {clause_tag}.")
+            clauses_summary = "\n".join(clauses_list)
+
+            return (
+                f"Căn cứ theo quy định tại {tag_summary}, nội dung này được quy định cụ thể như sau:\n\n"
+                f"{clauses_summary}\n\n"
+                f"📌 Hướng dẫn thực hiện / Lưu ý hồ sơ:\n"
+                f"1. Cờ nghi vấn chỉ dùng để tạo hồ sơ rà soát, chưa phải kết luận vi phạm của bạn.\n"
+                f"2. Bạn có quyền gửi giải trình chi tiết và đính kèm bằng chứng xác minh.\n"
+                f"3. Chuyên viên thẩm định sẽ trực tiếp đối soát chứng từ và phản hồi kết quả."
+            )
 
 
 __all__ = ["ChatbotGenerator", "CHATBOT_SYSTEM_PROMPT"]
