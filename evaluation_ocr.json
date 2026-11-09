@@ -1,0 +1,980 @@
+{
+  "data_dir_name": "synthetic_100",
+  "ocr_kind": "fallback",
+  "total_cases": 89,
+  "status_accuracy": 1.0,
+  "quality_flag_accuracy": 1.0,
+  "overall_precision": 0.9438,
+  "overall_recall": 0.9882,
+  "overall_f1": 0.9655,
+  "avg_iou": 0.0,
+  "iou_count": 84,
+  "status_errors_count": 0,
+  "status_errors": [],
+  "per_field": {
+    "bottom_note": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "exact_match_rate": 0.0
+    },
+    "demo_code": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "exact_match_rate": 0.0
+    },
+    "depot_id": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "exact_match_rate": 1.0
+    },
+    "depot_name": {
+      "tp": 9,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "exact_match_rate": 1.0
+    },
+    "description": {
+      "tp": 66,
+      "fp": 0,
+      "fn": 1,
+      "precision": 1.0,
+      "recall": 0.9851,
+      "f1": 0.9925,
+      "exact_match_rate": 0.6515
+    },
+    "footer_note": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "exact_match_rate": 0.0
+    },
+    "header": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "exact_match_rate": 0.0
+    },
+    "main_text": {
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "exact_match_rate": 0.0
+    }
+  },
+  "per_case": [
+    {
+      "evidence_id": "DEMO_E001",
+      "storage_ref": "DEMO_E001.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E002",
+      "storage_ref": "DEMO_E002.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E003",
+      "storage_ref": "DEMO_E003.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E005",
+      "storage_ref": "DEMO_E005.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E009",
+      "storage_ref": "DEMO_E009.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E013",
+      "storage_ref": "DEMO_E013.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E015",
+      "storage_ref": "DEMO_E015.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E016",
+      "storage_ref": "DEMO_E016.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E017",
+      "storage_ref": "DEMO_E017.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E023",
+      "storage_ref": "DEMO_E023.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 5,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E025",
+      "storage_ref": "DEMO_E025.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E027",
+      "storage_ref": "DEMO_E027.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E028",
+      "storage_ref": "DEMO_E028.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E033",
+      "storage_ref": "DEMO_E033.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E039",
+      "storage_ref": "DEMO_E039.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E041",
+      "storage_ref": "DEMO_E041.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E045",
+      "storage_ref": "DEMO_E045.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E047",
+      "storage_ref": "DEMO_E047.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E049",
+      "storage_ref": "DEMO_E049.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E050",
+      "storage_ref": "DEMO_E050.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E051",
+      "storage_ref": "DEMO_E051.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E055",
+      "storage_ref": "DEMO_E055.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E056",
+      "storage_ref": "DEMO_E056.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E057",
+      "storage_ref": "DEMO_E057.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E059",
+      "storage_ref": "DEMO_E059.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E061",
+      "storage_ref": "DEMO_E061.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E063",
+      "storage_ref": "DEMO_E063.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E067",
+      "storage_ref": "DEMO_E067.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E068",
+      "storage_ref": "DEMO_E068.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E069",
+      "storage_ref": "DEMO_E069.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E070",
+      "storage_ref": "DEMO_E070.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E071",
+      "storage_ref": "DEMO_E071.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E072",
+      "storage_ref": "DEMO_E072.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E073",
+      "storage_ref": "DEMO_E073.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E075",
+      "storage_ref": "DEMO_E075.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E077",
+      "storage_ref": "DEMO_E077.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E078",
+      "storage_ref": "DEMO_E078.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E079",
+      "storage_ref": "DEMO_E079.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E081",
+      "storage_ref": "DEMO_E081.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E082",
+      "storage_ref": "DEMO_E082.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E085",
+      "storage_ref": "DEMO_E085.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E089",
+      "storage_ref": "DEMO_E089.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E090",
+      "storage_ref": "DEMO_E090.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E095",
+      "storage_ref": "DEMO_E095.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E105",
+      "storage_ref": "DEMO_E105.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E109",
+      "storage_ref": "DEMO_E109.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E111",
+      "storage_ref": "DEMO_E111.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E112",
+      "storage_ref": "DEMO_E112.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E117",
+      "storage_ref": "DEMO_E117.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E118",
+      "storage_ref": "DEMO_E118.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E119",
+      "storage_ref": "DEMO_E119.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E123",
+      "storage_ref": "DEMO_E123.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E125",
+      "storage_ref": "DEMO_E125.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E127",
+      "storage_ref": "DEMO_E127.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E128",
+      "storage_ref": "DEMO_E128.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E129",
+      "storage_ref": "DEMO_E129.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E135",
+      "storage_ref": "DEMO_E135.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E136",
+      "storage_ref": "DEMO_E136.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E137",
+      "storage_ref": "DEMO_E137.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E138",
+      "storage_ref": "DEMO_E138.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E141",
+      "storage_ref": "DEMO_E141.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E143",
+      "storage_ref": "DEMO_E143.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E145",
+      "storage_ref": "DEMO_E145.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E149",
+      "storage_ref": "DEMO_E149.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E151",
+      "storage_ref": "DEMO_E151.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E152",
+      "storage_ref": "DEMO_E152.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E153",
+      "storage_ref": "DEMO_E153.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E155",
+      "storage_ref": "DEMO_E155.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E157",
+      "storage_ref": "DEMO_E157.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E163",
+      "storage_ref": "DEMO_E163.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E167",
+      "storage_ref": "DEMO_E167.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E168",
+      "storage_ref": "DEMO_E168.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E169",
+      "storage_ref": "DEMO_E169.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E171",
+      "storage_ref": "DEMO_E171.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E175",
+      "storage_ref": "DEMO_E175.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E179",
+      "storage_ref": "DEMO_E179.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E183",
+      "storage_ref": "DEMO_E183.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E191",
+      "storage_ref": "DEMO_E191.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E193",
+      "storage_ref": "DEMO_E193.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 1,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_E197",
+      "storage_ref": "DEMO_E197.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1000",
+      "storage_ref": "DEMO_D1000.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1001",
+      "storage_ref": "DEMO_D1001.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1002",
+      "storage_ref": "DEMO_D1002.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1003",
+      "storage_ref": "DEMO_D1003.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1004",
+      "storage_ref": "DEMO_D1004.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1005",
+      "storage_ref": "DEMO_D1005.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1006",
+      "storage_ref": "DEMO_D1006.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1007",
+      "storage_ref": "DEMO_D1007.png",
+      "pred_status": "UNREADABLE",
+      "exp_status": "UNREADABLE",
+      "status_match": true,
+      "ocr_fields": 0,
+      "exp_fields": 0,
+      "iou": 0.0
+    },
+    {
+      "evidence_id": "DEMO_D1008",
+      "storage_ref": "DEMO_D1008.png",
+      "pred_status": "OK",
+      "exp_status": "OK",
+      "status_match": true,
+      "ocr_fields": 2,
+      "exp_fields": 3,
+      "iou": 0.0
+    }
+  ]
+}

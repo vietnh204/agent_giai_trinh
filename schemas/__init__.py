@@ -20,6 +20,17 @@ from schemas.chatbot import (
 )
 from schemas.event import EventSchema, VerificationType
 from schemas.explanation import ExplanationCreateRequest, ExplanationSchema
+from schemas.judge import (
+    JudgeConflict,
+    JudgeFact,
+    JudgeImageObservation,
+    JudgeOutcome,
+    JudgePolicyRef,
+    JudgeRequest,
+    JudgeResponse,
+    JudgeSuggestion,
+    JudgeUnverifiedClaim,
+)
 from schemas.ocr import (
     EvidenceManifestItem,
     OCRFieldSchema,
@@ -72,4 +83,14 @@ __all__ = [
     "OCRFieldSchema",
     "OCRResultSchema",
     "EvidenceManifestItem",
+    # Judge (VLM advisory)
+    "JudgeOutcome",
+    "JudgeFact",
+    "JudgeUnverifiedClaim",
+    "JudgeConflict",
+    "JudgePolicyRef",
+    "JudgeImageObservation",
+    "JudgeRequest",
+    "JudgeResponse",
+    "JudgeSuggestion",
 ]

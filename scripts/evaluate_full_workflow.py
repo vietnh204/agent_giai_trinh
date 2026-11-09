@@ -165,7 +165,7 @@ def run_full_workflow(
             for c in retriever_result
         ]
 
-        # STEP 4: Assessment using OCR + RAG results
+        # STEP 4: Assessment using OCR + RAG results (deterministic baseline)
         assessment = assess_case(
             root,
             case_id,
