@@ -14,6 +14,7 @@ from typing import Any
 from backend.config import Settings, get_settings
 from backend.chatbot_rag.decomposer import QueryDecomposer
 from backend.chatbot_rag.deduplicator import deduplicate_chunks
+from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
 from backend.chatbot_rag.generator import ChatbotGenerator
 from backend.chatbot_rag.guardrail import DomainRelevanceGuardrail
 from backend.chatbot_rag.reranker import ChatbotReranker
@@ -27,7 +28,8 @@ logger = logging.getLogger(__name__)
 class ChatbotRAGPipeline:
     """Orchestrator for the two-stage driver policy & appeal chatbot RAG.
     
-    Includes Query Decomposition for compound queries, Multi-Retrieval,
+    Includes Query Decomposition for compound queries with Cosine Similarity
+    filtering for duplicate context and spam, Multi-Retrieval,
     Pooled Cross-Encoder Reranking, and Context Stitching.
     """
 
@@ -39,13 +41,19 @@ class ChatbotRAGPipeline:
         generator: ChatbotGenerator | None = None,
         guardrail: DomainRelevanceGuardrail | None = None,
         decomposer: QueryDecomposer | None = None,
+        embedder: ChatbotEmbeddingAdapter | None = None,
     ) -> None:
         self.settings = settings or get_settings()
+        self.embedder = embedder or ChatbotEmbeddingAdapter(settings=self.settings)
         self.retriever = retriever or ChatbotRetriever(settings=self.settings)
         self.reranker = reranker or ChatbotReranker(settings=self.settings)
         self.generator = generator or ChatbotGenerator(settings=self.settings)
-        self.guardrail = guardrail or DomainRelevanceGuardrail()
-        self.decomposer = decomposer or QueryDecomposer(settings=self.settings)
+        self.guardrail = guardrail or (
+            DomainRelevanceGuardrail(embed_fn=self.embedder.embed)
+            if self.settings.nvidia_api_key
+            else DomainRelevanceGuardrail()
+        )
+        self.decomposer = decomposer or QueryDecomposer(settings=self.settings, embedder=self.embedder)
 
     async def answer_query(
         self,

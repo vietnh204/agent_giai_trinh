@@ -14,7 +14,7 @@ from typing import Any
 
 from backend.config import Settings, get_settings
 from backend.loaders.common import DATA_DIR, read_jsonl
-from backend.rag.embedding import EmbeddingAdapter
+from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter as EmbeddingAdapter, compute_cosine_similarity
 from schemas.rag import DocumentChunk, PolicyClauseMetadata, RetrievalFilter, ScoredChunk
 
 
@@ -24,16 +24,7 @@ def _tokenize(text: str) -> set[str]:
     return {w for w in cleaned.split() if len(w) > 1}
 
 
-def _cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
-    """Compute cosine similarity between two float vectors."""
-    if not vec_a or not vec_b or len(vec_a) != len(vec_b):
-        return 0.0
-    dot = sum(a * b for a, b in zip(vec_a, vec_b))
-    norm_a = math.sqrt(sum(a * a for a in vec_a))
-    norm_b = math.sqrt(sum(b * b for b in vec_b))
-    if norm_a == 0.0 or norm_b == 0.0:
-        return 0.0
-    return dot / (norm_a * norm_b)
+_cosine_similarity = compute_cosine_similarity
 
 
 def _to_utc(dt: datetime) -> datetime:
@@ -103,7 +94,7 @@ class PolicyVectorRepository:
             self._lock = asyncio.Lock()
         async with self._lock:
             if not self._indexed:
-                await asyncio.to_thread(self._load_and_index_sync)
+                self._load_and_index_sync()
 
     def filter_clauses(
         self,
@@ -168,9 +159,7 @@ class PolicyVectorRepository:
         query_vector: list[float] | None = None
         if self.settings.nvidia_api_key:
             try:
-                query_vector = await asyncio.to_thread(
-                    self.embedder.embed_one, query, "query"
-                )
+                query_vector = self.embedder.embed_one(query, "query")
             except Exception:
                 query_vector = None
 

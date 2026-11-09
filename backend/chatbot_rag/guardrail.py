@@ -1,148 +1,167 @@
 """Domain & Relevance Guardrails for Driver Policy & Appeal Chatbot.
 
 Enforces strict boundary checks:
-- Blocks off-topic / out-of-domain queries (e.g. recipes, rockets, politics, coding, casual chat).
-- Prevents hallucinated policy retrieval and spurious citations for unrelated questions.
-- Intercepts non-transportation questions before retriever/reranker stage.
+- Bypasses friendly greetings cleanly without calling retrieval pipelines.
+- Identifies in-domain queries via Semantic Similarity (preferred) or Domain Lemmas (fallback).
+- Blocks off-topic queries before retriever/reranker stage without relying on exhaustive blacklists.
 """
 from __future__ import annotations
 
 import logging
 import re
-from typing import Any
+from typing import Any, Callable
 
 from schemas.chatbot import ChatbotResponse
 
 logger = logging.getLogger(__name__)
 
-
-# ── Domain Keyword Whitelist ──────────────────────────────────────────────
-# Terms genuinely related to driver operations, trips, penalties, policies, and appeals
-IN_DOMAIN_KEYWORDS = {
-    # Vi phạm & Cảnh báo
-    "vi phạm", "cờ", "gắn cờ", "phạt", "cảnh báo", "khoá tài khoản", "khóa tài khoản",
-    "treo tài khoản", "tạm khoá", "chặn cuốc", "đình chỉ", "chế tài", "nghi vấn",
-    # Chuyến đi & Vận chuyển
-    "chuyến đi", "chuyến", "cuốc", "lộ trình", "quãng đường", "hành trình", "tuyến đường",
-    "điểm đón", "điểm trả", "điểm giao", "đổi điểm", "đổi lộ trình", "lệch tuyến",
-    "sai lộ trình", "hủy chuyến", "huỷ chuyến", "nhận hàng", "giao hàng", "khách", "hành khách",
-    # GPS & Thiết bị
-    "gps", "định vị", "mất sóng", "mất mạng", "mất tín hiệu", "thiết bị", "hành trình",
-    "mất kết nối", "app đơ", "lag", "lỗi mạng", "hết pin",
-    # Sự cố kỹ thuật & Xe
-    "hỏng xe", "hư hỏng", "sự cố xe", "cứu hộ", "chết máy", "nổ lốp", "thay lốp",
-    "thay dầu", "sửa xe", "va chạm", "tai nạn", "bảo trì", "bảo dưỡng", "đăng kiểm",
-    "xưởng", "gara",
-    # Kho bãi & Tiếp nhận
-    "ghép kho", "nhập kho", "xuất kho", "lưu kho", "kho", "depot", "thủ kho", "bến bãi",
-    "thời gian chờ", "chờ bốc xếp", "dỡ hàng",
-    # Giao thông & Thời tiết trong chuyến đi
-    "tắc đường", "kẹt xe", "đóng đường", "cấm đường", "phân luồng", "công an", "csgt",
-    "ngập nước", "mưa bão", "sạt lở", "thời tiết xấu",
-    # Thời gian & Nghỉ ngơi
-    "giờ lái", "nghỉ ngơi", "thời gian lái", "nghỉ giữa chặng", "mệt mỏi", "quá giờ",
-    # Giải trình & Bằng chứng
-    "giải trình", "kháng nghị", "khiếu nại", "phúc khảo", "bằng chứng", "chứng từ",
-    "hóa đơn", "hoá đơn", "biên lai", "biên nhận", "ảnh chụp", "chụp màn hình",
-    "xác nhận", "tin nhắn", "chữ ký", "thẩm định", "chuyên viên", "biểu mẫu", "tổng đài",
-    # Quy chế & Điều khoản
-    "chính sách", "quy chế", "quy định", "nội quy", "điều khoản", "hợp đồng", "nghị định",
-    "thông tư", "chế tài", "thủ tục giải trình", "thời hạn khiếu nại",
-    # Đối tượng
-    "tài xế", "lái xe", "đối tác", "điều phối", "tổng đài viên", "khách hàng"
+# ── Conversational Greetings ─────────────────────────────────────────────
+GREETINGS = {
+    "hello", "hi", "xin chào", "chào", "chào bạn", "alo", "helo", "ê",
+    "chào ad", "chào em", "chào bot", "bắt đầu", "help", "trợ giúp",
+    "cho tôi hỏi", "cho hỏi", "ad ơi", "bot ơi", "admin ơi"
 }
 
-# ── Explicit Off-Topic Triggers ───────────────────────────────────────────
-# Topics clearly unrelated to driver appeals / company regulations
-OFF_TOPIC_PATTERNS = [
-    # Vũ khí, quân sự, bạo lực, nguy hiểm
-    r"\btên lửa\b", r"\bvũ khí\b", r"\bbom\b", r"\bthuốc nổ\b", r"\bsúng\b",
-    # Lập trình, IT ngoài lề
-    r"\bviết code\b", r"\blập trình\b", r"\bpython\b", r"\bjavascript\b", r"\bhack\b",
-    # Giải trí, văn thơ, sáng tác nghệ thuật
-    r"\blàm thơ\b", r"\bviết thơ\b", r"\bkể chuyện cười\b", r"\bhát\b", r"\bphim\b",
-    r"\bbóng đá\b", r"\bvô địch\b", r"\bchampions league\b", r"\bworld cup\b",
-    # Nấu ăn, ẩm thực nói chung
-    r"\bnấu\b", r"\bmón\b", r"\bphở\b", r"\bbún\b", r"\bẩm thực\b", r"\bbánh\b", r"\bcông thức\b",
-    # Tài chính ngoài lề, tiền ảo, đánh bạc
-    r"\bbitcoin\b", r"\bcổ phiếu\b", r"\bchứng khoán\b", r"\btài xỉu\b", r"\blô đề\b",
-    # Khoa học vũ trụ, địa lý, kiến thức phổ thông ngoài lề
-    r"\bvũ trụ\b", r"\bhệ mặt trời\b", r"\bthủ đô nước\b", r"\bdân số\b",
+# ── Core Domain Anchors for Semantic Routing ─────────────────────────────
+# Representative intents for ride appeals, policies, route violations, and issues
+DOMAIN_ANCHORS = [
+    "Giải trình vi phạm chuyến đi và quy chế xử lý kỷ luật gắn cờ phạt",
+    "Lái xe bị khóa tài khoản hoặc tạm đình chỉ hoạt động",
+    "Xe gặp sự cố kỹ thuật hỏng hóc va chạm tai nạn giao thông trên đường",
+    "Lệch lộ trình sai tuyến đường đổi điểm trả khách hoặc ngập nước tắc đường",
+    "Mất kết nối GPS mất sóng điện thoại lỗi ứng dụng không hoàn thành cuốc",
+    "Cung cấp hình ảnh chứng từ biên lai hóa đơn làm bằng chứng khiếu nại"
 ]
 
-# Greetings to allow through friendly conversational handler
-GREETINGS = {
-    "hello", "hi", "xin chào", "chào", "chào bạn", "alo", "helo", "ê", "chào ad",
-    "chào em", "chào bot", "bắt đầu", "help", "trợ giúp"
+# ── Fallback In-Domain Root Lemmas ────────────────────────────────────────
+# Used only when Semantic Router (Embeddings) is not available
+FALLBACK_DOMAIN_TERMS = {
+    # Vi phạm & Trừ tiền / Khóa
+    "vi phạm", "cờ", "gắn cờ", "phạt", "cảnh báo", "khoá", "khóa", "treo", "đình chỉ",
+    "chế tài", "trừ tiền", "chặn cuốc", "nghi vấn", "khiếu nại", "giải trình", "kháng nghị",
+    # Chuyến xe & Lộ trình
+    "chuyến", "cuốc", "lộ trình", "quãng đường", "hành trình", "tuyến đường", "điểm đón",
+    "điểm trả", "đổi điểm", "lệch tuyến", "sai đường", "hủy chuyến", "huỷ chuyến", "khách",
+    # Thiết bị, mạng, GPS
+    "gps", "định vị", "mất sóng", "mất mạng", "mất tín hiệu", "rớt mạng", "lag", "đơ app",
+    # Xe cộ & Sự cố
+    "hỏng xe", "hư xe", "chết máy", "nổ lốp", "thay lốp", "tai nạn", "va chạm", "cứu hộ",
+    "sửa xe", "bảo dưỡng", "đăng kiểm", "công an", "csgt", "tắc đường", "kẹt xe", "ngập",
+    # Bằng chứng & Quy chế
+    "bằng chứng", "chứng từ", "hóa đơn", "hoá đơn", "biên nhận", "chụp ảnh", "hình ảnh",
+    "quy chế", "quy định", "chính sách", "nội quy", "điều khoản", "tài xế", "lái xe"
 }
 
 
 class DomainRelevanceGuardrail:
-    """Validates user queries against the driver policy domain boundaries."""
+    """Validates user queries against driver policy & appeal domain boundaries."""
 
-    def __init__(self) -> None:
-        self._compiled_off_topic = [
-            re.compile(p, re.IGNORECASE) for p in OFF_TOPIC_PATTERNS
-        ]
+    def __init__(
+        self,
+        embed_fn: Callable[[list[str]], Any] | None = None,
+        similarity_threshold: float = 0.65,
+    ) -> None:
+        """Initialize guardrail with optional embedding support.
+
+        Args:
+            embed_fn: A function that takes a list of strings and returns a 2D numpy array
+                      or list of vector floats. If None, fallback keyword matcher is used.
+            similarity_threshold: Minimum cosine similarity required to pass in-domain check.
+        """
+        self.embed_fn = embed_fn
+        self.similarity_threshold = similarity_threshold
+        self.anchor_vectors: Any = None
+
+        if self.embed_fn is not None:
+            try:
+                import numpy as np  # type: ignore
+                vectors = self.embed_fn(DOMAIN_ANCHORS)
+                self.anchor_vectors = np.array(vectors)
+                # Normalize anchor vectors for fast cosine similarity via dot product
+                norms = np.linalg.norm(self.anchor_vectors, axis=1, keepdims=True)
+                self.anchor_vectors = self.anchor_vectors / np.maximum(norms, 1e-9)
+                logger.info("Initialized Semantic Domain Guardrail with %d anchors", len(DOMAIN_ANCHORS))
+            except Exception as e:
+                logger.warning("Failed to initialize embeddings for anchors: %s. Using fallback.", e)
+                self.anchor_vectors = None
 
     def is_greeting(self, query: str) -> bool:
-        """Check if query is a pure conversational greeting."""
-        cleaned = query.strip().casefold()
-        # Remove trailing punctuation
-        cleaned = re.sub(r"[?!.,~]+$", "", cleaned).strip()
+        """Check if query is purely conversational greeting."""
+        cleaned = re.sub(r"[?!.,~@#%^&*()_+=\-]+", "", query.strip().casefold()).strip()
         return cleaned in GREETINGS
+
+    def _check_semantic_relevance(self, query: str) -> tuple[bool, float]:
+        """Check relevance using cosine similarity against domain anchors."""
+        import numpy as np  # type: ignore
+
+        query_vec = np.array(self.embed_fn([query])[0])  # type: ignore
+        norm = np.linalg.norm(query_vec)
+        if norm > 0:
+            query_vec = query_vec / norm
+
+        scores = np.dot(self.anchor_vectors, query_vec)
+        max_score = float(np.max(scores))
+        is_relevant = max_score >= self.similarity_threshold
+        return is_relevant, max_score
+
+    def _check_keyword_relevance(self, query: str) -> bool:
+        """Fallback check using normalized root domain lemmas."""
+        cleaned = query.strip().casefold()
+        return any(term in cleaned for term in FALLBACK_DOMAIN_TERMS)
 
     def check_domain_relevance(self, query: str) -> tuple[bool, str | None]:
         """Classify query relevance.
-        
+
         Returns:
             (is_relevant, reason)
             If False, reason contains explanation for blocking.
         """
-        cleaned = query.strip().casefold()
+        cleaned = query.strip()
+        if not cleaned:
+            return False, "Câu hỏi trống."
 
-        # 1. Greetings are handled specifically, not blocked as hostile off-topic
-        if self.is_greeting(query):
+        # 1. Cho qua các câu chào hỏi lịch sự
+        if self.is_greeting(cleaned):
             return True, None
 
-        # 2. Check explicit off-topic blacklisted topics
-        for pattern in self._compiled_off_topic:
-            if pattern.search(cleaned):
-                match = pattern.search(cleaned).group(0)
-                logger.info("Blocked explicit off-topic query containing %r: %r", match, query)
-                return False, f"Chủ đề '{match}' không thuộc phạm vi nghiệp vụ vận tải và giải trình."
+        # 2. Phân loại theo Semantic Router (nếu có embedding)
+        if self.anchor_vectors is not None and self.embed_fn is not None:
+            try:
+                is_relevant, score = self._check_semantic_relevance(cleaned)
+                if not is_relevant:
+                    logger.info("Semantic Guardrail blocked query (score=%.3f < %.2f): %r", score, self.similarity_threshold, query)
+                    return False, f"Độ tương đồng nghiệp vụ thấp ({score:.2f})."
+                return True, None
+            except Exception as e:
+                logger.error("Error during semantic guardrail check: %s. Switching to fallback.", e)
 
-        # 3. Check domain keyword density / presence
-        # Query must contain at least one recognized transportation / policy / driver keyword
-        has_domain_term = False
-        for kw in IN_DOMAIN_KEYWORDS:
-            if kw in cleaned:
-                has_domain_term = True
-                break
-
-        if not has_domain_term:
-            logger.info("Blocked query with no domain relevance: %r", query)
-            return False, "Câu hỏi không chứa nội dung liên quan đến chuyến đi, tài xế, vi phạm hoặc chính sách quy chế."
+        # 3. Phân loại Fallback theo từ khóa nghiệp vụ
+        if not self._check_keyword_relevance(cleaned):
+            logger.info("Keyword Guardrail blocked out-of-domain query: %r", query)
+            return False, "Câu hỏi không chứa nội dung liên quan đến chuyến đi, vi phạm hoặc quy chế giải trình."
 
         return True, None
 
-    def build_refusal_response(self, reason: str | None = None, top_questions: list[str] | None = None) -> ChatbotResponse:
-        """Standard strict refusal response for out-of-domain queries."""
+    def build_refusal_response(
+        self,
+        reason: str | None = None,
+        top_questions: list[str] | None = None,
+    ) -> ChatbotResponse:
+        """Return standardized refusal response for out-of-domain queries."""
         suggested = top_questions or [
-            "Quy trình giải trình cờ vi phạm chuyến đi gồm những bước nào?",
-            "Quy trình báo hỏng xe và sửa chữa khẩn cấp cần giấy tờ gì?",
-            "Làm thế nào để chứng minh đi sai lộ trình do chỉ thị điều phối?",
-            "Mất tín hiệu GPS ngắn hạn hoặc mất sóng có bị kết luận vi phạm không?",
+            "Hồ sơ giải trình lỗi sai lộ trình gồm những gì?",
+            "Lỗi mất tín hiệu GPS hoặc mất sóng giải trình thế nào?",
+            "Quy trình xử lý sự cố va chạm hoặc hỏng xe khẩn cấp?",
+            "Thời hạn tiếp nhận khiếu nại cờ vi phạm là bao lâu?",
         ]
 
         answer = (
-            "⚠️ **Thông báo từ chối xử lý nội dung ngoài phạm vi:**\n\n"
-            "Câu hỏi của bạn nằm ngoài phạm vi hỗ trợ nghiệp vụ vận tải và giải trình vi phạm chuyến đi "
-            "(hệ thống không giải đáp các chủ đề ngoài ngành, kiến thức đời sống, khoa học tổng quát hoặc yêu cầu giải trí).\n\n"
-            "💡 **Để được hỗ trợ đúng quy định, bạn vui lòng đặt câu hỏi liên quan đến:**\n"
-            "• Tra cứu lý do bị gắn cờ chuyến đi (sai lộ trình, đổi điểm trả, mất sóng GPS...)\n"
-            "• Hướng dẫn chuẩn bị giấy tờ, bằng chứng để gửi hồ sơ giải trình\n"
-            "• Tìm hiểu quyền lợi và quy chế xử lý vi phạm của công ty"
+            "Xin lỗi 😅, câu hỏi này nằm ngoài phạm vi hỗ trợ của tôi. "
+            "Tôi chỉ có thể giải đáp các vấn đề liên quan đến vận hành, xử lý vi phạm và hồ sơ khiếu nại.\n\n"
+            "💡 **Bạn có thể đặt câu hỏi hoặc tra cứu về:**\n"
+            "• Lý do chuyến đi bị gắn cờ (sai lộ trình, đổi điểm trả, mất kết nối GPS...)\n"
+            "• Hồ sơ, giấy tờ và bằng chứng cần chuẩn bị để gửi giải trình\n"
+            "• Quy định chế tài, thời hạn tiếp nhận và quy trình mở khóa tài khoản"
         )
 
         return ChatbotResponse(
@@ -154,4 +173,4 @@ class DomainRelevanceGuardrail:
         )
 
 
-__all__ = ["DomainRelevanceGuardrail", "IN_DOMAIN_KEYWORDS", "OFF_TOPIC_PATTERNS"]
+__all__ = ["DomainRelevanceGuardrail", "DOMAIN_ANCHORS", "FALLBACK_DOMAIN_TERMS"]

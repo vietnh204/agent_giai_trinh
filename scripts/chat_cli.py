@@ -54,7 +54,12 @@ def print_banner(case_info: dict | None, offline: bool, data_dir: Path, faq_engi
     print(f"\n{CYAN}{BOLD}===================================================================={RESET}")
     print(f"{CYAN}{BOLD}   TRỢ LÝ AI HỖ TRỢ TÀI XẾ KHÁNG NGHỊ & TƯ VẤN CHÍNH SÁCH (RAG)      {RESET}")
     print(f"{CYAN}{BOLD}===================================================================={RESET}")
-    mode_text = f"{YELLOW}[CHẾ ĐỘ OFFLINE LOCAL]{RESET}" if offline else f"{GREEN}[CHẾ ĐỘ NIM CLOUD LLM]{RESET}"
+    if offline:
+        mode_text = f"{YELLOW}[CHẾ ĐỘ OFFLINE LOCAL]{RESET}"
+    else:
+        s = get_settings()
+        prov = s.llm_provider.upper()
+        mode_text = f"{GREEN}[CHẾ ĐỘ {prov} CLOUD LLM (AUTO-FALLBACK NIM)]{RESET}"
     print(f"Trạng thái kết nối : {mode_text}")
     print(f"Cơ sở dữ liệu RAG  : {BOLD}{data_dir}{RESET}")
     if case_info:
@@ -92,9 +97,6 @@ def display_response(res: ChatbotResponse, debug: bool = False) -> None:
         for act in res.suggested_actions:
             print(f"  • {act}")
 
-    if debug:
-        print(f"\n{GRAY}[DEBUG | Độ tin cậy: {res.confidence_score:.2f} | Grounded: {res.has_grounding}]{RESET}")
-    print(f"{CYAN}--------------------------------------------------------------------{RESET}")
 
 
 async def interactive_chat(case_id: str | None, offline: bool, data_dir: str | None = None, debug: bool = False) -> None:
@@ -102,6 +104,7 @@ async def interactive_chat(case_id: str | None, offline: bool, data_dir: str | N
     settings = get_settings()
     if offline:
         settings.nvidia_api_key = ""
+        settings.deepseek_api_key = ""
     if data_dir:
         settings.data_dir = Path(data_dir)
 
@@ -179,6 +182,7 @@ async def single_query(query: str, case_id: str | None, offline: bool, data_dir:
     settings = get_settings()
     if offline:
         settings.nvidia_api_key = ""
+        settings.deepseek_api_key = ""
     if data_dir:
         settings.data_dir = Path(data_dir)
 

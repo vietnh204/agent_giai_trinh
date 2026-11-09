@@ -78,6 +78,19 @@ class Settings(BaseSettings):
     nim_reasoning_budget: int = Field(default=16384)
     nim_enable_thinking: bool = Field(default=True)
 
+    # ── LLM Provider & DeepSeek API ─────────────────────────────────────
+    llm_provider: str = Field(
+        default="deepseek",
+        description="deepseek | nvidia (tự động chuyển sang NVIDIA NIM nếu DeepSeek không có hoặc lỗi)",
+    )
+    deepseek_api_key: str = Field(default="", description="DeepSeek API Key")
+    deepseek_base_url: str = Field(default="https://api.deepseek.com", description="DeepSeek API Base URL")
+    deepseek_model: str = Field(default="deepseek-chat", description="deepseek-chat | deepseek-reasoner")
+    llm_fallback_status_codes: list[int] = Field(
+        default=[429, 408, 500, 502, 503, 504, 400, 401, 403, 404],
+        description="Danh sách mã HTTP (bao gồm 429 Rate Limit) kích hoạt fallback sang NIM ngay lập tức",
+    )
+
     # ── NIM on-prem (optional) ──────────────────────────────────────────
     ngc_api_key: str = Field(default="")
     local_nim_cache: str = Field(default="./.nim_cache")
@@ -110,6 +123,14 @@ class Settings(BaseSettings):
     # ── Chatbot RAG (Driver Policy & Appeal Q&A) ────────────────────────
     enable_query_decomposition: bool = Field(default=True, description="Enable sub-question splitting for compound queries")
     max_sub_queries: int = Field(default=2, description="Max sub-questions from decomposition (strict limit: 2)")
+    chatbot_subquery_duplicate_threshold: float = Field(
+        default=0.82,
+        description="Cosine similarity threshold to filter duplicate context sub-queries (>= 0.82)",
+    )
+    chatbot_subquery_spam_threshold: float = Field(
+        default=0.15,
+        description="Minimum cosine similarity against domain context to filter out spam/off-topic sub-queries",
+    )
     chatbot_dedup_similarity_threshold: float = Field(default=0.85, description="Text similarity threshold for deduplication (0.85)")
     chatbot_score_cutoff: float = Field(default=0.85, description="Score cutoff threshold to prune low-relevance tangential chunks")
     chatbot_retriever_candidates: int = Field(default=25, description="Initial candidate count from hybrid search (20-30)")

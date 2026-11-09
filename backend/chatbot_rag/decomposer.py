@@ -14,8 +14,23 @@ from typing import Any
 import httpx
 
 from backend.config import Settings, get_settings
+from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
 
 logger = logging.getLogger(__name__)
+
+# Danh sách mã lỗi HTTP kích hoạt fallback sang NIM ngay lập tức (bao gồm 429 Rate Limit)
+IMMEDIATE_FALLBACK_HTTP_STATUS_CODES: set[int] = {
+    429,  # Too Many Requests / Rate Limit -> Kích hoạt fallback sang NIM ngay lập tức
+    408,  # Request Timeout
+    500,  # Internal Server Error
+    502,  # Bad Gateway
+    503,  # Service Unavailable
+    504,  # Gateway Timeout
+    400,  # Bad Request
+    401,  # Unauthorized
+    403,  # Forbidden
+    404,  # Not Found / Model not available
+}
 
 DECOMPOSER_PROMPT = """Bạn là bộ phân tích và tách truy vấn (Query Decomposer) cho hệ thống tra cứu quy chế vi phạm của tài xế.
 
@@ -51,11 +66,32 @@ VÍ DỤ MẪU:
 class QueryDecomposer:
     """Decomposes compound user queries into atomic sub-questions."""
 
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        embedder: ChatbotEmbeddingAdapter | None = None,
+    ) -> None:
         self.settings = settings or get_settings()
+        self.embedder = embedder or ChatbotEmbeddingAdapter(settings=self.settings)
+
+    def filter_sub_queries(
+        self,
+        sub_queries: list[str],
+        original_query: str = "",
+        duplicate_threshold: float | None = None,
+        spam_threshold: float | None = None,
+    ) -> list[str]:
+        """Filter sub-queries using Cosine Similarity for duplicate context and spam."""
+        return self.embedder.filter_sub_queries(
+            sub_queries=sub_queries,
+            original_query=original_query,
+            duplicate_threshold=duplicate_threshold,
+            spam_threshold=spam_threshold,
+            max_sub_queries=self.settings.max_sub_queries,
+        )
 
     async def decompose(self, query: str) -> list[str]:
-        """Decompose query into independent sub-questions.
+        """Decompose query into independent sub-questions with Cosine Similarity filtering.
         
         Args:
             query: The user's original query.
@@ -75,20 +111,30 @@ class QueryDecomposer:
             return [cleaned]
 
         # 2. Try LLM decomposition if API key is configured
-        if self.settings.nvidia_api_key:
+        has_llm = (
+            (self.settings.llm_provider == "deepseek" and bool(self.settings.deepseek_api_key))
+            or bool(self.settings.nvidia_api_key)
+        )
+        if has_llm:
             try:
                 sub_queries = await self._decompose_with_llm(cleaned)
                 if sub_queries and len(sub_queries) > 1:
-                    logger.info("LLM decomposed query into %d sub-questions: %s", len(sub_queries), sub_queries)
-                    return sub_queries[: self.settings.max_sub_queries]
+                    logger.info("LLM decomposed query into %d raw sub-questions: %s", len(sub_queries), sub_queries)
+                    # Apply Cosine Similarity filter for duplicate context and spam
+                    filtered = self.filter_sub_queries(sub_queries, original_query=cleaned)
+                    logger.info("Cosine-filtered sub-questions: %s", filtered)
+                    return filtered if filtered else [cleaned]
             except Exception as exc:
                 logger.info("LLM decomposition unavailable (%s), falling back to rule-based splitter", exc)
 
         # 3. Deterministic rule-based decomposition fallback
         rule_sub_queries = self._decompose_rule_based(cleaned)
         if len(rule_sub_queries) > 1:
-            logger.info("Rule-based splitter separated query into %d sub-questions: %s", len(rule_sub_queries), rule_sub_queries)
-            return rule_sub_queries[: self.settings.max_sub_queries]
+            logger.info("Rule-based splitter separated query into %d raw sub-questions: %s", len(rule_sub_queries), rule_sub_queries)
+            # Apply Cosine Similarity filter for duplicate context and spam
+            filtered = self.filter_sub_queries(rule_sub_queries, original_query=cleaned)
+            logger.info("Rule-based cosine-filtered sub-questions: %s", filtered)
+            return filtered if filtered else [cleaned]
 
         return [cleaned]
 
@@ -117,37 +163,122 @@ class QueryDecomposer:
 
     async def _decompose_with_llm(self, query: str) -> list[str]:
         """Invoke lightweight LLM to decompose the compound query."""
-        url = f"{self.settings.nvidia_base_url}/v1/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {self.settings.nvidia_api_key}",
-            "Content-Type": "application/json",
-        }
         prompt = DECOMPOSER_PROMPT.format(max_sub_queries=self.settings.max_sub_queries)
-        payload = {
-            "model": self.settings.nim_model_decomposer,
-            "messages": [
-                {"role": "system", "content": prompt},
-                {"role": "user", "content": f"Phân tách câu hỏi sau nếu cần:\n{query}"},
-            ],
-            "temperature": 0.0,
-            "max_tokens": 256,
-        }
 
-        async with httpx.AsyncClient(timeout=10.0) as client:
-            resp = await client.post(url, headers=headers, json=payload)
-            if resp.status_code == 200:
-                data = resp.json()
-                choices = data.get("choices", [])
-                if choices:
-                    content = choices[0]["message"]["content"].strip()
-                    # Extract JSON array
-                    match = re.search(r"\[.*\]", content, re.DOTALL)
-                    if match:
-                        parsed = json.loads(match.group(0))
-                        if isinstance(parsed, list):
-                            clean_list = [str(item).strip() for item in parsed if str(item).strip()]
-                            if clean_list:
-                                return clean_list
+        providers_to_try: list[dict[str, Any]] = []
+        if self.settings.llm_provider == "deepseek":
+            if self.settings.deepseek_api_key:
+                providers_to_try.append({
+                    "provider": "DeepSeek",
+                    "url": f"{self.settings.deepseek_base_url}/chat/completions",
+                    "headers": {
+                        "Authorization": f"Bearer {self.settings.deepseek_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    "model": self.settings.deepseek_model,
+                })
+            else:
+                logger.warning(
+                    "DeepSeek provider được cấu hình nhưng thiếu DEEPSEEK_API_KEY. Tự động chuyển phân tách câu hỏi sang NVIDIA NIM."
+                )
+
+            if self.settings.nvidia_api_key:
+                providers_to_try.append({
+                    "provider": "NVIDIA NIM",
+                    "url": f"{self.settings.nvidia_base_url}/v1/chat/completions",
+                    "headers": {
+                        "Authorization": f"Bearer {self.settings.nvidia_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    "model": self.settings.nim_model_decomposer,
+                })
+        else:
+            if self.settings.nvidia_api_key:
+                providers_to_try.append({
+                    "provider": "NVIDIA NIM",
+                    "url": f"{self.settings.nvidia_base_url}/v1/chat/completions",
+                    "headers": {
+                        "Authorization": f"Bearer {self.settings.nvidia_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    "model": self.settings.nim_model_decomposer,
+                })
+            if self.settings.deepseek_api_key:
+                providers_to_try.append({
+                    "provider": "DeepSeek",
+                    "url": f"{self.settings.deepseek_base_url}/chat/completions",
+                    "headers": {
+                        "Authorization": f"Bearer {self.settings.deepseek_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    "model": self.settings.deepseek_model,
+                })
+
+        for p_idx, p_config in enumerate(providers_to_try):
+            provider = p_config["provider"]
+            url = p_config["url"]
+            headers = p_config["headers"]
+            model_name = p_config["model"]
+
+            payload = {
+                "model": model_name,
+                "messages": [
+                    {"role": "system", "content": prompt},
+                    {"role": "user", "content": f"Phân tách câu hỏi sau nếu cần:\n{query}"},
+                ],
+                "temperature": 0.0,
+                "max_tokens": 256,
+            }
+
+            try:
+                async with httpx.AsyncClient(timeout=10.0) as client:
+                    resp = await client.post(url, headers=headers, json=payload)
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        choices = data.get("choices", [])
+                        if choices:
+                            content = choices[0]["message"]["content"].strip()
+                            match = re.search(r"\[.*\]", content, re.DOTALL)
+                            if match:
+                                parsed = json.loads(match.group(0))
+                                if isinstance(parsed, list):
+                                    clean_list = [str(item).strip() for item in parsed if str(item).strip()]
+                                    if clean_list:
+                                        return clean_list
+                    else:
+                        if resp.status_code == 429:
+                            logger.warning(
+                                "🚨 [%s Decomposer] Gặp mã lỗi HTTP 429 (Rate Limit / Quá tải). "
+                                "Kích hoạt fallback sang NVIDIA NIM ngay lập tức!",
+                                provider,
+                            )
+                        elif resp.status_code in IMMEDIATE_FALLBACK_HTTP_STATUS_CODES:
+                            logger.warning(
+                                "⚠️ [%s Decomposer] Gặp mã lỗi HTTP %d nằm trong danh sách kích hoạt fallback sang NIM: %s",
+                                provider,
+                                resp.status_code,
+                                resp.text[:200],
+                            )
+                        else:
+                            logger.warning(
+                                "[%s Decomposer] Gọi API thất bại với mã %d: %s",
+                                provider,
+                                resp.status_code,
+                                resp.text[:200],
+                            )
+            except Exception as exc:
+                logger.warning("[%s Decomposer] Lỗi khi gọi API phân tách: %s", provider, exc)
+
+            if p_idx + 1 < len(providers_to_try):
+                next_p = providers_to_try[p_idx + 1]
+                logger.warning(
+                    "⚠️ Decomposer model %s (%s) lỗi hoặc không khả dụng. Tự động chuyển sang fallback model %s (%s)...",
+                    model_name,
+                    provider,
+                    next_p["model"],
+                    next_p["provider"],
+                )
+
         return [query]
 
     def _decompose_rule_based(self, query: str) -> list[str]:

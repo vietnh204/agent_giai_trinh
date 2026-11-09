@@ -273,3 +273,114 @@ def test_deduplication_merges_similar_chunks_and_groups_citations() -> None:
     assert "[DEPOT_05] thuộc DEMO_POLICY_21" in tag
     assert "[DEPOT_02] thuộc DEMO_POLICY_02" in tag
     assert tag.startswith("(") and tag.endswith(")")
+
+
+def test_cosine_similarity_computation() -> None:
+    """Test pure cosine similarity calculations on distinct vector scenarios."""
+    from backend.chatbot_rag.embedding import compute_cosine_similarity
+
+    # 1. Identical vectors -> 1.0
+    v1 = [1.0, 2.0, 3.0]
+    assert pytest.approx(compute_cosine_similarity(v1, v1), 0.001) == 1.0
+
+    # 2. Orthogonal vectors -> 0.0
+    v2 = [1.0, 0.0, 0.0]
+    v3 = [0.0, 1.0, 0.0]
+    assert pytest.approx(compute_cosine_similarity(v2, v3), 0.001) == 0.0
+
+    # 3. Opposite vectors -> -1.0
+    v4 = [-1.0, -2.0, -3.0]
+    assert pytest.approx(compute_cosine_similarity(v1, v4), 0.001) == -1.0
+
+    # 4. Zero / empty vectors -> 0.0
+    assert compute_cosine_similarity([], v1) == 0.0
+    assert compute_cosine_similarity([0.0, 0.0], [0.0, 0.0]) == 0.0
+
+
+def test_subquery_filtering_duplicate_context(offline_settings: Settings) -> None:
+    """Test that sub-queries with duplicate context (>0.82 similarity) are deduplicated."""
+    from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
+
+    adapter = ChatbotEmbeddingAdapter(settings=offline_settings)
+
+    # Two questions with virtually identical context/intent
+    sub_queries = [
+        "Xe tôi bị hỏng trên đường thì cần giấy tờ gì để giải trình?",
+        "Xe tôi bị hỏng trên đường cần nộp giấy tờ gì để giải trình?",
+    ]
+
+    filtered = adapter.filter_sub_queries(
+        sub_queries=sub_queries,
+        original_query="Xe bị hỏng",
+        duplicate_threshold=0.82,
+    )
+
+    # Duplicate context should be eliminated, retaining only 1 sub-query
+    assert len(filtered) == 1
+    assert "hỏng" in filtered[0].lower()
+
+
+def test_subquery_filtering_spam_and_off_topic(offline_settings: Settings) -> None:
+    """Test that spam and off-topic hallucinated sub-queries are filtered out."""
+    from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
+
+    adapter = ChatbotEmbeddingAdapter(settings=offline_settings)
+
+    sub_queries = [
+        "Xe tôi bị hỏng trên đường thì cần giấy tờ gì để giải trình?",
+        "Hướng dẫn cách nấu món bún bò huế thơm ngon tại nhà",
+        "Vay tiền nhanh online lãi suất 0 đồng giải ngân ngay",
+    ]
+
+    filtered = adapter.filter_sub_queries(
+        sub_queries=sub_queries,
+        original_query="Xe hỏng trên đường cần giải trình gì?",
+        spam_threshold=0.15,
+    )
+
+    # Spam / off-topic queries must be dropped
+    assert len(filtered) == 1
+    assert "hỏng" in filtered[0].lower()
+    assert not any("bún bò" in sq.lower() for sq in filtered)
+    assert not any("vay tiền" in sq.lower() for sq in filtered)
+
+
+def test_subquery_filtering_keeps_distinct_compound_intents(offline_settings: Settings) -> None:
+    """Test that legitimately distinct sub-questions are both retained."""
+    from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
+
+    adapter = ChatbotEmbeddingAdapter(settings=offline_settings)
+
+    sub_queries = [
+        "Xe tôi bị hỏng trên đường thì cần giấy tờ gì để giải trình?",
+        "Tài xế tự ý ghép kho ngoài khu vực quy định bị xử phạt thế nào?",
+    ]
+
+    filtered = adapter.filter_sub_queries(
+        sub_queries=sub_queries,
+        original_query="Xe hỏng cần giấy tờ gì và ghép kho bị phạt thế nào?",
+        duplicate_threshold=0.82,
+        spam_threshold=0.15,
+    )
+
+    # Both distinct intents must be kept
+    assert len(filtered) == 2
+    assert any("hỏng" in sq.lower() for sq in filtered)
+    assert any("ghép kho" in sq.lower() for sq in filtered)
+
+
+@pytest.mark.asyncio
+async def test_decomposer_applies_cosine_filtering_automatically(offline_settings: Settings) -> None:
+    """Test that QueryDecomposer automatically applies cosine similarity filter."""
+    from backend.chatbot_rag.decomposer import QueryDecomposer
+
+    decomposer = QueryDecomposer(settings=offline_settings)
+
+    # Decompose compound query
+    query = "Xe tôi bị hỏng trên đường thì cần nộp giấy tờ gì, và ghép kho ngoài khu vực thì bị phạt thế nào?"
+    sub_queries = await decomposer.decompose(query)
+
+    assert len(sub_queries) == 2
+    assert any("hỏng" in sq.lower() for sq in sub_queries)
+    assert any("ghép kho" in sq.lower() for sq in sub_queries)
+

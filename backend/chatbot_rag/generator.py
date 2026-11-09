@@ -17,11 +17,26 @@ from backend.chatbot_rag.prompts import CHATBOT_SYNTHESIS_SYSTEM_PROMPT
 from backend.chatbot_rag.suggester import CaseFAQEngine
 from schemas.chatbot import ChatMessage, ChatbotResponse, CitationRef, MessageRole
 from schemas.rag import ScoredChunk
+from langfuse import get_client, observe
 
 logger = logging.getLogger(__name__)
 
 # Maintain backward compatibility
 CHATBOT_SYSTEM_PROMPT = CHATBOT_SYNTHESIS_SYSTEM_PROMPT
+
+# Danh sách mã lỗi HTTP kích hoạt fallback sang NIM ngay lập tức (bao gồm 429 Rate Limit)
+IMMEDIATE_FALLBACK_HTTP_STATUS_CODES: set[int] = {
+    429,  # Too Many Requests / Rate Limit -> Kích hoạt fallback sang NIM ngay lập tức
+    408,  # Request Timeout
+    500,  # Internal Server Error
+    502,  # Bad Gateway
+    503,  # Service Unavailable
+    504,  # Gateway Timeout
+    400,  # Bad Request
+    401,  # Unauthorized
+    403,  # Forbidden
+    404,  # Not Found / Model not available
+}
 
 
 class ChatbotGenerator:
@@ -34,7 +49,13 @@ class ChatbotGenerator:
     ) -> None:
         self.settings = settings or get_settings()
         self.suggester = suggester or CaseFAQEngine(settings=self.settings)
+        self.langfuse = get_client()
 
+    @observe(
+        name="chatbot-rag-response",
+        capture_input=False,
+        capture_output=False,
+    )
     async def generate_response(
         self,
         query: str,
@@ -45,97 +66,118 @@ class ChatbotGenerator:
     ) -> ChatbotResponse:
         """Generate grounded response from relevant chunks and conversation history."""
         # 1. Check for friendly conversational greeting -> suggest Top 5 most frequent questions from 100 cases
-        cleaned_query = query.strip().casefold()
-        greeting_words = {"hello", "hi", "xin chào", "chào", "chào bạn", "alo", "helo", "ê", "chào ad", "chào bot"}
-        if cleaned_query in greeting_words:
-            top_5_questions = self.suggester.get_top_frequent_questions(top_k=5)
-            return ChatbotResponse(
-                answer=(
-                    "Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình cờ vi phạm và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế.\n\n"
-                    "Tôi có thể hỗ trợ bạn:\n"
-                    "• Tra cứu lý do chuyến đi bị hệ thống gắn cờ cảnh báo rà soát\n"
-                    "• Tìm hiểu quy định về thay đổi điểm trả, mất sóng GPS, bảo trì xe, ghép kho\n"
-                    "• Hướng dẫn chuẩn bị các bằng chứng và thủ tục để gửi giải trình khiếu nại\n\n"
-                    "Dưới đây là 5 câu hỏi thường gặp nhất từ các trường hợp thực tế trong hệ thống. "
-                    "Bạn có thể chọn hoặc gõ câu hỏi của mình:"
-                ),
-                citations=[],
-                confidence_score=1.0,
-                has_grounding=True,
-                suggested_actions=top_5_questions,
+        try :
+            cleaned_query = query.strip().casefold()
+            greeting_words = {"hello", "hi", "xin chào", "chào", "chào bạn", "alo", "helo", "ê", "chào ad", "chào bot"}
+            if cleaned_query in greeting_words:
+                top_5_questions = self.suggester.get_top_frequent_questions(top_k=5)
+                return ChatbotResponse(
+                    answer=(
+                        "👋 Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình cờ vi phạm và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế.\n\n"
+                        "Tôi có thể hỗ trợ bạn:\n"
+                        "• Tra cứu lý do chuyến đi bị hệ thống gắn cờ cảnh báo rà soát\n"
+                        "• Tìm hiểu quy định về thay đổi điểm trả, mất sóng GPS, bảo trì xe, ghép kho\n"
+                        "• Hướng dẫn chuẩn bị các bằng chứng và thủ tục để gửi giải trình khiếu nại\n\n"
+                        "Dưới đây là 5 câu hỏi thường gặp nhất từ các trường hợp thực tế trong hệ thống. "
+                        "Bạn có thể chọn hoặc gõ câu hỏi của mình:"
+                    ),
+                    citations=[],
+                    confidence_score=1.0,
+                    has_grounding=True,
+                    suggested_actions=top_5_questions,
+                )
+
+            # 2. Check if we have valid grounded context
+            if not scored_chunks:
+                return self._build_ungrounded_response(query)
+
+            # 3. Build citations list
+            citations: list[CitationRef] = []
+            max_score = 0.0
+            context_parts: list[str] = []
+
+            for sc in scored_chunks:
+                chunk = sc.chunk
+                meta = chunk.metadata
+                score = sc.score
+                if score > max_score:
+                    max_score = score
+
+                clause_id = meta.get("clause_id", "N/A")
+                policy_id = meta.get("policy_id", "N/A")
+                source_ref = chunk.source_ref or f"policy:{policy_id}:{clause_id}"
+
+                citation = CitationRef(
+                    policy_id=policy_id,
+                    clause_id=clause_id,
+                    section=meta.get("section", ""),
+                    title=meta.get("title", ""),
+                    text=chunk.text,
+                    source_ref=source_ref,
+                    score=round(score, 4),
+                )
+                citations.append(citation)
+
+                # Use formatted citation_tag from deduplication layer if available
+                citation_tag = meta.get("citation_tag") or f"([{clause_id}] thuộc {policy_id})"
+                context_parts.append(
+                    f"- {citation_tag}: {chunk.text}"
+                )
+
+            context_str = "\n".join(context_parts)
+            self.langfuse.update_current_span(
+                metadata={
+                    "retrieved_chunks": len(scored_chunks),
+                    "max_score": round(max_score, 4),
+                    "provider": self.settings.llm_provider,
+                }
             )
 
-        # 2. Check if we have valid grounded context
-        if not scored_chunks:
-            return self._build_ungrounded_response(query)
-
-        # 3. Build citations list
-        citations: list[CitationRef] = []
-        max_score = 0.0
-        context_parts: list[str] = []
-
-        for sc in scored_chunks:
-            chunk = sc.chunk
-            meta = chunk.metadata
-            score = sc.score
-            if score > max_score:
-                max_score = score
-
-            clause_id = meta.get("clause_id", "N/A")
-            policy_id = meta.get("policy_id", "N/A")
-            source_ref = chunk.source_ref or f"policy:{policy_id}:{clause_id}"
-
-            citation = CitationRef(
-                policy_id=policy_id,
-                clause_id=clause_id,
-                section=meta.get("section", ""),
-                title=meta.get("title", ""),
-                text=chunk.text,
-                source_ref=source_ref,
-                score=round(score, 4),
+            # 4. Call LLM or use grounded fallback
+            # Sẵn sàng gọi LLM nếu có cấu hình DeepSeek hoặc NVIDIA NIM
+            has_llm = bool(
+                (self.settings.llm_provider == "deepseek" and self.settings.deepseek_api_key)
+                or self.settings.nvidia_api_key
+                or (self.settings.llm_provider == "nvidia" and self.settings.deepseek_api_key)
             )
-            citations.append(citation)
+            if has_llm:
+                answer, model_used = await self._call_llm(
+                    query=query,
+                    context=context_str,
+                    history=history,
+                    case_info=case_info,
+                    sub_queries=sub_queries,
+                    scored_chunks=scored_chunks,
+                )
+            else:
+                answer = self._generate_fallback_answer(
+                    query=query,
+                    scored_chunks=scored_chunks,
+                    sub_queries=sub_queries,
+                )
 
-            # Use formatted citation_tag from deduplication layer if available
-            citation_tag = meta.get("citation_tag") or f"([{clause_id}] thuộc {policy_id})"
-            context_parts.append(
-                f"- {citation_tag}: {chunk.text}"
-            )
-
-        context_str = "\n".join(context_parts)
-
-        # 4. Call LLM or use grounded fallback
-        if self.settings.nvidia_api_key:
-            answer = await self._call_llm(
+            # 5. Dynamically select suggested actions & follow-up questions from the 100 cases
+            suggested_actions = self.suggester.get_contextual_suggestions(
                 query=query,
-                context=context_str,
-                history=history,
+                scored_chunks=scored_chunks,
                 case_info=case_info,
-                sub_queries=sub_queries,
-                scored_chunks=scored_chunks,
-            )
-        else:
-            answer = self._generate_fallback_answer(
-                query=query,
-                scored_chunks=scored_chunks,
-                sub_queries=sub_queries,
+                top_k=4,
             )
 
-        # 5. Dynamically select suggested actions & follow-up questions from the 100 cases
-        suggested_actions = self.suggester.get_contextual_suggestions(
-            query=query,
-            scored_chunks=scored_chunks,
-            case_info=case_info,
-            top_k=4,
-        )
-
-        return ChatbotResponse(
-            answer=answer,
-            citations=citations,
-            confidence_score=round(max_score, 4),
-            has_grounding=True,
-            suggested_actions=suggested_actions,
-        )
+            return ChatbotResponse(
+                answer=answer,
+                citations=citations,
+                confidence_score=round(max_score, 4),
+                has_grounding=True,
+                suggested_actions=suggested_actions,
+            )
+        
+        finally:
+            # Bắt buộc đẩy toàn bộ event trong buffer lên Langfuse server ngay lập tức
+            try:
+                self.langfuse.flush()
+            except Exception:
+                pass
 
     def _build_ungrounded_response(self, query: str) -> ChatbotResponse:
         """Strict fallback when no retrieved chunks meet the confidence threshold."""
@@ -161,12 +203,12 @@ class ChatbotGenerator:
         self,
         query: str,
         context: str,
-        history: list[ChatMessage] | None,
-        case_info: dict[str, Any] | None,
+        history: list[ChatMessage] | None = None,
+        case_info: dict[str, Any] | None = None,
         sub_queries: list[str] | None = None,
         scored_chunks: list[ScoredChunk] | None = None,
-    ) -> str:
-        """Call NVIDIA NIM Chat Completions endpoint."""
+    ) -> tuple[str, str]:
+        """Call LLM Chat Completions endpoint (DeepSeek or NVIDIA NIM)."""
         messages: list[dict[str, str]] = [
             {"role": "system", "content": CHATBOT_SYSTEM_PROMPT}
         ]
@@ -214,40 +256,178 @@ class ChatbotGenerator:
 
         messages.append({"role": "user", "content": user_content})
 
-        url = f"{self.settings.nvidia_base_url}/v1/chat/completions"
-        headers = {
-            "Authorization": f"Bearer {self.settings.nvidia_api_key}",
-            "Content-Type": "application/json",
-        }
-        payload = {
-            "model": self.settings.nim_model_agent,
-            "messages": messages,
-            "temperature": self.settings.chatbot_temperature,
-            "top_p": self.settings.nim_top_p,
-            "max_tokens": self.settings.nim_max_tokens,
-            "stream": False,
-        }
+        # Xác định danh sách provider cần thử theo thứ tự ưu tiên (Primary -> Fallback)
+        providers_to_try: list[dict[str, Any]] = []
 
-        try:
-            async with httpx.AsyncClient(timeout=45.0) as client:
-                resp = await client.post(url, headers=headers, json=payload)
-                if resp.status_code == 200:
-                    data = resp.json()
-                    choices = data.get("choices", [])
-                    if choices:
-                        content = choices[0].get("message", {}).get("content")
-                        if content:
-                            return content.strip()
-                        logger.warning("LLM API returned empty content, falling back to local synthesis")
-                        return self._generate_fallback_answer(query, [context], [])
-                logger.warning("LLM API returned status %d, falling back to local synthesis", resp.status_code)
-        except Exception as exc:
-            logger.warning("Error invoking LLM API: %s, falling back to local synthesis", exc)
+        if self.settings.llm_provider == "deepseek":
+            if self.settings.deepseek_api_key:
+                providers_to_try.append({
+                    "provider": "DeepSeek",
+                    "url": f"{self.settings.deepseek_base_url}/chat/completions",
+                    "headers": {
+                        "Authorization": f"Bearer {self.settings.deepseek_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    "model": self.settings.deepseek_model,
+                    "payload_extra": {},
+                })
+            else:
+                logger.warning(
+                    "DeepSeek provider được cấu hình nhưng thiếu DEEPSEEK_API_KEY. Tự động chuyển thẳng sang NVIDIA NIM."
+                )
 
-        return self._generate_fallback_answer(
-            query=query,
-            scored_chunks=scored_chunks or [],
-            sub_queries=sub_queries,
+            # Fallback sang NVIDIA NIM nếu DeepSeek không có key hoặc gọi gặp lỗi
+            if self.settings.nvidia_api_key:
+                providers_to_try.append({
+                    "provider": "NVIDIA NIM",
+                    "url": f"{self.settings.nvidia_base_url}/v1/chat/completions",
+                    "headers": {
+                        "Authorization": f"Bearer {self.settings.nvidia_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    "model": self.settings.nim_model_agent,
+                    "payload_extra": {"top_p": self.settings.nim_top_p},
+                })
+            else:
+                logger.debug("NVIDIA_API_KEY chưa cấu hình; phương án fallback NIM không khả dụng")
+        else:
+            # NVIDIA NIM là primary
+            if self.settings.nvidia_api_key:
+                providers_to_try.append({
+                    "provider": "NVIDIA NIM",
+                    "url": f"{self.settings.nvidia_base_url}/v1/chat/completions",
+                    "headers": {
+                        "Authorization": f"Bearer {self.settings.nvidia_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    "model": self.settings.nim_model_agent,
+                    "payload_extra": {"top_p": self.settings.nim_top_p},
+                })
+            if self.settings.deepseek_api_key:
+                providers_to_try.append({
+                    "provider": "DeepSeek",
+                    "url": f"{self.settings.deepseek_base_url}/chat/completions",
+                    "headers": {
+                        "Authorization": f"Bearer {self.settings.deepseek_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    "model": self.settings.deepseek_model,
+                    "payload_extra": {},
+                })
+
+        for p_idx, p_config in enumerate(providers_to_try):
+            provider = p_config["provider"]
+            url = p_config["url"]
+            headers = p_config["headers"]
+            model_name = p_config["model"]
+
+            payload = {
+                "model": model_name,
+                "messages": messages,
+                "temperature": self.settings.chatbot_temperature,
+                "max_tokens": 1024,
+                "stream": False,
+                **p_config.get("payload_extra", {}),
+            }
+
+            logger.info("👉 [Chatbot LLM Call] Provider: %s | Model: %s | URL: %s", provider, model_name, url)
+
+            try:
+                with self.langfuse.start_as_current_observation(
+                    as_type="generation",
+                    name="chatbot-generation",
+                    model=model_name,
+                    input={
+                        "query": query,
+                        "provider": provider,
+                        "messages": messages,
+                    },
+                ) as generation:
+                    async with httpx.AsyncClient(timeout=45.0) as client:
+                        resp = await client.post(
+                            url,
+                            headers=headers,
+                            json=payload,
+                        )
+
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        choices = data.get("choices", [])
+
+                        if choices:
+                            content = choices[0].get("message", {}).get("content")
+                            if content:
+                                actual_model = data.get("model", model_name)
+                                usage = data.get("usage", {})
+
+                                generation.update(
+                                    output=content,
+                                    model=actual_model,
+                                    usage_details={
+                                        "input": usage.get("prompt_tokens", 0),
+                                        "output": usage.get("completion_tokens", 0),
+                                        "total": usage.get("total_tokens", 0),
+                                    },
+                                )
+                                return content.strip(), actual_model
+
+                            generation.update(
+                                level="WARNING",
+                                status_message="empty content",
+                            )
+                            logger.warning("[%s] API trả về status 200 nhưng nội dung trống", provider)
+                    else:
+                        err_text = resp.text[:200]
+                        if resp.status_code == 429:
+                            status_msg = f"HTTP 429 (Rate Limit): Kích hoạt fallback sang NIM ngay lập tức - {err_text}"
+                            logger.warning(
+                                "🚨 [%s] Gặp mã lỗi HTTP 429 (Rate Limit / Quá tải). "
+                                "Kích hoạt fallback sang NVIDIA NIM ngay lập tức!",
+                                provider,
+                            )
+                        elif resp.status_code in IMMEDIATE_FALLBACK_HTTP_STATUS_CODES:
+                            status_msg = f"HTTP {resp.status_code} (Fallback trigger): {err_text}"
+                            logger.warning(
+                                "⚠️ [%s] Gặp mã lỗi HTTP %d nằm trong danh sách kích hoạt fallback sang NIM ngay lập tức: %s",
+                                provider,
+                                resp.status_code,
+                                err_text,
+                            )
+                        else:
+                            status_msg = f"HTTP {resp.status_code}: {err_text}"
+                            logger.warning(
+                                "[%s] API gọi thất bại (status code: %d): %s",
+                                provider,
+                                resp.status_code,
+                                err_text,
+                            )
+                        generation.update(
+                            level="ERROR",
+                            status_message=status_msg,
+                        )
+
+            except Exception as exc:
+                logger.warning("[%s] Lỗi khi gọi API (%s): %s", provider, type(exc).__name__, exc)
+
+            # Nếu còn provider fallback tiếp theo, ghi log cảnh báo chuyển đổi
+            if p_idx + 1 < len(providers_to_try):
+                next_p = providers_to_try[p_idx + 1]
+                logger.warning(
+                    "⚠️ Model %s (%s) bị lỗi hoặc không khả dụng. Tự động chuyển sang fallback model %s (%s)...",
+                    model_name,
+                    provider,
+                    next_p["model"],
+                    next_p["provider"],
+                )
+
+        logger.info("Tất cả LLM provider đã thử đều lỗi hoặc không khả dụng, sử dụng câu trả lời fallback cục bộ")
+        return (
+            self._generate_fallback_answer(
+                query=query,
+                scored_chunks=scored_chunks or [],
+                sub_queries=sub_queries,
+            ),
+            "local_fallback",
         )
 
     def _generate_fallback_answer(
