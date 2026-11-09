@@ -303,10 +303,10 @@ class JudgeAdapter:
             "địa chỉ mới", "điểm giao mới", "điểm trả mới",
             "điều chỉnh tuyến", "chuyển tuyến", "đi đường khác",
             "quay lại", "đưa hàng về kho", "đến trung tâm sửa chữa",
-            "đến nhà máy bảo trì", "địa điểm mới",
+            "đến ngay trung tâm sửa chữa", "đến nhà máy bảo trì", "xưởng", "địa điểm mới",
         ]
         STOP_KEYWORDS = [
-            "dừng", "nghỉ", "đợi", "sạc", "xăng", "đỗ xe",
+            "dừng", "nghỉ", "đợi", "chờ", "sạc", "xăng", "đỗ xe",
         ]
 
         if deviated and matching:
@@ -325,8 +325,10 @@ class JudgeAdapter:
                 e.get("type") in EVENT_JUSTIFIED_TYPES for e in matching
             )
 
-            # Explicit destination change NOT justified by event → CONTRADICTED
-            if has_dest_change and not has_stop and not event_justified:
+            # Destination change (not justified by event) → CONTRADICTED
+            # This takes priority over stop keywords: going to a different
+            # destination is a more serious deviation than just stopping.
+            if has_dest_change and not event_justified:
                 return (
                     JudgeOutcome.CONTRADICTED,
                     f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình ngụ ý thay đổi "
@@ -334,7 +336,7 @@ class JudgeAdapter:
                     "mà không có sự kiện SYSTEM_VERIFIED nào giải thích sự thay đổi điểm đến.",
                 )
 
-            # Only stopping/delaying keywords → SUPPORTED
+            # Only stopping/delaying keywords (no destination change) → SUPPORTED
             if has_stop and not has_dest_change:
                 return (
                     JudgeOutcome.SUPPORTED,
