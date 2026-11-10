@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -389,8 +388,8 @@ def main() -> None:
         "metrics": metrics,
     }
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\nFull report written to: {report_path}")
-    os._exit(0)
+    print(f"\nFull report written to: {report_path}", flush=True)
+    sys.exit(0)
 
 
 if __name__ == "__main__":
