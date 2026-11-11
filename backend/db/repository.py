@@ -5,7 +5,8 @@ import json
 from typing import Any
 
 from backend.db import session_scope
-from backend.db.models import AnalysisORM, CaseORM, EvidenceORM, ExplanationORM, ReviewORM, TicketORM
+from backend.db.models import AnalysisORM, CaseORM, EvidenceORM, ExplanationORM, ReviewORM, TicketORM, ChatSessionORM, ChatMessageORM
+import uuid
 
 
 class CaseRepository:
@@ -109,4 +110,134 @@ class CaseRepository:
             return ticket
 
 
-__all__ = ["CaseRepository"]
+
+
+class ChatRepository:
+    """Persist and retrieve conversational chat sessions and messages."""
+
+    def get_or_create_session(
+        self,
+        session_id: str,
+        driver_ref: str | None = None,
+        case_id: str | None = None,
+        tenant_id: str = "DEMO_TENANT",
+        market: str = "VN",
+    ) -> ChatSessionORM:
+        with session_scope() as session:
+            sess = session.query(ChatSessionORM).filter_by(session_id=session_id).first()
+            if sess is None:
+                sess = ChatSessionORM(
+                    session_id=session_id,
+                    driver_ref=driver_ref,
+                    case_id=case_id,
+                    tenant_id=tenant_id,
+                    market=market,
+                )
+                session.add(sess)
+                session.flush()
+                session.refresh(sess)
+            else:
+                updated = False
+                if driver_ref and not sess.driver_ref:
+                    sess.driver_ref = driver_ref
+                    updated = True
+                if case_id and not sess.case_id:
+                    sess.case_id = case_id
+                    updated = True
+                if updated:
+                    session.flush()
+                    session.refresh(sess)
+            return sess
+
+    def get_session(self, session_id: str) -> ChatSessionORM | None:
+        with session_scope() as session:
+            return session.query(ChatSessionORM).filter_by(session_id=session_id).first()
+
+    def add_message(
+        self,
+        session_id: str,
+        role: str,
+        content: str,
+        citations: list[dict[str, Any]] | None = None,
+        message_id: str | None = None,
+    ) -> ChatMessageORM:
+        with session_scope() as session:
+            sess = session.query(ChatSessionORM).filter_by(session_id=session_id).first()
+            if sess is None:
+                sess = ChatSessionORM(session_id=session_id)
+                session.add(sess)
+                session.flush()
+
+            msg_id = message_id or f"msg_{uuid.uuid4().hex[:12]}"
+            citations_str = json.dumps(citations, ensure_ascii=False) if citations else None
+            msg = ChatMessageORM(
+                message_id=msg_id,
+                session_id=session_id,
+                role=role,
+                content=content,
+                citations_json=citations_str,
+            )
+            session.add(msg)
+            session.flush()
+            session.refresh(msg)
+            return msg
+
+    def get_session_messages(
+        self,
+        session_id: str,
+        limit: int = 50,
+    ) -> list[dict[str, Any]]:
+        with session_scope() as session:
+            messages = (
+                session.query(ChatMessageORM)
+                .filter_by(session_id=session_id)
+                .order_by(ChatMessageORM.created_at.asc())
+                .limit(limit)
+                .all()
+            )
+            result = []
+            for m in messages:
+                citations = json.loads(m.citations_json) if m.citations_json else []
+                result.append({
+                    "message_id": m.message_id,
+                    "session_id": m.session_id,
+                    "role": m.role,
+                    "content": m.content,
+                    "citations": citations,
+                    "created_at": m.created_at.isoformat() if m.created_at else None,
+                })
+            return result
+
+    def delete_session(self, session_id: str) -> bool:
+        with session_scope() as session:
+            sess = session.query(ChatSessionORM).filter_by(session_id=session_id).first()
+            if sess:
+                session.delete(sess)
+                return True
+            return False
+
+    def list_driver_sessions(self, driver_ref: str, limit: int = 20) -> list[dict[str, Any]]:
+        with session_scope() as session:
+            sessions = (
+                session.query(ChatSessionORM)
+                .filter_by(driver_ref=driver_ref)
+                .order_by(ChatSessionORM.updated_at.desc())
+                .limit(limit)
+                .all()
+            )
+            return [
+                {
+                    "session_id": s.session_id,
+                    "driver_ref": s.driver_ref,
+                    "case_id": s.case_id,
+                    "tenant_id": s.tenant_id,
+                    "market": s.market,
+                    "message_count": len(s.messages),
+                    "created_at": s.created_at.isoformat() if s.created_at else None,
+                    "updated_at": s.updated_at.isoformat() if s.updated_at else None,
+                }
+                for s in sessions
+            ]
+
+
+__all__ = ["CaseRepository", "ChatRepository"]

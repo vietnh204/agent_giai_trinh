@@ -9,6 +9,12 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+try:
+    import truststore
+    truststore.inject_into_ssl()
+except Exception:
+    pass
+
 from dotenv import load_dotenv
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -54,6 +60,14 @@ class Settings(BaseSettings):
         default="nvidia/nemotron-3.5-embed-8b",
         description="Embedding model for RAG",
     )
+    ssl_verify: bool = Field(
+        default=True,
+        description="Xác thực chứng chỉ SSL khi gọi API bên ngoài. Đặt False nếu mạng nội bộ/proxy gây lỗi SSL certificate verify failed.",
+    )
+    enable_nim_embeddings: bool = Field(
+        default=False,
+        description="Bật gọi API NVIDIA NIM Embeddings từ xa. Mặc định False để dùng vector nội bộ cực nhanh và tránh lỗi timeout mạng/SSL.",
+    )
     nim_model_rerank: str = Field(
         default="nvidia/nemotron-3.5-rerank-8b",
         description="Reranking model for RAG (may require on-prem NIM)",
@@ -77,6 +91,19 @@ class Settings(BaseSettings):
     nim_max_tokens: int = Field(default=2048)
     nim_reasoning_budget: int = Field(default=16384)
     nim_enable_thinking: bool = Field(default=True)
+
+    # ── LLM Provider & DeepSeek API ─────────────────────────────────────
+    llm_provider: str = Field(
+        default="deepseek",
+        description="deepseek | nvidia (tự động chuyển sang NVIDIA NIM nếu DeepSeek không có hoặc lỗi)",
+    )
+    deepseek_api_key: str = Field(default="", description="DeepSeek API Key")
+    deepseek_base_url: str = Field(default="https://api.deepseek.com", description="DeepSeek API Base URL")
+    deepseek_model: str = Field(default="deepseek-chat", description="deepseek-chat | deepseek-reasoner")
+    llm_fallback_status_codes: list[int] = Field(
+        default=[429, 408, 500, 502, 503, 504, 400, 401, 403, 404],
+        description="Danh sách mã HTTP (bao gồm 429 Rate Limit) kích hoạt fallback sang NIM ngay lập tức",
+    )
 
     # ── NIM on-prem (optional) ──────────────────────────────────────────
     ngc_api_key: str = Field(default="")
@@ -110,6 +137,14 @@ class Settings(BaseSettings):
     # ── Chatbot RAG (Driver Policy & Appeal Q&A) ────────────────────────
     enable_query_decomposition: bool = Field(default=True, description="Enable sub-question splitting for compound queries")
     max_sub_queries: int = Field(default=2, description="Max sub-questions from decomposition (strict limit: 2)")
+    chatbot_subquery_duplicate_threshold: float = Field(
+        default=0.82,
+        description="Cosine similarity threshold to filter duplicate context sub-queries (>= 0.82)",
+    )
+    chatbot_subquery_spam_threshold: float = Field(
+        default=0.15,
+        description="Minimum cosine similarity against domain context to filter out spam/off-topic sub-queries",
+    )
     chatbot_dedup_similarity_threshold: float = Field(default=0.85, description="Text similarity threshold for deduplication (0.85)")
     chatbot_score_cutoff: float = Field(default=0.85, description="Score cutoff threshold to prune low-relevance tangential chunks")
     chatbot_retriever_candidates: int = Field(default=25, description="Initial candidate count from hybrid search (20-30)")

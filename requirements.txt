@@ -35,6 +35,9 @@ respx==0.22.0   # mock httpx requests; supports Python 3.8+ (replaces httpx-mock
 python-dateutil==2.9.0.post0
 tzdata==2024.1
 
+# --- Langfuse (optional, for tracing & observability) --------------------------------
+langfuse==3.3.5
+
 # ---------------------------------------------------------------------------
 # Tuỳ chọn (bật khi cần session auth / JWT) — cryptography nặng (~4-6 MB tải)
 # ---------------------------------------------------------------------------
