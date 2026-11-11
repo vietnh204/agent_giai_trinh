@@ -56,11 +56,13 @@ from backend.loaders.common import DATA_DIR, read_jsonl  # noqa: E402
 from backend.ocr import build_adapter  # noqa: E402
 from backend.rag import PolicyRetriever  # noqa: E402
 from backend.chatbot_rag import ChatbotRAGPipeline  # noqa: E402
+from backend.judge import build_judge_adapter, suggestion_to_assessment  # noqa: E402
 from backend.baseline import assess_case  # noqa: E402
 
 from schemas.assessment import AssessmentSchema  # noqa: E402
 from schemas.case import CaseSchema, CaseStatus  # noqa: E402
 from schemas.chatbot import ChatbotQueryRequest, ChatbotResponse  # noqa: E402
+from schemas.judge import JudgeRequest  # noqa: E402
 from schemas.ocr import OCRResultSchema  # noqa: E402
 
 
@@ -76,6 +78,7 @@ assembler = CaseAssembler(data_dir=DATA_DIR)
 adapter = build_adapter("mock", settings=settings, data_dir=DATA_DIR)
 retriever = PolicyRetriever(settings=settings, data_dir=DATA_DIR)
 chatbot_pipeline = ChatbotRAGPipeline(settings=settings)
+judge_adapter = build_judge_adapter(settings=settings, data_dir=DATA_DIR)
 
 # In-memory analysis job status (backend-only demo; no external job queue).
 _jobs: dict[str, dict[str, Any]] = {}
@@ -165,17 +168,25 @@ def _case_to_dict(case: CaseORM) -> dict[str, Any]:
 
 
 def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") -> dict[str, Any]:
-    """Run the full assessment pipeline (OCR → RAG → assess_case) for a case."""
+    """Run the full assessment pipeline (OCR → RAG → baseline → judge fallback).
+
+    The deterministic baseline produces the primary assessment. The Nemotron 3.5
+    VLM judge runs as an advisory second opinion only when its confidence is
+    high (>=0.8) AND it disagrees with the baseline.
+    Per docs/workflow.md §4.3, ``human_approval_required`` is always ``True``.
+    """
     data_dir = _resolve_data_dir()
     assembler_local = CaseAssembler(data_dir=data_dir)
     case = assembler_local.load_case(case_id)
 
     # OCR on each evidence image
     ocr_results = []
+    evidence_image_paths = []
     for ev in case.get("evidence", []):
         file_path = Path(ev["file_path"])
         ocr_result = adapter.extract(ev["evidence_id"], file_path)
         ocr_results.append(ocr_result.to_dict())
+        evidence_image_paths.append(str(file_path))
 
     # RAG retriever
     retriever_result = retriever.retrieve(case, query=case["explanation"]["text"])
@@ -191,14 +202,59 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
         for c in retriever_result
     ]
 
-    assessment = assess_case(
+    # System events
+    system_events = case.get("events", [])
+
+    # Trip drop-off coordinates
+    trip = case.get("trip", {})
+    planned_dropoff = trip.get("planned_dropoff")
+    recorded_dropoff = trip.get("recorded_dropoff")
+
+    # Step 1: deterministic baseline assessment (primary)
+    baseline_assessment = assess_case(
         ROOT,
         case_id,
         data_dir_name=data_dir_name,
         ocr_results=ocr_results,
         retrieved_clauses=retrieved_clauses,
     )
-    return assessment
+
+    # Step 2: VLM judge as advisory second opinion (requires NVIDIA_API_KEY)
+    judge_request = JudgeRequest(
+        case_id=case_id,
+        case_version=case.get("case_version", 1),
+        explanation_text=case.get("explanation", {}).get("text", ""),
+        explanation_evidence_ids=case.get("explanation", {}).get("evidence_ids", []),
+        ocr_results=ocr_results,
+        retrieved_clauses=retrieved_clauses,
+        evidence_image_paths=evidence_image_paths,
+        system_events=system_events,
+        trip_planned_dropoff=planned_dropoff,
+        trip_recorded_dropoff=recorded_dropoff,
+    )
+
+    judge_response = judge_adapter.evaluate(judge_request)
+
+    # Step 3: Use baseline as primary; judge is advisory only.
+    # Only override baseline when judge is highly confident (>=0.8) AND disagrees.
+    judge_mode = "baseline"
+    judge_raw = None
+    if judge_response.suggestion and judge_response.suggestion.suggested_outcome:
+        judge_outcome = judge_response.suggestion.suggested_outcome
+        judge_conf = judge_response.suggestion.confidence or 0.0
+        baseline_outcome = baseline_assessment.get("assessment", "")
+
+        if judge_conf >= 0.8 and judge_outcome.value != baseline_outcome:
+            analysis_id = f"DEMO_A_{case_id}_v{case.get('case_version', 1)}"
+            assessment = suggestion_to_assessment(judge_response.suggestion, analysis_id)
+            judge_raw = judge_response.raw_vlm_response
+            judge_mode = "judge"
+        else:
+            assessment = baseline_assessment
+    else:
+        assessment = baseline_assessment
+
+    return assessment, judge_mode, judge_raw
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────
@@ -387,11 +443,13 @@ async def start_analysis(
     _jobs[analysis_id]["status"] = "RUNNING"
     repo.update_analysis(analysis_id, status="RUNNING")
     try:
-        assessment = _assessment_from_case(case_id)
-        # Validate against schema.
+        assessment, judge_mode, judge_raw = _assessment_from_case(case_id)
+        # Validate against schema (assessment dict has no extra fields).
         AssessmentSchema(**assessment)
         _jobs[analysis_id]["status"] = "SUCCEEDED"
         _jobs[analysis_id]["result"] = assessment
+        _jobs[analysis_id]["judge_mode"] = judge_mode
+        _jobs[analysis_id]["judge_raw"] = judge_raw
         repo.update_analysis(analysis_id, status="SUCCEEDED", assessment=assessment["assessment"])
     except Exception as exc:  # noqa: BLE001
         _jobs[analysis_id]["status"] = "FAILED"
@@ -416,6 +474,8 @@ async def get_analysis(analysis_id: str = PathParam(..., min_length=1)) -> dict[
             "status": job["status"],
             "result": job["result"],
             "error": job["error"],
+            "judge_mode": job.get("judge_mode"),
+            "judge_raw": job.get("judge_raw"),
         }
     with session_scope() as session:
         analysis = session.query(AnalysisORM).filter_by(analysis_id=analysis_id).first()

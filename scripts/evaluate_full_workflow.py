@@ -31,6 +31,10 @@ from backend.loaders.common import read_jsonl  # noqa: E402
 from backend.ocr import build_adapter, OCRResult  # noqa: E402
 from backend.rag import PolicyRetriever  # noqa: E402
 from backend.baseline import assess_case  # noqa: E402
+from backend.judge.adapter import build_judge_adapter  # noqa: E402
+from backend.judge.mock_adapter import build_mock_judge_adapter  # noqa: E402
+from backend.judge.converter import suggestion_to_assessment  # noqa: E402
+from schemas.judge import JudgeRequest  # noqa: E402
 
 LABELS = ["SUPPORTED", "CONTRADICTED", "INSUFFICIENT_EVIDENCE"]
 
@@ -122,13 +126,39 @@ def compute_metrics(
     }
 
 
+def _build_judge_request(case: dict, ocr_results: list[dict], retrieved_clauses: list[dict]) -> JudgeRequest:
+    """Build a ``JudgeRequest`` from an assembled case + OCR + RAG results."""
+    trip = case.get("trip", {})
+    explanation = case.get("explanation", {})
+    return JudgeRequest(
+        case_id=case["case_id"],
+        case_version=case.get("case_version", 1),
+        explanation_text=explanation.get("text", ""),
+        explanation_evidence_ids=explanation.get("evidence_ids", []),
+        ocr_results=ocr_results,
+        retrieved_clauses=retrieved_clauses,
+        evidence_image_paths=[
+            str(ev.get("file_path", "")) for ev in case.get("evidence", [])
+        ],
+        system_events=case.get("events", []),
+        trip_planned_dropoff=trip.get("planned_dropoff"),
+        trip_recorded_dropoff=trip.get("recorded_dropoff"),
+    )
+
+
 def run_full_workflow(
     root: Path,
     data_dir_name: str,
     ocr_kind: str,
     settings: Any,
+    engine: str = "baseline",
 ) -> dict[str, Any]:
-    """Run LOADER → OCR → RAG → Assessment on every case."""
+    """Run LOADER → OCR → RAG → Assessment on every case.
+
+    Args:
+        engine: ``"baseline"`` (deterministic rule assessor) or ``"judge"``
+            (mock VLM judge module).
+    """
     data_dir = root / "data" / data_dir_name
     gold_labels = read_jsonl(data_dir / "gold_labels.jsonl")
     gold_by_case = {g["case_id"]: g for g in gold_labels}
@@ -138,6 +168,13 @@ def run_full_workflow(
     adapter = build_adapter(ocr_kind, settings=settings, data_dir=data_dir)
     retriever = PolicyRetriever(settings=settings, data_dir=data_dir)
 
+    judge_adapter = None
+    if engine in ("judge", "real"):
+        if engine == "judge":
+            judge_adapter = build_mock_judge_adapter(settings=settings, data_dir=data_dir)
+        else:
+            judge_adapter = build_judge_adapter(settings=settings, data_dir=data_dir)
+
     results = []
     for case_id in case_ids:
         case = assembler.load_case(case_id)
@@ -145,9 +182,7 @@ def run_full_workflow(
         # STEP 2: OCR on each evidence image
         ocr_results = []
         for ev in case.get("evidence", []):
-            from pathlib import Path as _Path
-
-            file_path = _Path(ev["file_path"])
+            file_path = Path(ev["file_path"])
             ocr_result: OCRResult = adapter.extract(ev["evidence_id"], file_path)
             ocr_results.append(ocr_result.to_dict())
 
@@ -165,14 +200,26 @@ def run_full_workflow(
             for c in retriever_result
         ]
 
-        # STEP 4: Assessment using OCR + RAG results
-        assessment = assess_case(
-            root,
-            case_id,
-            data_dir_name=data_dir_name,
-            ocr_results=ocr_results,
-            retrieved_clauses=retrieved_clauses,
-        )
+        # STEP 4: Assessment
+        if engine in ("judge", "real"):
+            judge_request = _build_judge_request(case, ocr_results, retrieved_clauses)
+            judge_request._flag_reason = case.get("flag_reason", "")
+            judge_response = judge_adapter.evaluate(judge_request)
+            assessment = suggestion_to_assessment(
+                judge_response.suggestion,
+                analysis_id=f"JUDGE_A_{case_id}_v{case.get('case_version', 1)}",
+            )
+            # ensure the assessment carries the case_id/version for metric reporting
+            assessment["case_id"] = case_id
+            assessment["case_version"] = case.get("case_version", 1)
+        else:
+            assessment = assess_case(
+                root,
+                case_id,
+                data_dir_name=data_dir_name,
+                ocr_results=ocr_results,
+                retrieved_clauses=retrieved_clauses,
+            )
 
         results.append({
             "case_id": case_id,
@@ -184,6 +231,7 @@ def run_full_workflow(
     return {
         "data_dir": data_dir_name,
         "ocr_kind": ocr_kind,
+        "engine": engine,
         "total_cases": len(results),
         "results": results,
     }
@@ -238,11 +286,16 @@ def evaluate_against_gold(
                 "issue": "human_approval_required not true",
             })
 
-        # mode must be SYNTHETIC_RULE_BASELINE
-        if wr["assessment"].get("mode") != "SYNTHETIC_RULE_BASELINE":
+        # mode must match the expected engine mode
+        expected_mode = {
+            "baseline": "SYNTHETIC_RULE_BASELINE",
+            "judge": "SYNTHETIC_MOCK_VLM_JUDGE",
+            "real": "SYNTHETIC_HYBRID_JUDGE",
+        }.get(workflow_results.get("engine", "baseline"), "SYNTHETIC_RULE_BASELINE")
+        if wr["assessment"].get("mode") != expected_mode:
             explainability_issues.append({
                 "case_id": cid,
-                "issue": f"mode is {wr['assessment'].get('mode')}",
+                "issue": f"mode is {wr['assessment'].get('mode')}, expected {expected_mode}",
             })
 
         case_details.append({
@@ -361,19 +414,25 @@ workflow_results_global: dict[str, Any] = {}
 
 def main() -> None:
     if len(sys.argv) < 2:
-        print("Usage: python scripts/evaluate_full_workflow.py [data_dir_name] [ocr_kind]")
-        print("Example: python scripts/evaluate_full_workflow.py synthetic_100 fallback")
+        print("Usage: python scripts/evaluate_full_workflow.py [data_dir_name] [ocr_kind] [engine]")
+        print("Example: python scripts/evaluate_full_workflow.py synthetic_100 mock baseline")
+        print("Example: python scripts/evaluate_full_workflow.py synthetic_100 mock judge")
         sys.exit(1)
 
     data_dir_name = sys.argv[1]
-    ocr_kind = sys.argv[2] if len(sys.argv) > 2 else "fallback"
+    ocr_kind = sys.argv[2] if len(sys.argv) > 2 else "mock"
+    engine = sys.argv[3] if len(sys.argv) > 3 else "baseline"
+
+    if engine not in ("baseline", "judge", "real"):
+        print(f"Unknown engine: {engine}. Use 'baseline', 'judge' (mock), or 'real' (NIM VLM).")
+        sys.exit(1)
 
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root))
 
     settings = get_settings()
 
-    workflow_results = run_full_workflow(root, data_dir_name, ocr_kind, settings)
+    workflow_results = run_full_workflow(root, data_dir_name, ocr_kind, settings, engine=engine)
 
     gold_labels = read_jsonl(root / "data" / data_dir_name / "gold_labels.jsonl")
     metrics = evaluate_against_gold(workflow_results, gold_labels)
@@ -385,6 +444,7 @@ def main() -> None:
     report = {
         "data_dir": data_dir_name,
         "ocr_kind": ocr_kind,
+        "engine": engine,
         "metrics": metrics,
     }
     report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
