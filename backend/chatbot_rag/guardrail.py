@@ -16,11 +16,75 @@ from schemas.chatbot import ChatbotResponse
 logger = logging.getLogger(__name__)
 
 # ── Conversational Greetings ─────────────────────────────────────────────
-GREETINGS = {
+GREETINGS: set[str] = {
     "hello", "hi", "xin chào", "chào", "chào bạn", "alo", "helo", "ê",
     "chào ad", "chào em", "chào bot", "bắt đầu", "help", "trợ giúp",
-    "cho tôi hỏi", "cho hỏi", "ad ơi", "bot ơi", "admin ơi"
+    "cho tôi hỏi", "cho hỏi", "ad ơi", "bot ơi", "admin ơi",
 }
+
+CONVERSATIONAL_PARTICLES: set[str] = {
+    "ơi", "ạ", "à", "nha", "nhé", "nghen", "ha", "với", "nhỉ", "đấy", "nè", "nào"
+}
+CONVERSATIONAL_ADDRESSES: set[str] = {
+    "bạn", "ad", "admin", "em", "anh", "chị", "bot", "cả nhà", "mọi người", "shop", "bác", "mình"
+}
+GREETING_BASE_WORDS: set[str] = {
+    "hello", "hi", "xin chào", "chào", "alo", "helo", "ê",
+    "bắt đầu", "help", "trợ giúp", "cho tôi hỏi", "cho hỏi", "cho mình hỏi", "cho em hỏi"
+}
+
+
+def is_greeting(query: str) -> bool:
+    """Check if query is purely conversational greeting (including natural variations).
+
+    Recognizes variations like "chào bạn ơi", "alo ad", "chào admin", "alo bạn ơi",
+    "xin chào bot nhé", while allowing domain inquiries to proceed to retrieval.
+    """
+    cleaned = re.sub(r"[?!.,~@#%^&*()_+=\-]+", " ", query.strip().casefold()).strip()
+    if not cleaned:
+        return False
+
+    # 1. Exact match in predefined greetings
+    if cleaned in GREETINGS:
+        return True
+
+    words = cleaned.split()
+    if len(words) > 7:
+        # Long queries carry domain questions, not just greetings
+        return False
+
+    # Strip conversational polite particles from the end
+    while words and words[-1] in CONVERSATIONAL_PARTICLES:
+        words.pop()
+
+    if not words:
+        return True
+
+    stripped_phrase = " ".join(words)
+    if stripped_phrase in GREETINGS:
+        return True
+
+    # Check pattern: [greeting_word] + [optional address]
+    if len(words) == 1 and (words[0] in GREETING_BASE_WORDS or words[0] in {"chào", "alo", "hi", "hello", "helo"}):
+        return True
+
+    if len(words) == 2:
+        w0, w1 = words[0], words[1]
+        if w0 in {"chào", "alo", "hi", "hello", "helo"} and w1 in CONVERSATIONAL_ADDRESSES:
+            return True
+        if w0 in {"ad", "admin", "bot"} and w1 in CONVERSATIONAL_PARTICLES:
+            return True
+        if f"{w0} {w1}" in GREETINGS or f"{w0} {w1}" in GREETING_BASE_WORDS:
+            return True
+
+    if len(words) == 3:
+        if words[0] == "xin" and words[1] == "chào" and words[2] in CONVERSATIONAL_ADDRESSES:
+            return True
+        if words[0] == "chào" and f"{words[1]} {words[2]}" in {"cả nhà", "mọi người"}:
+            return True
+
+    return False
+
 
 # ── Core Domain Anchors for Semantic Routing ─────────────────────────────
 # Representative intents for ride appeals, policies, route violations, and issues
@@ -87,8 +151,7 @@ class DomainRelevanceGuardrail:
 
     def is_greeting(self, query: str) -> bool:
         """Check if query is purely conversational greeting."""
-        cleaned = re.sub(r"[?!.,~@#%^&*()_+=\-]+", "", query.strip().casefold()).strip()
-        return cleaned in GREETINGS
+        return is_greeting(query)
 
     def _check_semantic_relevance(self, query: str) -> tuple[bool, float]:
         """Check relevance using cosine similarity against domain anchors."""
@@ -128,14 +191,17 @@ class DomainRelevanceGuardrail:
         if self.anchor_vectors is not None and self.embed_fn is not None:
             try:
                 is_relevant, score = self._check_semantic_relevance(cleaned)
-                if not is_relevant:
-                    logger.info("Semantic Guardrail blocked query (score=%.3f < %.2f): %r", score, self.similarity_threshold, query)
-                    return False, f"Độ tương đồng nghiệp vụ thấp ({score:.2f})."
-                return True, None
+                if is_relevant:
+                    return True, None
+                logger.debug(
+                    "Semantic Guardrail score thấp (%.3f < %.2f), kiểm tra tiếp qua danh mục từ khóa nghiệp vụ...",
+                    score,
+                    self.similarity_threshold,
+                )
             except Exception as e:
-                logger.error("Error during semantic guardrail check: %s. Switching to fallback.", e)
+                logger.debug("Lỗi semantic guardrail check (%s), chuyển sang kiểm tra từ khóa.", e)
 
-        # 3. Phân loại Fallback theo từ khóa nghiệp vụ
+        # 3. Phân loại Fallback theo từ khóa nghiệp vụ (đảm bảo không chặn nhầm câu hỏi hợp lệ)
         if not self._check_keyword_relevance(cleaned):
             logger.info("Keyword Guardrail blocked out-of-domain query: %r", query)
             return False, "Câu hỏi không chứa nội dung liên quan đến chuyến đi, vi phạm hoặc quy chế giải trình."
@@ -173,4 +239,4 @@ class DomainRelevanceGuardrail:
         )
 
 
-__all__ = ["DomainRelevanceGuardrail", "DOMAIN_ANCHORS", "FALLBACK_DOMAIN_TERMS"]
+__all__ = ["DomainRelevanceGuardrail", "DOMAIN_ANCHORS", "FALLBACK_DOMAIN_TERMS", "is_greeting", "GREETINGS"]

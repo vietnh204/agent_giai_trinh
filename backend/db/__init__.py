@@ -62,11 +62,11 @@ def init_db() -> None:
     Base.metadata.create_all(bind=get_engine())
 
 
-from backend.db.repository import CaseRepository
+from backend.db.repository import CaseRepository, ChatRepository
 from backend.db.vector_store import PolicyVectorRepository
 
 # Import models so they are registered with SQLAlchemy Base metadata
-from backend.db.models import TicketORM  # noqa: F401 — registers TicketORM table
+from backend.db.models import TicketORM, ChatSessionORM, ChatMessageORM  # noqa: F401
 
 __all__ = [
     "Base",
@@ -75,6 +75,9 @@ __all__ = [
     "session_scope",
     "init_db",
     "CaseRepository",
+    "ChatRepository",
     "PolicyVectorRepository",
     "TicketORM",
+    "ChatSessionORM",
+    "ChatMessageORM",
 ]

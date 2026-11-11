@@ -36,7 +36,13 @@ sys.path.insert(0, str(ROOT))
 from backend.config import Settings, get_settings
 from backend.chatbot_rag import CaseFAQEngine, ChatbotRAGPipeline
 from backend.loaders.case_loader import CaseLoader
-from schemas.chatbot import ChatMessage, ChatbotQueryRequest, ChatbotResponse, MessageRole
+from schemas.chatbot import (
+    ChatMessage,
+    ChatbotQueryRequest,
+    ChatbotResponse,
+    ChatbotStreamChunkType,
+    MessageRole,
+)
 
 
 # ANSI Color Codes cho giao diện Terminal đẹp mắt
@@ -79,23 +85,26 @@ def print_banner(case_info: dict | None, offline: bool, data_dir: Path, faq_engi
     print(f"{CYAN}--------------------------------------------------------------------{RESET}\n")
 
 
-def display_response(res: ChatbotResponse, debug: bool = False) -> None:
-    print(f"\n{GREEN}{BOLD}[TRỢ LÝ AI]:{RESET}")
-    print(f"{res.answer}\n")
-
+def display_metadata(res: ChatbotResponse, debug: bool = False) -> None:
     # Hiển thị trích dẫn căn cứ quy định
     if res.citations:
-        print(f"{MAGENTA}{BOLD}[CĂN CỨ ĐIỀU KHOẢN TRÍCH DẪN] ({len(res.citations)} điều khoản):{RESET}")
+        print(f"\n{MAGENTA}{BOLD}[CĂN CỨ ĐIỀU KHOẢN TRÍCH DẪN] ({len(res.citations)} điều khoản):{RESET}")
         for idx, cit in enumerate(res.citations, 1):
             print(f"  {BOLD}{idx}. [{cit.clause_id}] {cit.policy_id}{RESET}")
             print(f"     {GRAY}\"{cit.text}\"{RESET}")
             print(f"     Nguồn: {CYAN}{cit.source_ref}{RESET}")
-    
+
     # Gợi ý động (Top câu hỏi thường gặp & hành động theo ngữ cảnh từ 100 cases)
     if res.suggested_actions:
         print(f"\n{YELLOW}{BOLD}[GỢI Ý CÂU HỎI TIẾP THEO & HƯỚNG DẪN HỒ SƠ]:{RESET}")
         for act in res.suggested_actions:
             print(f"  • {act}")
+
+
+def display_response(res: ChatbotResponse, debug: bool = False) -> None:
+    print(f"\n{GREEN}{BOLD}[TRỢ LÝ AI]:{RESET}")
+    print(f"{res.answer}\n")
+    display_metadata(res, debug=debug)
 
 
 
@@ -164,12 +173,22 @@ async def interactive_chat(case_id: str | None, offline: bool, data_dir: str | N
             )
 
             print(f"{GRAY}Đang tra cứu cơ sở chính sách và xử lý...{RESET}", end="\r")
-            response = await pipeline.answer_query(request, case_info=case_info)
-            display_response(response, debug=debug)
+            print(f"\n{GREEN}{BOLD}[TRỢ LÝ AI]:{RESET} ", end="", flush=True)
 
-            # Cập nhật lịch sử đàm thoại
-            history.append(ChatMessage(role=MessageRole.USER, content=query))
-            history.append(ChatMessage(role=MessageRole.ASSISTANT, content=response.answer))
+            final_response = None
+            async for chunk in pipeline.answer_query_stream(request, case_info=case_info):
+                if chunk.type == ChatbotStreamChunkType.TOKEN:
+                    print(chunk.token, end="", flush=True)
+                elif chunk.type == ChatbotStreamChunkType.DONE:
+                    final_response = chunk.response
+
+            print()
+
+            if final_response:
+                display_metadata(final_response, debug=debug)
+                # Cập nhật lịch sử đàm thoại
+                history.append(ChatMessage(role=MessageRole.USER, content=query))
+                history.append(ChatMessage(role=MessageRole.ASSISTANT, content=final_response.answer))
 
         except (KeyboardInterrupt, EOFError):
             print(f"\n{CYAN}Đã ngắt phiên chat.{RESET}")
@@ -210,8 +229,19 @@ async def single_query(query: str, case_id: str | None, offline: bool, data_dir:
         use_case_code=use_case_code,
     )
     print(f"\n{BOLD}[TÀI XẾ HỎI]:{RESET} {query}")
-    response = await pipeline.answer_query(request, case_info=case_info)
-    display_response(response, debug=debug)
+    print(f"{GRAY}Đang tra cứu cơ sở chính sách và xử lý...{RESET}", end="\r")
+    print(f"\n{GREEN}{BOLD}[TRỢ LÝ AI]:{RESET} ", end="", flush=True)
+
+    final_response = None
+    async for chunk in pipeline.answer_query_stream(request, case_info=case_info):
+        if chunk.type == ChatbotStreamChunkType.TOKEN:
+            print(chunk.token, end="", flush=True)
+        elif chunk.type == ChatbotStreamChunkType.DONE:
+            final_response = chunk.response
+
+    print()
+    if final_response:
+        display_metadata(final_response, debug=debug)
 
 
 def main() -> None:

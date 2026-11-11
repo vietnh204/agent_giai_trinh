@@ -6,6 +6,7 @@ with strict pre-filtering by tenant, market, use_case, and validity timestamp.
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import re
 from datetime import datetime, timezone
@@ -16,6 +17,8 @@ from backend.config import Settings, get_settings
 from backend.loaders.common import DATA_DIR, read_jsonl
 from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter as EmbeddingAdapter, compute_cosine_similarity
 from schemas.rag import DocumentChunk, PolicyClauseMetadata, RetrievalFilter, ScoredChunk
+
+logger = logging.getLogger(__name__)
 
 
 def _tokenize(text: str) -> set[str]:
@@ -74,20 +77,21 @@ class PolicyVectorRepository:
             chunks.append(chunk)
             texts_to_embed.append(chunk.text)
 
-        # Batch embed if NIM key is present
-        if self.settings.nvidia_api_key and texts_to_embed:
+        # Batch embed: use NIM API if enabled, otherwise use deterministic fallback for true hybrid retrieval
+        if texts_to_embed:
             try:
                 vectors = self.embedder.embed(texts_to_embed, input_type="passage")
                 for chunk, vec in zip(chunks, vectors):
                     chunk.vector = vec
-            except Exception:
-                pass
+                logger.debug("Successfully indexed %d policy clauses with embedding vectors", len(chunks))
+            except Exception as exc:
+                logger.warning("Policy embedding indexing encountered exception: %s", exc)
 
         self._chunks = chunks
         self._indexed = True
 
     async def ensure_indexed(self) -> None:
-        """Asynchronously ensure policies are loaded and indexed."""
+        """Asynchronously ensure policies are loaded and indexed without blocking the event loop."""
         if self._indexed:
             return
         if self._lock is None:
@@ -101,7 +105,7 @@ class PolicyVectorRepository:
         filters: RetrievalFilter,
     ) -> list[DocumentChunk]:
         """Apply strict scope filtering before similarity search.
-        
+
         Rules:
           1. status == 'APPROVED'
           2. tenant_id matches
@@ -109,7 +113,7 @@ class PolicyVectorRepository:
           4. use_case_code matches
           5. effective_from <= target_time < (effective_to or inf)
         """
-        raw_target = filters.target_time or datetime.now()
+        raw_target = filters.target_time or datetime.now(timezone.utc)
         target_utc = _to_utc(raw_target)
         candidates: list[DocumentChunk] = []
 
@@ -157,15 +161,16 @@ class PolicyVectorRepository:
 
         # 2. Dense retrieval (vector similarity)
         query_vector: list[float] | None = None
-        if self.settings.nvidia_api_key:
-            try:
-                query_vector = self.embedder.embed_one(query, "query")
-            except Exception:
-                query_vector = None
+        try:
+            query_vector = await self.embedder.aembed_one(query, "query")
+        except Exception as exc:
+            logger.debug("Query embedding failed (%s), falling back to lexical search", exc)
+            query_vector = None
 
         # 3. Score candidate chunks
         query_tokens = _tokenize(query)
         scored_candidates: list[ScoredChunk] = []
+        has_dense = False
 
         for chunk in candidates:
             # Lexical score (Jaccard-like keyword overlap)
@@ -177,10 +182,11 @@ class PolicyVectorRepository:
 
             # Dense score
             vector_score = 0.0
-            if query_vector is not None and chunk.vector is not None:
+            if query_vector is not None and chunk.vector is not None and any(chunk.vector):
                 vector_score = _cosine_similarity(query_vector, chunk.vector)
                 # Map [-1, 1] cosine to [0, 1]
                 vector_score = max(0.0, (vector_score + 1.0) / 2.0)
+                has_dense = True
 
             # Hybrid score
             if query_vector is not None and chunk.vector is not None and any(chunk.vector):
@@ -191,6 +197,9 @@ class PolicyVectorRepository:
             scored_candidates.append(
                 ScoredChunk(chunk=chunk, score=final_score, stage="retrieval")
             )
+
+        if not has_dense:
+            logger.info("Hybrid search running in lexical-only mode for query: %r", query)
 
         # 4. Sort descending by score and pick top_k
         scored_candidates.sort(key=lambda x: x.score, reverse=True)

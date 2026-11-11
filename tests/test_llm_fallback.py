@@ -231,7 +231,8 @@ async def test_generator_fallback_to_local_when_both_fail(
 
     assert model_used == "local_fallback"
     assert "Tài xế phải thông báo" in answer
-    assert "Hướng dẫn thực hiện / Lưu ý hồ sơ" in answer
+    assert "Lưu ý" in answer
+    assert "[SEC_01]" in answer
 
 
 # =========================================================================
@@ -375,3 +376,153 @@ def test_immediate_fallback_status_codes_contains_429() -> None:
     assert 429 in GEN_CODES
     assert 429 in DEC_CODES
     assert 429 in get_settings().llm_fallback_status_codes
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_generator_recovers_from_ssl_certificate_verify_failed(
+    base_settings: Settings,
+    sample_chunk: ScoredChunk,
+) -> None:
+    """When an SSL certificate verify failed error occurs, auto retry with verify=False succeeds."""
+    route = respx.post("https://api.deepseek.com/chat/completions")
+    route.side_effect = [
+        httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1018)"),
+        httpx.Response(
+            status_code=200,
+            json={
+                "model": "deepseek-chat",
+                "choices": [{"message": {"content": "Recovered after SSL retry ([SEC_01] thuộc DEMO_POL)"}}],
+            },
+        ),
+    ]
+
+    generator = ChatbotGenerator(settings=base_settings)
+    answer, model_used = await generator._call_llm(
+        query="Xe bị hỏng",
+        context="Căn cứ quy định",
+        scored_chunks=[sample_chunk],
+    )
+
+    assert "Recovered after SSL retry" in answer
+    assert route.call_count == 2
+
+
+# =========================================================================
+# 3. Streaming & Fallback Tests
+# =========================================================================
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_stream_chat_with_fallback_normal(base_settings: Settings) -> None:
+    """When DeepSeek is healthy, streaming should yield tokens as they arrive."""
+    from backend.chatbot_rag.llm_common import stream_chat_with_fallback
+
+    sse_body = (
+        'data: {"choices": [{"delta": {"content": "Chào"}}]}\n\n'
+        'data: {"choices": [{"delta": {"content": " bạn"}}]}\n\n'
+        'data: {"choices": [{"delta": {"content": " tài xế"}}]}\n\n'
+        'data: [DONE]\n\n'
+    )
+    ds_route = respx.post("https://api.deepseek.com/chat/completions").respond(
+        status_code=200,
+        content=sse_body,
+        headers={"content-type": "text/event-stream"},
+    )
+    nim_route = respx.post("https://integrate.api.nvidia.com/v1/chat/completions").respond(
+        status_code=200,
+        content='data: {"choices": [{"delta": {"content": "NIM"}}]}\n\ndata: [DONE]\n\n',
+        headers={"content-type": "text/event-stream"},
+    )
+
+    tokens = []
+    async for token in stream_chat_with_fallback(
+        messages=[{"role": "user", "content": "Xin chào"}],
+        settings=base_settings,
+        nim_model="nvidia/nemotron-3.5-super-vl-120b-a12b",
+        deepseek_model="deepseek-chat",
+    ):
+        tokens.append(token)
+
+    assert ds_route.called
+    assert not nim_route.called
+    assert tokens == ["Chào", " bạn", " tài xế"]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_stream_chat_with_fallback_failover_on_429(base_settings: Settings) -> None:
+    """When DeepSeek returns HTTP 429 on stream start, auto fallback to NVIDIA NIM stream."""
+    from backend.chatbot_rag.llm_common import stream_chat_with_fallback
+
+    ds_route = respx.post("https://api.deepseek.com/chat/completions").respond(
+        status_code=429,
+        text="Rate limit exceeded",
+    )
+    nim_sse = (
+        'data: {"choices": [{"delta": {"content": "NIM"}}]}\n\n'
+        'data: {"choices": [{"delta": {"content": " stream"}}]}\n\n'
+        'data: {"choices": [{"delta": {"content": " token"}}]}\n\n'
+        'data: [DONE]\n\n'
+    )
+    nim_route = respx.post("https://integrate.api.nvidia.com/v1/chat/completions").respond(
+        status_code=200,
+        content=nim_sse,
+        headers={"content-type": "text/event-stream"},
+    )
+
+    tokens = []
+    async for token in stream_chat_with_fallback(
+        messages=[{"role": "user", "content": "Hồ sơ vi phạm"}],
+        settings=base_settings,
+        nim_model="nvidia/nemotron-3.5-super-vl-120b-a12b",
+        deepseek_model="deepseek-chat",
+    ):
+        tokens.append(token)
+
+    assert ds_route.called
+    assert nim_route.called
+    assert tokens == ["NIM", " stream", " token"]
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_generator_generate_response_stream(
+    base_settings: Settings,
+    sample_chunk: ScoredChunk,
+) -> None:
+    """Test generator.generate_response_stream yields token chunks followed by final done response."""
+    from schemas.chatbot import ChatbotStreamChunkType
+
+    sse_body = (
+        'data: {"choices": [{"delta": {"content": "Căn cứ quy định ([SEC_01] thuộc DEMO_POL)"}}]}\n\n'
+        'data: {"choices": [{"delta": {"content": " bạn cần nộp biên bản."}}]}\n\n'
+        'data: [DONE]\n\n'
+    )
+    respx.post("https://api.deepseek.com/chat/completions").respond(
+        status_code=200,
+        content=sse_body,
+        headers={"content-type": "text/event-stream"},
+    )
+
+    generator = ChatbotGenerator(settings=base_settings)
+    generator.langfuse = None  # Disable Langfuse cloud calls in unit test
+
+    tokens = []
+    final_chunk = None
+
+    async for chunk in generator.generate_response_stream(
+        query="Xe bị hỏng cần nộp gì?",
+        scored_chunks=[sample_chunk],
+    ):
+        if chunk.type == ChatbotStreamChunkType.TOKEN:
+            tokens.append(chunk.token)
+        elif chunk.type == ChatbotStreamChunkType.DONE:
+            final_chunk = chunk
+
+    assert len(tokens) >= 2
+    assert final_chunk is not None
+    assert final_chunk.response is not None
+    assert "Căn cứ quy định" in final_chunk.response.answer
+    assert len(final_chunk.citations) > 0
+    assert final_chunk.has_grounding is True

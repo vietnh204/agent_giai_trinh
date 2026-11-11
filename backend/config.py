@@ -9,6 +9,12 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+try:
+    import truststore
+    truststore.inject_into_ssl()
+except Exception:
+    pass
+
 from dotenv import load_dotenv
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -53,6 +59,14 @@ class Settings(BaseSettings):
     nim_model_embed: str = Field(
         default="nvidia/nemotron-3.5-embed-8b",
         description="Embedding model for RAG",
+    )
+    ssl_verify: bool = Field(
+        default=True,
+        description="Xác thực chứng chỉ SSL khi gọi API bên ngoài. Đặt False nếu mạng nội bộ/proxy gây lỗi SSL certificate verify failed.",
+    )
+    enable_nim_embeddings: bool = Field(
+        default=False,
+        description="Bật gọi API NVIDIA NIM Embeddings từ xa. Mặc định False để dùng vector nội bộ cực nhanh và tránh lỗi timeout mạng/SSL.",
     )
     nim_model_rerank: str = Field(
         default="nvidia/nemotron-3.5-rerank-8b",

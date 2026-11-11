@@ -7,11 +7,13 @@ Retrieves Top 20-30 candidate chunks.
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from backend.config import Settings, get_settings
-from backend.db.vector_store import PolicyVectorRepository
 from schemas.rag import DocumentChunk, RetrievalFilter, ScoredChunk
+
+if TYPE_CHECKING:
+    from backend.db.vector_store import PolicyVectorRepository
 
 logger = logging.getLogger(__name__)
 
@@ -22,10 +24,14 @@ class ChatbotRetriever:
     def __init__(
         self,
         settings: Settings | None = None,
-        vector_repo: PolicyVectorRepository | None = None,
+        vector_repo: Any | None = None,
     ) -> None:
         self.settings = settings or get_settings()
-        self.vector_repo = vector_repo or PolicyVectorRepository(settings=self.settings)
+        if vector_repo is None:
+            from backend.db.vector_store import PolicyVectorRepository
+            self.vector_repo = PolicyVectorRepository(settings=self.settings)
+        else:
+            self.vector_repo = vector_repo
 
     async def retrieve_candidates(
         self,

@@ -130,6 +130,41 @@ class TicketORM(Base):
     case: Mapped["CaseORM"] = relationship(back_populates="tickets")
 
 
+
+
+class ChatSessionORM(Base):
+    """Conversation session for driver chatbot RAG."""
+    __tablename__ = "chat_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    driver_ref: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    case_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=True, index=True)
+    tenant_id: Mapped[str] = mapped_column(String(64), default="DEMO_TENANT", nullable=False)
+    market: Mapped[str] = mapped_column(String(16), default="VN", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    messages: Mapped[list["ChatMessageORM"]] = relationship(
+        back_populates="session", cascade="all, delete-orphan", order_by="ChatMessageORM.created_at"
+    )
+
+
+class ChatMessageORM(Base):
+    """Individual message in a conversation session."""
+    __tablename__ = "chat_messages"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    message_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    session_id: Mapped[str] = mapped_column(String(64), ForeignKey("chat_sessions.session_id"), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(32), nullable=False)  # user, assistant, system
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    citations_json: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON-encoded citations
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    session: Mapped["ChatSessionORM"] = relationship(back_populates="messages")
+
+
 __all__ = [
     "CaseORM",
     "ExplanationORM",
@@ -137,4 +172,6 @@ __all__ = [
     "AnalysisORM",
     "ReviewORM",
     "TicketORM",
+    "ChatSessionORM",
+    "ChatMessageORM",
 ]

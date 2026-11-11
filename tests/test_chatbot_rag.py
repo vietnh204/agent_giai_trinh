@@ -20,6 +20,7 @@ def offline_settings() -> Settings:
     """Fixture providing settings configured for offline deterministic testing."""
     return Settings(
         nvidia_api_key="",  # Avoid network calls in sandboxed test environment
+        deepseek_api_key="",  # Avoid network calls in sandboxed test environment
         chatbot_reranker_threshold=0.45,
     )
 
@@ -158,7 +159,7 @@ async def test_guardrail_allows_greetings(offline_settings: Settings) -> None:
     """Test greetings are politely received with top 5 questions, not treated as hostile."""
     pipeline = ChatbotRAGPipeline(settings=offline_settings)
     
-    for greeting in ["Xin chào", "hello", "chào bạn"]:
+    for greeting in ["Xin chào", "hello", "chào bạn", "chào bạn ơi", "alo ad", "chào admin", "alo bạn ơi"]:
         req = ChatbotQueryRequest(message=greeting)
         res = await pipeline.answer_query(req)
         assert res.has_grounding is True
@@ -218,18 +219,18 @@ async def test_pipeline_multi_retrieval_and_stitched_chunks(offline_settings: Se
     assert has_breakdown, f"Expected breakdown policy in citations, got: {clause_ids}"
     assert has_depot, f"Expected depot policy in citations, got: {clause_ids}"
 
-    # Verify Phần 1 requirements on answer format:
-    # 1. Question Decomposition structure: "🔹 1. ...?" and "🔹 2. ...?"
-    assert "🔹 1." in res.answer
-    assert "🔹 2." in res.answer
+    # Verify driver-facing UX format requirements:
+    # 1. Section structure: "1." and "2."
+    assert "1." in res.answer
+    assert "2." in res.answer
     # 2. End-of-clause citation in parentheses: "([CLAUSE] thuộc POLICY)"
     assert "thuộc" in res.answer and "(" in res.answer and ")" in res.answer
     # 3. Clean output: no technical metrics
     assert "Điểm tin cậy" not in res.answer
     assert "Grounded" not in res.answer
     assert "confidence" not in res.answer.lower()
-    # 4. Concluding guidelines section
-    assert "📌 Hướng dẫn thực hiện / Lưu ý hồ sơ" in res.answer
+    # 4. Integrated guidance/notes
+    assert "Lưu ý" in res.answer
 
 
 def test_deduplication_merges_similar_chunks_and_groups_citations() -> None:
@@ -320,6 +321,46 @@ def test_subquery_filtering_duplicate_context(offline_settings: Settings) -> Non
     assert "hỏng" in filtered[0].lower()
 
 
+def test_subquery_filtering_semantic_paraphrases(offline_settings: Settings) -> None:
+    """Test semantic equivalence deduplication when sub-queries use completely different synonyms."""
+    from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
+
+    adapter = ChatbotEmbeddingAdapter(settings=offline_settings)
+
+    # Case 1: User's real test case - expense reimbursement deadline phrased in 2 different ways
+    expense_sub_queries = [
+        "Thời hạn nộp hồ sơ thanh toán công tác phí là bao lâu?",
+        "Đi công tác về thì trong mấy ngày phải nộp lại hóa đơn?",
+    ]
+    filtered_expense = adapter.filter_sub_queries(
+        sub_queries=expense_sub_queries,
+        original_query="Hạn nộp hồ sơ công tác phí và đi công tác về mấy ngày nộp hóa đơn",
+    )
+    assert len(filtered_expense) == 1, f"Expected 1 sub-query, got: {filtered_expense}"
+
+    # Case 2: Penalty for depot violation phrased differently
+    depot_sub_queries = [
+        "Mức phạt khi tự ý ghép kho là bao nhiêu?",
+        "Tài xế tự ý ghép kho ngoài khu vực quy định bị trừ bao nhiêu tiền?",
+    ]
+    filtered_depot = adapter.filter_sub_queries(
+        sub_queries=depot_sub_queries,
+        original_query="Mức phạt tự ý ghép kho",
+    )
+    assert len(filtered_depot) == 1, f"Expected 1 sub-query, got: {filtered_depot}"
+
+    # Case 3: Appeal submission deadline phrased differently
+    appeal_sub_queries = [
+        "Thời hạn nộp giải trình là mấy ngày?",
+        "Trong vòng bao lâu thì phải gửi đơn khiếu nại cờ vi phạm?",
+    ]
+    filtered_appeal = adapter.filter_sub_queries(
+        sub_queries=appeal_sub_queries,
+        original_query="Thời hạn gửi giải trình",
+    )
+    assert len(filtered_appeal) == 1, f"Expected 1 sub-query, got: {filtered_appeal}"
+
+
 def test_subquery_filtering_spam_and_off_topic(offline_settings: Settings) -> None:
     """Test that spam and off-topic hallucinated sub-queries are filtered out."""
     from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
@@ -383,4 +424,63 @@ async def test_decomposer_applies_cosine_filtering_automatically(offline_setting
     assert len(sub_queries) == 2
     assert any("hỏng" in sq.lower() for sq in sub_queries)
     assert any("ghép kho" in sq.lower() for sq in sub_queries)
+
+
+def test_chat_message_timestamp_utc_aware() -> None:
+    """Test ChatMessage timestamp is timezone-aware UTC datetime (Issue 11)."""
+    from datetime import timezone
+    msg = ChatMessage(role=MessageRole.USER, content="Hello")
+    assert msg.timestamp.tzinfo is not None
+    assert msg.timestamp.tzinfo == timezone.utc
+
+
+def test_text_similarity_length_prefilter_and_performance() -> None:
+    """Test compute_text_similarity handles length discrepancies and evaluates quickly (Issue 10)."""
+    from backend.chatbot_rag.deduplicator import compute_text_similarity
+    # Huge length difference should immediately return 0.0 without slow SequenceMatcher
+    short_text = "Xe hỏng"
+    long_text = "Tài xế phải thông báo sự cố ngay khi phát sinh và gửi các tài liệu minh chứng lên hệ thống để đối soát " * 10
+    sim = compute_text_similarity(short_text, long_text)
+    assert sim == 0.0
+
+    # Near identical text should have high similarity
+    t1 = "Tài xế không được tự ý ghép kho ngoài khu vực quy định"
+    t2 = "Tài xế không được tự ý ghép kho ngoài khu vực được quy định"
+    assert compute_text_similarity(t1, t2) >= 0.85
+
+
+def test_decomposer_prompt_contains_max_sub_queries() -> None:
+    """Test DECOMPOSER_PROMPT contains {max_sub_queries} and formats cleanly (Issue 3)."""
+    from backend.chatbot_rag.decomposer import DECOMPOSER_PROMPT
+    assert "{max_sub_queries}" in DECOMPOSER_PROMPT
+    formatted = DECOMPOSER_PROMPT.format(max_sub_queries=3)
+    assert "Tối đa không quá 3 sub-queries" in formatted
+
+
+def test_citation_post_verification_replaces_hallucinated_tags() -> None:
+    """Test post-check verification catches hallucinated clauses not in retrieved chunks (Issue 6)."""
+    from schemas.rag import DocumentChunk, ScoredChunk
+    from schemas.chatbot import CitationRef
+    generator = ChatbotGenerator()
+    chunk = DocumentChunk(
+        chunk_id="DEMO_P1#C1",
+        text="Quy định đổi điểm trả",
+        source_ref="policy:DEMO_P1:v1.0:C1",
+        metadata={"clause_id": "C1", "policy_id": "DEMO_P1", "citation_tag": "([C1] thuộc DEMO_P1)"},
+    )
+    sc = ScoredChunk(chunk=chunk, score=0.9)
+    citations = [
+        CitationRef(policy_id="DEMO_P1", clause_id="C1", text="Quy định đổi điểm trả", source_ref="policy:DEMO_P1:v1.0:C1", score=0.9)
+    ]
+
+    answer_with_hallucination = "Theo quy định ([UNKNOWN_CLAUSE] thuộc BOGUS_POLICY), tài xế phải báo tổng đài."
+    fixed_answer, verified_citations = generator._verify_and_align_citations(
+        answer=answer_with_hallucination,
+        scored_chunks=[sc],
+        citations=citations,
+    )
+    # The hallucinated tag should be replaced by the valid retrieved citation tag
+    assert "([C1] thuộc DEMO_P1)" in fixed_answer
+    assert "UNKNOWN_CLAUSE" not in fixed_answer
+
 

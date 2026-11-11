@@ -19,8 +19,13 @@ data/**/real/
 data/app.db
 outputs/
 
-# Node.js dependencies
+# Node.js dependencies & build outputs
 node_modules/
 **/node_modules/
 .pnpm-store/
+.next/
+**/.next/
+out/
+**/out/
+
 

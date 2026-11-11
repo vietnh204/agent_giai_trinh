@@ -570,6 +570,35 @@ async def chatbot_query(request: ChatbotQueryRequest) -> ChatbotResponse:
     )
 
 
+@app.get("/chatbot/sessions/{session_id}/history")
+async def get_chatbot_session_history(session_id: str) -> dict[str, Any]:
+    """Retrieve chat session history for driver assistant."""
+    from backend.db import ChatRepository
+    repo = ChatRepository()
+    sess = repo.get_session(session_id)
+    if not sess:
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found")
+    messages = repo.get_session_messages(session_id, limit=100)
+    return {
+        "session_id": session_id,
+        "driver_ref": sess.driver_ref,
+        "case_id": sess.case_id,
+        "messages": messages,
+        "total_messages": len(messages),
+    }
+
+
+@app.delete("/chatbot/sessions/{session_id}")
+async def delete_chatbot_session(session_id: str) -> dict[str, str]:
+    """Delete a chat session from driver assistant."""
+    from backend.db import ChatRepository
+    repo = ChatRepository()
+    deleted = repo.delete_session(session_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found")
+    return {"status": "deleted", "session_id": session_id}
+
+
 @app.on_event("startup")
 def _startup() -> None:
     init_db()
