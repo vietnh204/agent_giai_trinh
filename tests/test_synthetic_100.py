@@ -128,6 +128,8 @@ class Synthetic100DepotChecks(unittest.TestCase):
         ocr = read_jsonl(DATA100 / "evidence" / "expected_ocr.jsonl")
         ocr_ids = {o["evidence_id"] for o in ocr}
         for m in manifest:
+            if m.get("synthetic") is False:  # driver uploads share this folder and have no OCR fixture
+                continue
             with self.subTest(evidence=m["evidence_id"]):
                 fpath = DATA100 / "evidence" / m["storage_ref"]
                 self.assertTrue(fpath.is_file(), f"Missing evidence file: {m['storage_ref']}")

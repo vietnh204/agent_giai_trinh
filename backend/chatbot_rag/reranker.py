@@ -10,7 +10,6 @@ import asyncio
 import logging
 import math
 import re
-from typing import Any
 
 import httpx
 
@@ -141,18 +140,8 @@ class ChatbotReranker:
 
         ssl_verify = getattr(self.settings, "ssl_verify", True)
         try:
-            resp = None
-            try:
-                async with httpx.AsyncClient(timeout=15.0, verify=ssl_verify) as client:
-                    resp = await client.post(url, headers=headers, json=payload)
-            except Exception as conn_exc:
-                err_text = str(conn_exc).lower()
-                if "certificate verify failed" in err_text or "cert_verify_failed" in err_text or "certificate_verify_failed" in err_text:
-                    logger.warning("⚠️ [Reranker] Gặp lỗi SSL certificate verification. Tự động thử lại với verify=False...")
-                    async with httpx.AsyncClient(timeout=15.0, verify=False) as insecure_client:
-                        resp = await insecure_client.post(url, headers=headers, json=payload)
-                else:
-                    raise conn_exc
+            async with httpx.AsyncClient(timeout=15.0, verify=ssl_verify) as client:
+                resp = await client.post(url, headers=headers, json=payload)
 
             if resp is not None and resp.status_code == 200:
                 data = resp.json()

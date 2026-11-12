@@ -38,7 +38,7 @@ const config: Config = {
         "gsm-light": "#dff5f6",
       },
       fontFamily: {
-        sans: ["var(--font-jakarta)", "Plus Jakarta Sans", "sans-serif"],
+        sans: ["Plus Jakarta Sans", "Arial", "sans-serif"],
       },
       boxShadow: {
         "gsm-soft": "0 4px 20px -2px rgba(0, 105, 110, 0.12), 0 2px 6px -1px rgba(0, 0, 0, 0.04)",

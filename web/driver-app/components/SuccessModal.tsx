@@ -4,10 +4,11 @@ import React from "react";
 
 interface SuccessModalProps {
   isOpen: boolean;
+  receiptId: string;
   onClose: () => void;
 }
 
-export default function SuccessModal({ isOpen, onClose }: SuccessModalProps) {
+export default function SuccessModal({ isOpen, receiptId, onClose }: SuccessModalProps) {
   if (!isOpen) return null;
 
   return (
@@ -20,12 +21,14 @@ export default function SuccessModal({ isOpen, onClose }: SuccessModalProps) {
           <h3 className="text-lg font-extrabold text-slate-900">
             Gửi Hồ Sơ Giải Trình Thành Công!
           </h3>
-          <p className="text-xs text-slate-500">
-            Mã tiếp nhận: <strong className="text-teal-800">REC-2026-99120</strong>
-          </p>
+          {receiptId && (
+            <p className="text-xs text-slate-500">
+              Mã tiếp nhận: <strong className="text-teal-800">{receiptId}</strong>
+            </p>
+          )}
         </div>
         <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">
-          Hồ sơ đã được gửi đến Hội đồng Thẩm duyệt GSM. Với minh chứng vé xe và video dashcam, cam kết phản hồi trong <strong>24 giờ làm việc</strong>. Quyền lợi và tiền thưởng của bạn được bảo toàn 100%.
+          Hồ sơ đã được gửi và AI đã thẩm định sơ bộ. Chuyên viên kiểm định sẽ xem xét và phản hồi kết quả.
         </p>
         <div className="pt-2">
           <button

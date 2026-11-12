@@ -23,7 +23,8 @@ class ExplanationLoader(BaseLoader):
         if not matches:
             raise ValueError(f"No explanation for case: {case_id}")
         if version is not None:
-            matches = [e for e in matches if e["version"] == version]
+            # Driver appeals append newer versions, so anything >= the case's pinned version is valid.
+            matches = [e for e in matches if e["version"] >= version]
             if not matches:
                 raise ValueError(
                     f"No explanation version {version} for case: {case_id}"

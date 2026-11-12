@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Any
 
 from schemas.rag import ScoredChunk
 
@@ -116,7 +115,11 @@ def deduplicate_chunks(
 
     unique_chunks: list[ScoredChunk] = []
 
-    for candidate in scored_chunks:
+    for original in scored_chunks:
+        # Chunks come straight from the shared vector-store cache: mutate a copy, never the cached metadata.
+        candidate = original.model_copy(
+            update={"chunk": original.chunk.model_copy(update={"metadata": dict(original.chunk.metadata)})}
+        )
         cand_text = candidate.chunk.text
         cand_clause = candidate.chunk.metadata.get("clause_id", "")
         cand_policy = candidate.chunk.metadata.get("policy_id", "")

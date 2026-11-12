@@ -192,23 +192,9 @@ async def call_chat_with_fallback(
         with gen_ctx as generation:
             try:
                 logger.debug("[%s] Gọi provider: %s (model: %s)", caller_label, provider, model_name)
-                resp = None
-                try:
-                    async with httpx.AsyncClient(timeout=timeout, verify=ssl_verify) as client:
-                        resp = await client.post(url, headers=headers, json=payload)
-                except Exception as conn_exc:
-                    err_text = str(conn_exc).lower()
-                    # Tự động xử lý lỗi SSL certificate verify failed khi chạy trên Windows/mạng proxy
-                    if "certificate verify failed" in err_text or "cert_verify_failed" in err_text or "certificate_verify_failed" in err_text:
-                        logger.warning(
-                            "⚠️ [%s] %s gặp lỗi SSL certificate verification. Tự động thử lại với verify=False...",
-                            caller_label,
-                            provider,
-                        )
-                        async with httpx.AsyncClient(timeout=timeout, verify=False) as insecure_client:
-                            resp = await insecure_client.post(url, headers=headers, json=payload)
-                    else:
-                        raise conn_exc
+                # No silent verify=False retry: it would send the API key over unverified TLS. Use SSL_VERIFY to opt out.
+                async with httpx.AsyncClient(timeout=timeout, verify=ssl_verify) as client:
+                    resp = await client.post(url, headers=headers, json=payload)
 
                 if resp is not None and resp.status_code == 200:
                     data = resp.json()
@@ -435,23 +421,9 @@ async def stream_chat_with_fallback(
                                 yielded_any = True
                                 yield content
 
-            try:
-                async with httpx.AsyncClient(timeout=timeout, verify=ssl_verify) as client:
-                    async for token in _stream_response(client):
-                        yield token
-            except Exception as conn_exc:
-                err_text = str(conn_exc).lower()
-                if not yielded_any and ("certificate verify failed" in err_text or "cert_verify_failed" in err_text or "certificate_verify_failed" in err_text):
-                    logger.warning(
-                        "⚠️ [%s] %s gặp lỗi SSL verification khi stream. Tự động thử lại với verify=False...",
-                        caller_label,
-                        provider,
-                    )
-                    async with httpx.AsyncClient(timeout=timeout, verify=False) as insecure_client:
-                        async for token in _stream_response(insecure_client):
-                            yield token
-                else:
-                    raise conn_exc
+            async with httpx.AsyncClient(timeout=timeout, verify=ssl_verify) as client:
+                async for token in _stream_response(client):
+                    yield token
 
             if yielded_any:
                 if p_idx > 0:

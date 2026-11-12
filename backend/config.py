@@ -50,6 +50,11 @@ class Settings(BaseSettings):
     )
     
 
+    ocr_adapter: str = Field(
+        default="auto",
+        description="mock | parse | vlm | fallback (Parse trước, ảnh không có chữ thì VLM). auto = fallback khi có NVIDIA_API_KEY, ngược lại mock.",
+    )
+
     # Nemotron 3.5 model IDs (per docs/workflow.md §9)
     # Kiểm tra model ID hợp lệ tại https://integrate.api.nvidia.com/v1/models
     nim_model_parse: str = Field(
@@ -119,6 +124,7 @@ class Settings(BaseSettings):
     session_secret_key: str = Field(default="", description="Session cookie signing key")
     session_cookie_name: str = Field(default="session")
     session_max_age_seconds: int = Field(default=3600)
+    demo_user_password: str = Field(default="", description="Password for seeded synthetic users; empty = do not seed users")
 
     max_upload_size_mb: int = Field(default=10)
     max_files_per_case: int = Field(default=5)

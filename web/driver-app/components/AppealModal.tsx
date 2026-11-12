@@ -1,41 +1,113 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
 interface AppealModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmitSuccess: () => void;
-  initialExplanation?: string;
+  onSubmitSuccess: (explanationId: string) => void;
+  caseId: string;
 }
+
+interface EvidenceItem {
+  evidence_id: string;
+  storage_ref: string;
+  mime_type: string;
+  size_bytes: number;
+}
+
+const REASONS = [
+  { id: "tunnel", label: "Mất sóng GPS", hint: "Khu vực che chắn, hầm, mất tín hiệu định vị" },
+  { id: "destination", label: "Khách yêu cầu đổi điểm trả", hint: "Có trao đổi hoặc tin nhắn đồng thuận từ khách" },
+  { id: "breakdown", label: "Xe hỏng đột xuất / Cứu hộ", hint: "Có hóa đơn gara hoặc xác nhận điều phối" },
+  { id: "other", label: "Yếu tố ngoại cảnh khác", hint: "Ngập đường, tắc đường bất khả kháng" },
+];
+
+const formatSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
 export default function AppealModal({
   isOpen,
   onClose,
   onSubmitSuccess,
-  initialExplanation = "",
+  caseId,
 }: AppealModalProps) {
+  const [tripId, setTripId] = useState("");
+  const [caseReason, setCaseReason] = useState("");
+  const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [reason, setReason] = useState("tunnel");
-  const [explanation, setExplanation] = useState(
-    initialExplanation ||
-      "Tôi đang thực hiện chuyến xe #BK-99120 đón khách tại tầng hầm B2 Vincom Center Đồng Khởi. Do tầng hầm có kết cấu bê tông dày, sóng GPS bị mất kết nối tạm thời gây ra hiện tượng định vị lệch so với vị trí thực tế trên hành trình."
-  );
+  const [explanation, setExplanation] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Only load when opened: /api/cases/{id} runs the full AI assessment.
+  useEffect(() => {
+    if (!isOpen || !caseId) return;
+    setError(null);
+    setTripId("");
+    setCaseReason("");
+    setEvidence([]);
+    fetch(`/api/cases/${caseId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        setTripId(data.trip?.trip_id || data.case?.trip_id || "");
+        setCaseReason(data.case?.flag_reason || "");
+        setEvidence(Array.isArray(data.evidence) ? data.evidence : []);
+        if (data.explanation?.text) setExplanation(data.explanation.text);
+      })
+      .catch(() => setError("Không tải được chi tiết hồ sơ."));
+  }, [isOpen, caseId]);
 
   if (!isOpen) return null;
 
-  const handleAutoFill = () => {
-    setExplanation(
-      "Tôi đang thực hiện chuyến xe #BK-99120 đón khách hẹn tại tầng hầm B2 Vincom Center Đồng Khởi. Do kết cấu bê tông tầng hầm kín gây suy hao sóng định vị GPS (cường độ chỉ 12%), phương tiện không sai lộ trình. Kèm theo đây là cuống vé gửi xe khớp khung giờ 14:22 và trích xuất clip camera hành trình xác thực."
-    );
+  const handleUpload = async (files: FileList | null) => {
+    if (!files?.length) return;
+    setIsUploading(true);
+    setError(null);
+    for (const file of Array.from(files)) {
+      const body = new FormData();
+      body.append("file", file);
+      try {
+        const res = await fetch(`/api/cases/${caseId}/evidence`, { method: "POST", body });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          setError(`${file.name}: ${typeof data?.detail === "string" ? data.detail : "Tải lên thất bại."}`);
+          continue;
+        }
+        setEvidence((prev) => [...prev, data]);
+      } catch {
+        setError("Không kết nối được máy chủ, tệp chưa được tải lên.");
+      }
+    }
+    setIsUploading(false);
   };
 
-  const handleSaveDraft = () => {
-    alert("Đã lưu bản nháp giải trình thành công!");
-    onClose();
-  };
-
-  const handleSubmit = () => {
-    onSubmitSuccess();
+  const handleSubmit = async () => {
+    setIsSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/cases/${caseId}/appeal`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          explanation,
+          reason_type: reason,
+          evidence_ids: evidence.map((e) => e.evidence_id),
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(typeof data?.detail === "string" ? data.detail : "Gửi hồ sơ thất bại. Nội dung giải trình cần tối thiểu 10 ký tự.");
+        return;
+      }
+      onSubmitSuccess(data?.explanation_id || "");
+    } catch {
+      setError("Không kết nối được máy chủ, hồ sơ chưa được gửi.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -48,179 +120,120 @@ export default function AppealModal({
               <span className="material-symbols-outlined text-[22px]">edit_document</span>
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 text-base sm:text-lg">
-                Nộp Hồ Sơ Giải Trình Vi Phạm
-              </h3>
-              <p className="text-xs text-slate-500">
-                Mã vi phạm: <strong className="text-teal-800">#VIO-2026-001</strong> • Chuyến #BK-99120
-              </p>
+              <h3 className="font-extrabold text-slate-900 text-base sm:text-lg">Nộp Hồ Sơ Giải Trình Vi Phạm</h3>
+              <div className="flex items-center gap-2 mt-0.5">
+                <span className="text-xs text-slate-500">
+                  Mã hồ sơ: <strong className="text-teal-800">#{caseId}</strong>
+                </span>
+                {tripId && <span className="text-xs text-slate-400">• Chuyến #{tripId}</span>}
+              </div>
+              {caseReason && <p className="text-xs text-slate-500 mt-0.5">{caseReason}</p>}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Đóng"
             className="text-slate-400 hover:text-slate-700 p-1.5 rounded-xl hover:bg-slate-100 transition-colors"
           >
             <span className="material-symbols-outlined text-[22px]">close</span>
           </button>
         </div>
 
-        {/* AI Hint */}
-        <div className="p-3 bg-[#dff5f6] border border-[#b8e8eb] rounded-xl flex items-center justify-between text-xs text-teal-900">
-          <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md chatbot-avatar-bg p-0.5 shrink-0 flex items-center justify-center">
-              <img
-                src="/logo_chat.png"
-                alt="AI Manucian"
-                className="w-full h-full object-contain rounded-xs"
-              />
-            </div>
-            <span>
-              Gợi ý từ AI Manucian: <strong>Áp dụng Mục 4.2 miễn trừ sóng tầng hầm</strong>
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleAutoFill}
-            className="font-bold text-[#00696e] hover:underline whitespace-nowrap"
-          >
-            Tự động điền
-          </button>
-        </div>
-
         {/* Form Body */}
         <div className="space-y-4 text-xs sm:text-sm">
-          {/* 1. Reason */}
-          <div className="space-y-1.5">
-            <label className="font-bold text-slate-800 block">
+          {/* 1. Reason Selection */}
+          <fieldset className="space-y-1.5">
+            <legend className="font-bold text-slate-800 block">
               1. Lý do giải trình chính <span className="text-red-500">*</span>
-            </label>
+            </legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <label
-                className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
-                  reason === "tunnel"
-                    ? "border-teal-300 bg-teal-50/60"
-                    : "border-slate-200 bg-white hover:bg-slate-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="appeal_reason"
-                  value="tunnel"
-                  checked={reason === "tunnel"}
-                  onChange={() => setReason("tunnel")}
-                  className="mt-0.5 text-teal-700 focus:ring-teal-500"
-                />
-                <div>
-                  <span className="font-bold text-slate-900 block text-xs">
-                    Mất sóng / nhiễu tín hiệu tầng hầm
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    Phù hợp dữ liệu hầm B2 và ngắt kết nối đột ngột
-                  </span>
-                </div>
-              </label>
-
-              <label
-                className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
-                  reason === "gps_drift"
-                    ? "border-teal-300 bg-teal-50/60"
-                    : "border-slate-200 bg-white hover:bg-slate-50"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="appeal_reason"
-                  value="gps_drift"
-                  checked={reason === "gps_drift"}
-                  onChange={() => setReason("gps_drift")}
-                  className="mt-0.5 text-teal-700 focus:ring-teal-500"
-                />
-                <div>
-                  <span className="font-bold text-slate-900 block text-xs">
-                    Lỗi thiết bị định vị (GPS Drift)
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    Tọa độ nhảy quãng lớn không tương thích vận tốc
-                  </span>
-                </div>
-              </label>
+              {REASONS.map((r) => (
+                <label
+                  key={r.id}
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
+                    reason === r.id ? "border-teal-300 bg-teal-50/60" : "border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="appeal_reason"
+                    value={r.id}
+                    checked={reason === r.id}
+                    onChange={() => setReason(r.id)}
+                    className="mt-0.5 text-[#00696e] focus:ring-[#00696e]"
+                  />
+                  <div>
+                    <span className="font-bold text-slate-900 block text-xs sm:text-sm">{r.label}</span>
+                    <span className="text-[11px] text-slate-500 block leading-tight">{r.hint}</span>
+                  </div>
+                </label>
+              ))}
             </div>
-          </div>
+          </fieldset>
 
-          {/* 2. Detailed explanation */}
+          {/* 2. Detailed Explanation */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label htmlFor="appeal-detail-text" className="font-bold text-slate-800">
-                2. Nội dung giải trình chi tiết <span className="text-red-500">*</span>
-              </label>
-              <button
-                type="button"
-                onClick={handleAutoFill}
-                className="text-xs font-bold text-teal-700 hover:underline flex items-center gap-1"
-              >
-                <span className="material-symbols-outlined text-[14px]">auto_fix_high</span> AI Hỗ trợ soạn thảo
-              </button>
-            </div>
+            <label htmlFor="appeal-explanation" className="font-bold text-slate-800">
+              2. Nội dung giải trình chi tiết <span className="text-red-500">*</span>
+            </label>
             <textarea
-              id="appeal-detail-text"
+              id="appeal-explanation"
               rows={4}
+              maxLength={1000}
               value={explanation}
               onChange={(e) => setExplanation(e.target.value)}
-              className="w-full text-xs sm:text-sm rounded-xl border-slate-300 focus:border-[#00696e] focus:ring-[#00696e] p-3 leading-relaxed"
-              placeholder="Mô tả cụ thể hoàn cảnh (ví dụ: vào đón khách tầng hầm bê tông, có giữ vé bãi xe...)"
+              className="w-full text-xs sm:text-sm rounded-xl border-slate-300 focus:border-[#00696e] focus:ring-[#00696e] p-3 leading-relaxed border"
+              placeholder="Mô tả cụ thể hoàn cảnh xảy ra sự việc và bằng chứng bạn có"
             />
-            <div className="flex items-center justify-between text-[11px] text-slate-400">
-              <span>Tự động lưu nháp an toàn</span>
+            <div className="flex items-center justify-end text-[11px] text-slate-400">
               <span>{explanation.length} / 1000 ký tự</span>
             </div>
           </div>
 
-          {/* 3. Attachments */}
+          {/* 3. Evidence on file for this case */}
           <div className="space-y-2">
-            <label className="font-bold text-slate-800 block">
-              3. Minh chứng &amp; Tài liệu đính kèm (Vé xe / Dashcam) <span className="text-red-500">*</span>
+            <span className="font-bold text-slate-800 block">3. Bằng chứng đính kèm (ảnh / PDF, tối đa 10 MB mỗi tệp)</span>
+            <label className="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-slate-300 text-[#00696e] font-semibold text-xs cursor-pointer hover:bg-teal-50/50">
+              <span className="material-symbols-outlined text-[18px]">upload_file</span>
+              <span>{isUploading ? "Đang tải lên..." : "Chọn ảnh hoặc tệp để tải lên"}</span>
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp,application/pdf"
+                disabled={isUploading}
+                className="hidden"
+                onChange={(e) => {
+                  handleUpload(e.target.files);
+                  e.target.value = "";
+                }}
+              />
             </label>
-            <div className="border-2 border-dashed border-slate-300 hover:border-teal-400 rounded-xl p-4 text-center cursor-pointer hover:bg-slate-50 transition-colors">
-              <span className="material-symbols-outlined text-[32px] text-teal-600">cloud_upload</span>
-              <div className="text-xs font-bold text-slate-800 mt-1">
-                Kéo thả hoặc bấm để chọn ảnh vé xe / video dashcam
-              </div>
-              <div className="text-[11px] text-slate-400">Hỗ trợ JPG, PNG, MP4 (Tối đa 25MB)</div>
-            </div>
-
-            <div className="space-y-2 pt-1">
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5 truncate">
-                  <span className="material-symbols-outlined text-teal-600">image</span>
-                  <span className="font-medium text-slate-800 truncate">
-                    Cuong_ve_xe_B2_Vincom_DongKhoi.jpg (2.4 MB)
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] shrink-0">
-                    AI Đã khớp giờ
-                  </span>
-                </div>
-                <button type="button" className="text-slate-400 hover:text-red-500">
-                  <span className="material-symbols-outlined text-[18px]">delete</span>
-                </button>
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2.5 truncate">
-                  <span className="material-symbols-outlined text-teal-600">movie</span>
-                  <span className="font-medium text-slate-800 truncate">
-                    Dashcam_doan_xuong_ham_B2.mp4 (18.2 MB)
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px] shrink-0">
-                    Đã tải lên
-                  </span>
-                </div>
-                <button type="button" className="text-slate-400 hover:text-red-500">
-                  <span className="material-symbols-outlined text-[18px]">delete</span>
-                </button>
-              </div>
-            </div>
+            {evidence.length === 0 ? (
+              <p className="text-xs text-slate-500">Hồ sơ chưa có bằng chứng đính kèm.</p>
+            ) : (
+              <ul className="space-y-2">
+                {evidence.map((ev) => (
+                  <li
+                    key={ev.evidence_id}
+                    className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-2.5 text-xs"
+                  >
+                    <span className="material-symbols-outlined text-teal-600">
+                      {ev.mime_type.startsWith("image/") ? "image" : "description"}
+                    </span>
+                    <span className="font-medium text-slate-800 truncate">{ev.storage_ref}</span>
+                    <span className="text-slate-400 shrink-0">({formatSize(ev.size_bytes)})</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
+
+          {error && (
+            <p role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold">
+              {error}
+            </p>
+          )}
         </div>
 
         {/* Modal Footer */}
@@ -232,23 +245,15 @@ export default function AppealModal({
           >
             Hủy bỏ
           </button>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={handleSaveDraft}
-              className="flex-1 sm:flex-none px-4 py-2.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors"
-            >
-              Lưu bản nháp
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              className="flex-1 sm:flex-none px-5 py-2.5 text-xs font-bold text-white bg-[#00696e] hover:bg-[#004f53] rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5"
-            >
-              <span>Gửi hồ sơ ngay</span>
-              <span className="material-symbols-outlined text-[16px]">send</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            disabled={isSubmitting || explanation.trim().length < 10}
+            className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-white bg-[#00696e] hover:bg-[#004f53] rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            <span>{isSubmitting ? "Đang gửi..." : "Gửi hồ sơ ngay"}</span>
+            <span className="material-symbols-outlined text-[16px]">send</span>
+          </button>
         </div>
       </div>
     </div>

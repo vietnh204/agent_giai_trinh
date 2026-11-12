@@ -56,6 +56,7 @@ def create_ticket(
     driver_ref: str,
     appeal_text: str,
     evidence_ids: list[str] | None = None,
+    ticket_id: str | None = None,
 ) -> str:
     """Create a new ticket in PENDING status from a driver appeal.
 
@@ -64,7 +65,7 @@ def create_ticket(
 
     Returns the new ticket_id.
     """
-    ticket_id = f"TKT_{uuid.uuid4().hex[:12]}"
+    ticket_id = ticket_id or f"TKT_{uuid.uuid4().hex[:12]}"
     with session_scope() as session:
         session.add(
             TicketORM(
@@ -95,7 +96,7 @@ def get_ticket_by_case(case_id: str) -> dict[str, Any] | None:
         ticket = (
             session.query(TicketORM)
             .filter_by(case_id=case_id)
-            .order_by(TicketORM.created_at.desc())
+            .order_by(TicketORM.id.desc())
             .first()
         )
         if ticket is None:

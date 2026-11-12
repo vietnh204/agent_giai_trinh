@@ -369,43 +369,39 @@ async def test_decomposer_fallback_to_nim_when_deepseek_429_rate_limit(
 
 def test_immediate_fallback_status_codes_contains_429() -> None:
     """Ensure HTTP 429 is present in the immediate fallback status code set."""
-    from backend.chatbot_rag.generator import IMMEDIATE_FALLBACK_HTTP_STATUS_CODES as GEN_CODES
-    from backend.chatbot_rag.decomposer import IMMEDIATE_FALLBACK_HTTP_STATUS_CODES as DEC_CODES
+    from backend.chatbot_rag.llm_common import IMMEDIATE_FALLBACK_HTTP_STATUS_CODES
     from backend.config import get_settings
 
-    assert 429 in GEN_CODES
-    assert 429 in DEC_CODES
+    assert 429 in IMMEDIATE_FALLBACK_HTTP_STATUS_CODES
     assert 429 in get_settings().llm_fallback_status_codes
 
 
 @pytest.mark.asyncio
 @respx.mock
-async def test_generator_recovers_from_ssl_certificate_verify_failed(
+async def test_ssl_verify_failure_falls_back_without_insecure_retry(
     base_settings: Settings,
     sample_chunk: ScoredChunk,
 ) -> None:
-    """When an SSL certificate verify failed error occurs, auto retry with verify=False succeeds."""
-    route = respx.post("https://api.deepseek.com/chat/completions")
-    route.side_effect = [
-        httpx.ConnectError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1018)"),
-        httpx.Response(
-            status_code=200,
-            json={
-                "model": "deepseek-chat",
-                "choices": [{"message": {"content": "Recovered after SSL retry ([SEC_01] thuộc DEMO_POL)"}}],
-            },
-        ),
-    ]
+    """An SSL verify failure must never be retried with verify=False (that would leak the API key); fall back to the next provider."""
+    ds_route = respx.post("https://api.deepseek.com/chat/completions")
+    ds_route.side_effect = httpx.ConnectError(
+        "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate (_ssl.c:1018)"
+    )
+    nim_route = respx.post("https://integrate.api.nvidia.com/v1/chat/completions").respond(
+        status_code=200,
+        json={"model": "nim", "choices": [{"message": {"content": "Answer from NIM ([SEC_01] thuộc DEMO_POL)"}}]},
+    )
 
     generator = ChatbotGenerator(settings=base_settings)
-    answer, model_used = await generator._call_llm(
+    answer, _ = await generator._call_llm(
         query="Xe bị hỏng",
         context="Căn cứ quy định",
         scored_chunks=[sample_chunk],
     )
 
-    assert "Recovered after SSL retry" in answer
-    assert route.call_count == 2
+    assert ds_route.call_count == 1
+    assert nim_route.called
+    assert "Answer from NIM" in answer
 
 
 # =========================================================================

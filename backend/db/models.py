@@ -112,6 +112,18 @@ class ReviewORM(Base):
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ReviewerDecisionORM(Base):
+    """A human reviewer's call on a case (the AI only drafts). The latest row per case wins."""
+    __tablename__ = "reviewer_decisions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False, index=True)
+    reviewer_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)  # APPROVE / REQUEST_MORE_INFO / CONFIRM_VIOLATION
+    comment: Mapped[str] = mapped_column(Text, nullable=False)
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class TicketORM(Base):
     """Driver appeal ticket — follows PENDING → UNRESOLVED → HUMAN_REVIEW → RESOLVED."""
     __tablename__ = "tickets"
@@ -137,6 +149,18 @@ class TicketORM(Base):
     )
 
 
+
+
+class UserORM(Base):
+    """Login account: a driver (DRIVER) or a reviewer (REVIEWER)."""
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    user_ref: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(16), nullable=False)  # DRIVER / REVIEWER
+    display_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class ChatSessionORM(Base):
@@ -173,11 +197,13 @@ class ChatMessageORM(Base):
 
 
 __all__ = [
+    "UserORM",
     "CaseORM",
     "ExplanationORM",
     "EvidenceORM",
     "AnalysisORM",
     "ReviewORM",
+    "ReviewerDecisionORM",
     "TicketORM",
     "AgentSuggestionORM",
     "TicketReviewORM",

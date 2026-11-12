@@ -6,10 +6,8 @@
   <meta content="GSM Driver App - Cổng Hỗ Trợ & Giải Trình Tài Xế Xanh SM" name="description">
   <title>GSM Driver App · Cổng Hỗ Trợ &amp; Giải Trình Tài Xế</title>
 
-  <!-- Google Fonts: Plus Jakarta Sans -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <!-- Material Symbols Outlined -->
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
@@ -50,7 +48,7 @@
             "gsm-light": "#dff5f6"
           },
           fontFamily: {
-            sans: ["Plus Jakarta Sans", "sans-serif"]
+            sans: ["Arial", "sans-serif"]
           },
           boxShadow: {
             'gsm-soft': '0 4px 20px -2px rgba(0, 105, 110, 0.12), 0 2px 6px -1px rgba(0, 0, 0, 0.04)',
@@ -85,7 +83,7 @@
         margin: 0;
         padding: 0;
         background-color: #faf8ff;
-        font-family: 'Plus Jakarta Sans', sans-serif;
+        font-family: Arial, sans-serif;
         color: #131b2e;
         -webkit-font-smoothing: antialiased;
       }
@@ -145,17 +143,12 @@
   <!-- 1. TOP HEADER (CỐ ĐỊNH PHÍA TRÊN) -->
   <!-- ======================================================== -->
   <header class="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 z-50 px-4 lg:px-6 flex items-center justify-between shadow-[0_1px_6px_rgba(0,0,0,0.03)]">
-    <!-- Left: Hamburger button (Mobile only) & GSM App Logo -->
+    <!-- Left: GSM App Logo (Không còn nút menu hamburger trên mobile) -->
     <div class="flex items-center gap-3">
-      <!-- Mobile Drawer Toggle -->
-      <button id="mobile-menu-btn" type="button" aria-label="Mở menu" class="md:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 focus:outline-none transition-colors">
-        <span class="material-symbols-outlined text-[24px]">menu</span>
-      </button>
-
       <!-- Logo & Brand Title -->
       <a href="#" onclick="switchTab('tong-quan'); return false;" class="flex items-center gap-2.5 group">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#00696e] to-[#59c1c7] flex items-center justify-center text-white shadow-sm group-hover:scale-105 transition-transform">
-          <span class="material-symbols-outlined text-[22px]">electric_car</span>
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+          <img src="assets/logo_app.png" onerror="this.src='logo_app.png'" alt="GSM Driver App" class="w-full h-full object-contain">
         </div>
         <div class="flex flex-col">
           <div class="flex items-center gap-1.5">
@@ -190,7 +183,7 @@
       <!-- Notification Bell with Counter -->
       <button type="button" aria-label="Thông báo vi phạm" onclick="switchTab('danh-sach-vi-pham')" class="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors">
         <span class="material-symbols-outlined text-[22px]">notifications</span>
-        <span class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">1</span>
+        <span id="header-pending-count" class="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">1</span>
       </button>
 
       <!-- Driver Avatar & Info -->
@@ -199,8 +192,8 @@
              alt="Nguyễn Văn Minh" 
              class="w-8 h-8 rounded-full object-cover border border-slate-200">
         <div class="hidden sm:flex flex-col text-left text-xs leading-tight">
-          <span class="font-bold text-slate-800">Nguyễn Văn Minh</span>
-          <span class="text-teal-700 font-semibold text-[11px]">ID: DRV-8829</span>
+          <span class="font-bold text-slate-800" id="header-driver-name">Nguyễn Văn Minh</span>
+          <span class="text-teal-700 font-semibold text-[11px]" id="header-driver-id">ID: DEMO_D001</span>
         </div>
       </div>
     </div>
@@ -209,7 +202,7 @@
   <!-- ======================================================== -->
   <!-- 2. SIDEBAR BÊN TRÁI (LEFT NAVIGATION) -->
   <!-- ======================================================== -->
-  <aside id="app-sidebar" class="fixed left-0 top-16 bottom-0 w-64 bg-white border-r border-slate-200 z-40 -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out flex flex-col justify-between py-5 px-3">
+  <aside id="app-sidebar" class="hidden md:flex fixed left-0 top-16 bottom-0 w-64 bg-white border-r border-slate-200 z-40 flex-col justify-between py-5 px-3">
     <div class="space-y-4">
       <!-- Section Label -->
       <div class="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
@@ -233,7 +226,7 @@
             <span class="material-symbols-outlined text-[20px]">gavel</span>
             <span>Danh sách vi phạm</span>
           </div>
-          <span class="px-2 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200">1</span>
+          <span id="sidebar-pending-count" class="px-2 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200">1</span>
         </a>
 
         <!-- 3. LỊCH SỬ GIẢI TRÌNH -->
@@ -243,16 +236,15 @@
             <span class="material-symbols-outlined text-[20px]">fact_check</span>
             <span>Lịch sử giải trình</span>
           </div>
-          <span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">14/14</span>
+          <span id="sidebar-history-count" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">23/23</span>
         </a>
 
-        <!-- 4. TRỢ LÝ AI MANUCIAN (VỚI ICON CHATBOT LOGO_CHAT.PNG CÓ BACKGROUND) -->
+        <!-- 4. TRỢ LÝ AI MANUCIAN (ICON CHATBOT LOGO_CHAT.PNG) -->
         <a href="#tro-ly-ai-manucian" onclick="switchTab('tro-ly-ai-manucian'); return false;" id="nav-item-tro-ly-ai-manucian" 
            class="nav-tab-btn flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all group">
           <div class="flex items-center gap-3">
-            <!-- Icon Chatbot logo_chat.png có background -->
-            <div class="w-7 h-7 rounded-lg chatbot-avatar-bg p-0.5 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform">
-              <img src="assets/logo_chat.png" onerror="this.src='logo_chat.png'" alt="AI Manucian" class="w-full h-full object-contain rounded-md">
+            <div class="w-7 h-7 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+              <img src="assets/logo_chat.png" onerror="this.src='logo_chat.png'" alt="AI Manucian" class="w-full h-full object-contain">
             </div>
             <span class="font-bold text-slate-800">Trợ lý AI Manucian</span>
           </div>
@@ -268,9 +260,9 @@
         <div class="flex items-center justify-between mb-1">
           <span class="text-[11px] font-bold text-teal-800 flex items-center gap-1">
             <span class="material-symbols-outlined text-[14px]">bolt</span>
-            VinFast VF5 Plus
+            <span id="sidebar-vehicle-model">VinFast VF5 Plus</span>
           </span>
-          <span class="text-[10px] font-mono font-bold bg-white px-1.5 py-0.5 rounded text-slate-700 border border-slate-200">51K-889.20</span>
+          <span id="sidebar-vehicle-plate" class="text-[10px] font-mono font-bold bg-white px-1.5 py-0.5 rounded text-slate-700 border border-slate-200">51K-123.45</span>
         </div>
         <p class="text-[11px] text-slate-600 leading-tight">Đối tác Xanh SM Kim Cương • Đang trực tuyến</p>
       </div>
@@ -285,8 +277,7 @@
     </div>
   </aside>
 
-  <!-- Mobile Drawer Overlay Backdrop -->
-  <div id="drawer-backdrop" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 hidden md:hidden transition-opacity"></div>
+
 
   <!-- ======================================================== -->
   <!-- 3. MAIN CONTENT CONTAINER -->
@@ -313,8 +304,8 @@
               </div>
               <div class="space-y-1.5">
                 <div class="flex flex-wrap items-center gap-2">
-                  <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Nguyễn Văn Minh</h1>
-                  <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200">ID: DRV-8829</span>
+                  <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight" id="overview-driver-name">Nguyễn Văn Minh</h1>
+                  <span class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-xs border border-slate-200" id="overview-driver-id">ID: DEMO_D001</span>
                   <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-gradient-to-r from-teal-500/10 via-cyan-500/10 to-teal-500/20 text-[#00696e] border border-teal-200/80 text-xs font-bold">
                     <span class="material-symbols-outlined text-[15px] text-[#00696e]">diamond</span>
                     Đối tác Kim Cương GSM
@@ -356,24 +347,20 @@
               <div class="space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
                   <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">Bạn có 1 vi phạm cần xử lý giải trình</h3>
-                  <span class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-200 text-amber-900">#VIO-2026-001</span>
+                  <span id="alert-case-badge" class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-200 text-amber-900">#DEMO_C002</span>
                 </div>
-                <p class="text-xs sm:text-[13px] text-slate-600">
-                  Nghi vấn trôi tín hiệu GPS chuyến #BK-99120 tại Hầm B2 Vincom 
+                <p id="alert-case-desc" class="text-xs sm:text-[13px] text-slate-600">
+                  Mất tín hiệu định vị GPS chuyến #DEMO_T002
                   <span class="text-slate-400 mx-1">•</span> 
-                  Thời hạn: <span class="font-bold text-amber-800">còn 37 giờ 45 phút</span> (Hạn chót: 23:59 ngày 25/02/2026)
+                  Thời hạn: <span class="font-bold text-amber-800">Còn 48 giờ</span>
                 </p>
               </div>
             </div>
             
             <div class="flex items-center gap-2.5 shrink-0 pt-2 sm:pt-0 border-t border-amber-200/60 sm:border-0 justify-end">
-              <button type="button" onclick="openAppealModal('VIO-2026-001')" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow transition-all bg-[#00696e] hover:bg-[#004f53] cursor-pointer whitespace-nowrap">
-                <span>Giải trình ngay</span>
+              <button id="alert-detail-btn" type="button" onclick="switchTab('danh-sach-vi-pham')" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs sm:text-sm shadow-sm hover:shadow transition-all bg-[#00696e] hover:bg-[#004f53] cursor-pointer whitespace-nowrap">
+                <span>Xem chi tiết</span>
                 <span class="material-symbols-outlined text-[16px] sm:text-[18px]">arrow_forward</span>
-              </button>
-              <button type="button" onclick="askAiAboutCase('VIO-2026-001')" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold text-xs sm:text-sm hover:bg-amber-100/60 transition-all cursor-pointer whitespace-nowrap">
-                <span class="material-symbols-outlined text-[16px]">smart_toy</span>
-                <span>Hỏi AI Manucian</span>
               </button>
             </div>
           </div>
@@ -575,7 +562,7 @@
                 </div>
                 <div class="flex items-center justify-between py-1.5 border-b border-slate-50">
                   <span class="text-slate-500 font-medium">Biển số kiểm soát</span>
-                  <span class="font-mono font-bold text-slate-900 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded text-xs">51K-889.20</span>
+                  <span id="overview-vehicle-plate" class="font-mono font-bold text-slate-900 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded text-xs">51K-123.45</span>
                 </div>
                 <div class="flex items-center justify-between py-1.5 border-b border-slate-50">
                   <span class="text-slate-500 font-medium">Loại hình dịch vụ</span>
@@ -614,7 +601,7 @@
                   <span class="text-slate-500 font-medium">Tỷ lệ giải trình được chấp thuận</span>
                   <div class="flex items-center gap-2">
                     <span class="font-extrabold text-emerald-600">100%</span>
-                    <span class="text-xs text-emerald-800 font-semibold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">14/14 hồ sơ miễn phạt</span>
+                    <span id="overview-approved-appeals" class="text-xs text-emerald-800 font-semibold bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">23/23 hồ sơ miễn phạt</span>
                   </div>
                 </div>
                 <div class="flex items-center justify-between py-1.5 border-b border-slate-50">
@@ -673,7 +660,7 @@
             <p class="text-xs text-slate-500">Xem xét và giải trình kịp thời để bảo vệ quyền lợi và điểm tin cậy tài xế</p>
           </div>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="openAppealModal('VIO-2026-001')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white text-xs font-bold shadow-sm transition-all">
+            <button type="button" onclick="openAppealModal('DEMO_C002')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white text-xs font-bold shadow-sm transition-all">
               <span class="material-symbols-outlined text-[18px]">edit_document</span>
               <span>Nộp giải trình mới</span>
             </button>
@@ -682,128 +669,72 @@
 
         <!-- Filters Bar -->
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 bg-white rounded-xl border border-slate-200 shadow-xs">
-          <div class="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold">
-            <button type="button" class="px-3 py-1.5 rounded-lg bg-[#59c1c7] text-[#004d50] font-bold shadow-xs whitespace-nowrap">Tất cả (2)</button>
-            <button type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 whitespace-nowrap">Cần giải trình (1)</button>
-            <button type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 whitespace-nowrap">Đang xét duyệt (1)</button>
-            <button type="button" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 whitespace-nowrap">Đã giải quyết</button>
+          <div class="flex items-center gap-1.5 overflow-x-auto text-xs font-semibold" id="violation-filter-buttons">
+            <button type="button" onclick="filterViolationsTab('ALL', this)" class="vio-filter-btn px-3 py-1.5 rounded-lg bg-[#59c1c7] text-[#004d50] font-bold shadow-xs whitespace-nowrap">Tất cả (<span id="count-all-cases">100</span>)</button>
+            <button type="button" onclick="filterViolationsTab('AWAITING', this)" class="vio-filter-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 whitespace-nowrap">Cần giải trình (<span id="count-awaiting-cases">21</span>)</button>
+            <button type="button" onclick="filterViolationsTab('PENDING_REVIEW', this)" class="vio-filter-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 whitespace-nowrap">Đang xét duyệt (<span id="count-pending-cases">24</span>)</button>
+            <button type="button" onclick="filterViolationsTab('REVIEW_COMPLETED', this)" class="vio-filter-btn px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 whitespace-nowrap">Đã giải quyết (<span id="count-resolved-cases">23</span>)</button>
           </div>
           <div class="relative">
-            <input type="text" placeholder="Tìm kiếm mã chuyến, mã vi phạm..." class="w-full sm:w-64 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:border-[#00696e] focus:ring-[#00696e]">
+            <input type="text" id="violation-search-input" oninput="filterViolationsBySearch(this.value)" placeholder="Tìm kiếm mã chuyến, mã vi phạm..." class="w-full sm:w-64 pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 focus:border-[#00696e] focus:ring-[#00696e]">
             <span class="material-symbols-outlined text-[16px] text-slate-400 absolute left-2.5 top-2">search</span>
           </div>
         </div>
 
         <!-- Danh sách thẻ vi phạm -->
-        <div class="space-y-4">
-          <!-- VI PHẠM 1: CẦN GIẢI TRÌNH (URGENT) -->
-          <div class="bg-white border-2 border-amber-300 rounded-2xl p-5 shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold text-sm">
-                  <span class="material-symbols-outlined text-[20px]">warning</span>
-                </span>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="font-extrabold text-slate-900 text-base">Mã hồ sơ: #VIO-2026-001</span>
-                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200">Yêu cầu giải trình</span>
-                  </div>
-                  <span class="text-xs text-slate-500">Chuyến xe: #BK-99120 • 14:23, 05/11/2026</span>
-                </div>
+        <div id="violations-list-container" class="space-y-4">
+          <!-- VI PHẠM 1: DEMO_C002 (COMPACT ALERT CARD - 2 ROWS) -->
+          <div class="bg-white border border-amber-200 hover:border-amber-300 rounded-xl p-3.5 sm:p-4 shadow-xs hover:shadow-sm transition-all flex flex-col gap-3">
+            <!-- DÒNG 1 (Header - Thông tin vi phạm) -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="material-symbols-outlined text-amber-500 text-[20px] shrink-0 font-medium">warning</span>
+                <h3 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">Mất tín hiệu định vị GPS (GPS_LOST)</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">Yêu cầu giải trình</span>
               </div>
-              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 font-bold text-xs border border-amber-200 self-start sm:self-auto">
-                <span class="material-symbols-outlined text-[15px]">schedule</span>
-                <span>Hạn chót: Còn 37 giờ 45 phút</span>
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 font-bold text-xs border border-amber-200 shrink-0 self-start sm:self-auto">
+                <span>🕒</span>
+                <span>Hạn chót: Còn 48 giờ</span>
               </div>
             </div>
 
-            <!-- Content Details -->
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
-              <div class="space-y-1">
-                <span class="text-slate-400 text-xs block">Lý do nghi vấn hệ thống</span>
-                <p class="font-bold text-slate-800">Trôi định vị GPS tầng hầm (12% SNR)</p>
-                <p class="text-xs text-slate-500">Khoảng ngắt kết nối kéo dài 11 phút tại Hầm B2 Vincom Center Đồng Khởi.</p>
-              </div>
-              <div class="space-y-1">
-                <span class="text-slate-400 text-xs block">Tuyến hành trình ghi nhận</span>
-                <p class="font-semibold text-slate-800">Vincom Đồng Khởi → KĐT Sala, Q2</p>
-                <p class="text-xs text-slate-500">Xe dừng tại điểm đón hầm B2 đón khách hẹn trước.</p>
-              </div>
-              <div class="space-y-1">
-                <span class="text-slate-400 text-xs block">Tác động tài khoản</span>
-                <p class="font-bold text-emerald-700 flex items-center gap-1">
-                  <span class="material-symbols-outlined text-[16px]">shield</span>
-                  Chưa trừ điểm • Đang bảo toàn thưởng
-                </p>
-                <p class="text-xs text-slate-500">Cung cấp vé bãi xe hoặc dashcam để được miễn trừ 100%.</p>
-              </div>
-            </div>
-
-            <!-- AI Insight Box -->
-            <div class="p-3.5 bg-[#dff5f6]/70 rounded-xl border border-[#b8e8eb] flex items-start gap-3">
-              <div class="w-8 h-8 rounded-lg chatbot-avatar-bg p-0.5 shrink-0 flex items-center justify-center">
-                <img src="assets/logo_chat.png" onerror="this.src='logo_chat.png'" alt="AI Manucian" class="w-full h-full object-contain rounded-md">
-              </div>
-              <div class="flex-1 text-xs">
-                <span class="font-bold text-[#004d50] block">AI Manucian phân tích:</span>
-                <p class="text-slate-700 mt-0.5">Trường hợp này thuộc diện miễn trừ trực tiếp theo <strong>Mục 4.2 Quy chế GSM</strong> (suy hao tín hiệu kết cấu bê tông hầm). Bạn chỉ cần chụp ảnh cuống vé xe hầm B2 là hồ sơ sẽ được duyệt tự động.</p>
-              </div>
-            </div>
-
-            <!-- Actions Footer -->
-            <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-              <span class="text-xs text-slate-500">Chứng cứ đề xuất: <strong>Cuống vé gửi xe</strong> hoặc <strong>Clip Camera hành trình</strong></span>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="askAiAboutCase('VIO-2026-001')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all flex items-center gap-1.5">
-                  <span class="material-symbols-outlined text-[16px] text-teal-700">smart_toy</span>
-                  <span>Nhờ AI soạn mẫu</span>
-                </button>
-                <button type="button" onclick="openAppealModal('VIO-2026-001')" class="px-4 py-2 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white text-xs font-bold shadow-sm transition-all flex items-center gap-1.5">
-                  <span>Gửi hồ sơ giải trình</span>
-                  <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
-                </button>
-              </div>
+            <!-- DÒNG 2 (Action Buttons - Ngay bên dưới dòng 1) -->
+            <div class="flex items-center gap-2.5 pt-0.5">
+              <button type="button" onclick="openAppealModal('DEMO_C002')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <span>Xem chi tiết</span>
+              </button>
+              <button type="button" onclick="askAiAboutCase('DEMO_C002')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-bold transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[16px] text-[#00696e]">smart_toy</span>
+                <span>Hỏi Chatbot</span>
+              </button>
             </div>
           </div>
 
-          <!-- VI PHẠM 2: ĐANG XÉT DUYỆT -->
-          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-              <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-800 flex items-center justify-center font-bold text-sm">
-                  <span class="material-symbols-outlined text-[20px]">hourglass_top</span>
-                </span>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <span class="font-extrabold text-slate-900 text-base">Mã hồ sơ: #VIO-2026-002</span>
-                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-sky-100 text-sky-800 border border-sky-200">Đang thẩm định</span>
-                  </div>
-                  <span class="text-xs text-slate-500">Chuyến xe: #BK-98840 • 10:15, 04/11/2026</span>
-                </div>
+          <!-- VI PHẠM 2: DEMO_C003 (COMPACT ALERT CARD - 2 ROWS) -->
+          <div class="bg-white border border-amber-200 hover:border-amber-300 rounded-xl p-3.5 sm:p-4 shadow-xs hover:shadow-sm transition-all flex flex-col gap-3">
+            <!-- DÒNG 1 (Header - Thông tin vi phạm) -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="material-symbols-outlined text-amber-500 text-[20px] shrink-0 font-medium">warning</span>
+                <h3 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">Dừng ghép kho quá 35 phút ngoài khu vực quy định</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">Cần bổ sung chứng từ</span>
               </div>
-              <span class="text-xs font-semibold text-slate-500">Đã nộp giải trình lúc 11:30 ngày 04/11/2026</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs sm:text-sm">
-              <div class="space-y-1">
-                <span class="text-slate-400 text-xs block">Lý do nghi vấn</span>
-                <p class="font-bold text-slate-800">Lệch lộ trình đề xuất (Tránh ngập)</p>
-              </div>
-              <div class="space-y-1">
-                <span class="text-slate-400 text-xs block">Minh chứng đã gửi</span>
-                <p class="font-semibold text-slate-800">Ảnh ngập nước đường Nguyễn Hữu Cảnh</p>
-              </div>
-              <div class="space-y-1">
-                <span class="text-slate-400 text-xs block">Tiến độ thẩm duyệt</span>
-                <p class="font-bold text-sky-700">Chuyên viên GSM đang rà soát dữ liệu triều cường</p>
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 font-bold text-xs border border-amber-200 shrink-0 self-start sm:self-auto">
+                <span>🕒</span>
+                <span>Hạn chót: Còn 12 giờ</span>
               </div>
             </div>
 
-            <div class="flex items-center justify-between pt-2 text-xs">
-              <span class="text-slate-500">Cam kết phản hồi trong 24 giờ làm việc</span>
-              <button type="button" onclick="switchTab('lich-su-giai-trinh')" class="text-teal-700 font-bold hover:underline flex items-center gap-1">
-                <span>Xem tiến trình</span>
-                <span class="material-symbols-outlined text-[15px]">chevron_right</span>
+            <!-- DÒNG 2 (Action Buttons - Ngay bên dưới dòng 1) -->
+            <div class="flex items-center gap-2.5 pt-0.5">
+              <button type="button" onclick="openAppealModal('DEMO_C003')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <span>Xem chi tiết</span>
+              </button>
+              <button type="button" onclick="askAiAboutCase('DEMO_C003')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-bold transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[16px] text-[#00696e]">smart_toy</span>
+                <span>Hỏi Chatbot</span>
               </button>
             </div>
           </div>
@@ -824,16 +755,16 @@
             <p class="text-xs text-slate-500">Theo dõi toàn bộ các hồ sơ đã nộp và quyết định phê duyệt từ Hội đồng Thẩm duyệt GSM</p>
           </div>
           <div class="flex items-center gap-2">
-            <span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1.5 border border-emerald-200">
+            <span id="history-badge-count" class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1.5 border border-emerald-200">
               <span class="material-symbols-outlined text-[16px]">verified</span>
-              14/14 Hồ sơ được chấp thuận (100%)
+              23/23 Hồ sơ được chấp thuận (100%)
             </span>
           </div>
         </div>
 
         <!-- History Cases List -->
-        <div class="space-y-4">
-          <!-- Item 1: VIO-2026-089 (Resolved - Approved) -->
+        <div id="history-list-container" class="space-y-4">
+          <!-- Item 1: DEMO_C001 (Resolved - Approved) -->
           <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div class="flex items-center gap-3">
@@ -842,10 +773,10 @@
                 </span>
                 <div>
                   <div class="flex items-center gap-2">
-                    <span class="font-bold text-slate-900 text-sm sm:text-base">Hồ sơ: #VIO-2026-089</span>
+                    <span class="font-bold text-slate-900 text-sm sm:text-base">Hồ sơ: #DEMO_C001</span>
                     <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">Chấp thuận miễn phạt 100%</span>
                   </div>
-                  <span class="text-xs text-slate-500">Sự cố: Lệch lộ trình khách hẹn • Chuyến #BK-81190 • 28/10/2026</span>
+                  <span class="text-xs text-slate-500">Sự cố: Lệch tuyến do đường cấm / công trường • Chuyến #DEMO_T001 • 28/10/2026</span>
                 </div>
               </div>
               <span class="text-xs font-semibold text-slate-400">Phê duyệt: 29/10/2026</span>
@@ -878,11 +809,11 @@
 
             <div class="p-3 bg-slate-50 rounded-xl text-xs space-y-1">
               <span class="font-bold text-slate-800">Quyết định của Hội đồng:</span>
-              <p class="text-slate-600">Xác thực khách hàng yêu cầu đổi điểm trả qua tin nhắn ứng dụng. Áp dụng Điều 6.1 Quy chế phục vụ hành khách GSM. Bảo toàn toàn bộ điểm tin cậy và thưởng chuyến đi.</p>
+              <p class="text-slate-600">Đã đối soát hình ảnh rào chắn và văn bản cấm đường. Áp dụng quy chế bất khả kháng GSM. Bảo toàn toàn bộ điểm tin cậy và thưởng chuyến đi.</p>
             </div>
           </div>
 
-          <!-- Item 2: VIO-2026-064 (Resolved - Approved) -->
+          <!-- Item 2: DEMO_C008 (Resolved - Approved) -->
           <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
               <div class="flex items-center gap-3">
@@ -891,10 +822,10 @@
                 </span>
                 <div>
                   <div class="flex items-center gap-2">
-                    <span class="font-bold text-slate-900 text-sm sm:text-base">Hồ sơ: #VIO-2026-064</span>
+                    <span class="font-bold text-slate-900 text-sm sm:text-base">Hồ sơ: #DEMO_C008</span>
                     <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">Chấp thuận miễn phạt 100%</span>
                   </div>
-                  <span class="text-xs text-slate-500">Sự cố: Đón trễ 9 phút do ngập triều cường • Chuyến #BK-74921 • 15/10/2026</span>
+                  <span class="text-xs text-slate-500">Sự cố: Tránh ngập triều cường • Chuyến #DEMO_T008 • 15/10/2026</span>
                 </div>
               </div>
               <span class="text-xs font-semibold text-slate-400">Phê duyệt: 16/10/2026</span>
@@ -902,7 +833,7 @@
 
             <div class="p-3 bg-slate-50 rounded-xl text-xs space-y-1">
               <span class="font-bold text-slate-800">Căn cứ miễn trừ:</span>
-              <p class="text-slate-600">Hình ảnh đường ngập được xác thực qua telematics cảm biến ngập xe VF5. Bảo toàn 100% quyền lợi.</p>
+              <p class="text-slate-600">Hình ảnh triều cường đường Nguyễn Hữu Cảnh được xác thực qua telematics và dữ liệu trạm khí tượng. Bảo toàn 100% quyền lợi.</p>
             </div>
           </div>
         </div>
@@ -924,9 +855,9 @@
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <h3 class="font-bold text-slate-900 text-sm sm:text-base truncate">Trợ lý AI Manucian</h3>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-200">Chuyên gia GSM</span>
+                  <span id="chat-header-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 border border-teal-200">Chuyên gia GSM</span>
                 </div>
-                <div class="flex items-center gap-1.5 text-xs text-slate-500">
+                <div id="chat-header-status-text" class="flex items-center gap-1.5 text-xs text-slate-500">
                   <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span>Trực tuyến 24/7 • Sẵn sàng hỗ trợ quy chế &amp; soạn đơn</span>
                 </div>
@@ -937,7 +868,7 @@
               <button type="button" onclick="clearChatHistory()" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors" title="Làm mới hội thoại">
                 <span class="material-symbols-outlined text-[20px]">refresh</span>
               </button>
-              <button type="button" onclick="openAppealModal('VIO-2026-001')" class="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00696e] text-white font-bold text-xs hover:bg-[#004f53] transition-all">
+              <button type="button" onclick="openAppealModal('DEMO_C002')" class="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#00696e] text-white font-bold text-xs hover:bg-[#004f53] transition-all">
                 <span class="material-symbols-outlined text-[16px]">edit_document</span>
                 <span>Mở mẫu giải trình</span>
               </button>
@@ -948,7 +879,7 @@
           <div class="bg-teal-50/70 border-b border-teal-100 px-4 py-2 flex items-center justify-between text-xs text-teal-900">
             <div class="flex items-center gap-2 truncate">
               <span class="material-symbols-outlined text-[16px] text-teal-700 shrink-0">folder_open</span>
-              <span class="truncate">Đang liên kết hồ sơ: <strong>#VIO-2026-001 (Trôi định vị GPS Hầm B2 Vincom)</strong></span>
+              <span class="truncate">Đang liên kết hồ sơ: <strong id="chat-linked-case">#DEMO_C002 (Mất định vị GPS chuyến #DEMO_T002)</strong></span>
             </div>
             <span class="text-teal-700 font-bold shrink-0">Ưu tiên line 1</span>
           </div>
@@ -964,9 +895,9 @@
               </div>
               <div class="flex-1 max-w-2xl space-y-2.5">
                 <div class="bg-slate-100/80 rounded-2xl rounded-tl-sm p-4 text-slate-800 text-xs sm:text-sm leading-relaxed space-y-2">
-                  <p>Chào Bác tài <strong>Nguyễn Văn Minh</strong>! Tôi là <strong>Trợ lý AI Manucian</strong> — trợ lý chuyên trách quy chế vận hành và giải trình khiếu nại GSM của anh.</p>
-                  <p>Tôi đã nạp dữ liệu chuyến <strong>#BK-99120</strong> (14:23 ngày 05/11/2026). Dữ liệu hộp đen ghi nhận tín hiệu GPS suy hao 12% SNR khi xe xuống hầm B2 Vincom Center Đồng Khởi.</p>
-                  <p>Theo <strong>Mục 4.2 Quy chế Định vị Công nghệ GSM &amp; Nghị định 100/2019</strong>, trường hợp này thuộc diện <strong>MIỄN TRỪ 100%</strong> khi có tài liệu minh chứng hợp lệ.</p>
+                  <p>Chào Bác tài <strong>Nguyễn Văn Minh</strong>! Tôi là <strong>Trợ lý AI Manucian</strong> — trợ lý chuyên trách quy chế vận hành và hỗ trợ giải trình sự cố GSM của anh.</p>
+                  <p>Hệ thống tự động liên kết cơ sở dữ liệu vi phạm <strong>synthetic_100</strong>, hỗ trợ tra cứu quy chế, đối soát dữ liệu hành trình hộp đen và soạn thảo bản giải trình chuẩn quy chế.</p>
+                  <p>Bác tài cần kiểm tra quy chế cho chuyến xe nào hoặc nhờ AI soạn mẫu, hãy gửi câu hỏi hoặc chọn các chủ đề nhanh bên dưới!</p>
                 </div>
 
                 <!-- Recommendation Card -->
@@ -974,18 +905,18 @@
                   <div class="flex items-center justify-between">
                     <span class="font-bold text-[#004d50] flex items-center gap-1">
                       <span class="material-symbols-outlined text-[16px]">inventory_2</span>
-                      Chứng cứ cần thiết để miễn trừ:
+                      Chứng cứ thông dụng cần thiết:
                     </span>
                     <button type="button" onclick="autoFillAppealDraft()" class="text-xs font-bold text-[#00696e] hover:underline">Áp dụng mẫu ngay →</button>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
                     <div class="p-2 rounded-lg bg-white border border-teal-100 flex items-start gap-2">
                       <span class="w-4 h-4 rounded-full bg-teal-100 text-[#00696e] font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">1</span>
-                      <div><strong>Cuống vé gửi xe</strong> (khớp giờ 14:20 - 14:35)</div>
+                      <div><strong>Cuống vé bãi xe / Tệp log</strong> (khớp giờ hành trình)</div>
                     </div>
                     <div class="p-2 rounded-lg bg-white border border-teal-100 flex items-start gap-2">
                       <span class="w-4 h-4 rounded-full bg-teal-100 text-[#00696e] font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">2</span>
-                      <div><strong>Clip Dashcam</strong> đón khách tầng hầm</div>
+                      <div><strong>Clip Dashcam / Ảnh hiện trường</strong> thực tế</div>
                     </div>
                   </div>
                 </div>
@@ -995,7 +926,7 @@
             <!-- Turn 2: User Message -->
             <div class="flex items-start justify-end gap-2">
               <div class="bg-[#00696e] text-white rounded-2xl rounded-tr-sm p-3.5 max-w-[85%] sm:max-w-xl text-xs sm:text-sm leading-relaxed shadow-xs">
-                Tôi có giữ cuống vé giấy lúc đón khách ở hầm B2 và video camera hành trình, Manucian soạn giúp tôi lý do giải trình ngắn gọn chuẩn nhất nhé!
+                Manucian soạn giúp tôi lý do giải trình ngắn gọn chuẩn nhất cho sự cố mất định vị GPS nhé!
               </div>
             </div>
 
@@ -1006,7 +937,7 @@
               </div>
               <div class="flex-1 max-w-2xl space-y-2">
                 <div class="bg-slate-100/80 rounded-2xl rounded-tl-sm p-4 text-slate-800 text-xs sm:text-sm leading-relaxed space-y-2.5">
-                  <p>Dạ được ngay Bác tài! Cuống vé bãi xe kết hợp video camera hành trình là <strong>minh chứng có giá trị bảo vệ cao nhất</strong>.</p>
+                  <p>Dạ được ngay Bác tài! Dưới đây là bản giải trình mẫu chuẩn quy chế GSM đã được tối ưu:</p>
                   
                   <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-1.5">
                     <div class="flex items-center justify-between text-xs font-bold text-slate-500">
@@ -1015,7 +946,7 @@
                         <span class="material-symbols-outlined text-[14px]">content_copy</span> Sao chép
                       </button>
                     </div>
-                    <p id="sample-appeal-text" class="text-slate-800 font-medium italic">"Tôi đang thực hiện chuyến xe #BK-99120 đón khách hẹn tại tầng hầm B2 Vincom Center Đồng Khởi. Do kết cấu bê tông tầng hầm kín gây suy hao sóng định vị GPS (cường độ chỉ 12%), phương tiện không sai lộ trình. Kèm theo đây là cuống vé gửi xe khớp khung giờ 14:22 và trích xuất clip camera hành trình xác thực."</p>
+                    <p id="sample-appeal-text" class="text-slate-800 font-medium italic">"Tôi đang thực hiện chuyến xe #DEMO_T002. Trong quá trình đón khách, do khu vực che khuất sóng và kết cấu công trình kín gây suy hao tín hiệu định vị GPS tạm thời, phương tiện không sai lộ trình. Kèm theo đây là tài liệu xác thực và trích xuất camera hành trình chứng minh sự việc diễn ra hoàn toàn khách quan."</p>
                   </div>
 
                   <div class="flex items-center gap-2 pt-1">
@@ -1031,17 +962,17 @@
           </div>
 
           <!-- Quick Suggestion Chips -->
-          <div class="px-4 py-2 border-t border-slate-100 bg-white flex items-center gap-2 overflow-x-auto select-none">
-            <button type="button" onclick="sendQuickQuery('Quy chế miễn trừ Mục 4.2 đối với mất sóng tầng hầm quy định thế nào?')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1">
-              📄 Quy chế miễn trừ Mục 4.2?
+          <div id="chat-quick-chips" class="px-4 py-2 border-t border-slate-100 bg-white flex items-center gap-2 overflow-x-auto select-none">
+            <button type="button" onclick="sendQuickQuery('Quy chế miễn trừ theo quy chế GSM quy định thế nào?')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1 cursor-pointer">
+              📄 Quy chế miễn trừ sự cố?
             </button>
-            <button type="button" onclick="sendQuickQuery('Cách chụp cuống vé xe và dashcam để AI nhận diện nhanh nhất?')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1">
+            <button type="button" onclick="sendQuickQuery('Cách chụp cuống vé xe và dashcam để AI nhận diện nhanh nhất?')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1 cursor-pointer">
               📸 Cách chụp vé xe hợp lệ?
             </button>
-            <button type="button" onclick="sendQuickQuery('Tiền thưởng của tôi có bị tạm giữ trong lúc chờ giải trình không?')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1">
+            <button type="button" onclick="sendQuickQuery('Tiền thưởng của tôi có bị tạm giữ trong lúc chờ giải trình không?')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1 cursor-pointer">
               💰 Quy định bảo toàn tiền thưởng?
             </button>
-            <button type="button" onclick="sendQuickQuery('Hạn chót giải trình hồ sơ #VIO-2026-001 là khi nào?')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1">
+            <button type="button" onclick="sendQuickQuery('Hạn chót giải trình hồ sơ là khi nào?')" class="whitespace-nowrap px-3 py-1.5 rounded-full bg-slate-100 hover:bg-teal-50 hover:text-teal-800 text-slate-700 text-xs font-semibold border border-slate-200 transition-colors flex items-center gap-1 cursor-pointer">
               ⏳ Hạn chót giải trình?
             </button>
           </div>
@@ -1049,11 +980,11 @@
           <!-- Chat Input Bar -->
           <div class="p-3 border-t border-slate-200 bg-white">
             <form id="chat-input-form" onsubmit="handleChatSubmit(event)" class="flex items-center gap-2">
-              <button type="button" onclick="openAppealModal('VIO-2026-001')" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors shrink-0" title="Đính kèm tệp">
+              <button id="chat-attach-btn" type="button" onclick="openAppealModal('DEMO_C002')" class="p-2 rounded-xl text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors shrink-0 cursor-pointer" title="Đính kèm tệp">
                 <span class="material-symbols-outlined text-[22px]">attach_file</span>
               </button>
-              <input id="chat-input-text" type="text" placeholder="Hỏi AI Manucian về quy chế hoặc soạn thảo giải trình..." autocomplete="off" class="flex-1 text-xs sm:text-sm py-2 px-3.5 rounded-xl border border-slate-200 focus:border-[#00696e] focus:ring-1 focus:ring-[#00696e] bg-slate-50/60 focus:bg-white transition-all">
-              <button type="submit" class="p-2.5 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white flex items-center justify-center transition-all shadow-xs shrink-0" title="Gửi câu hỏi">
+              <input id="chat-input-text" type="text" onkeydown="if(event.key==='Enter' && isAiResponding){event.preventDefault(); return false;}" placeholder="Hỏi AI Manucian về quy chế hoặc soạn thảo giải trình..." autocomplete="off" class="flex-1 text-xs sm:text-sm py-2 px-3.5 rounded-xl border border-slate-200 focus:border-[#00696e] focus:ring-1 focus:ring-[#00696e] bg-slate-50/60 focus:bg-white transition-all">
+              <button id="chat-send-btn" type="submit" class="p-2.5 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white flex items-center justify-center transition-all shadow-xs shrink-0 cursor-pointer" title="Gửi câu hỏi">
                 <span class="material-symbols-outlined text-[20px]">arrow_upward</span>
               </button>
             </form>
@@ -1069,42 +1000,45 @@
   <!-- 4. MOBILE BOTTOM NAVIGATION (HIỂN THỊ DƯỚI ĐÁY TRÊN ĐIỆN THOẠI) -->
   <!-- ======================================================== -->
   <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] pb-safe">
-    <div class="grid grid-cols-4 items-center h-16 px-1">
+    <div class="grid grid-cols-4 items-center h-16 px-2">
       <!-- 1. Tổng quan -->
-      <button type="button" onclick="switchTab('tong-quan')" id="mobile-tab-tong-quan" class="mobile-nav-btn active flex flex-col items-center justify-center gap-1 text-[#00696e] font-bold">
-        <span class="material-symbols-outlined text-[22px]">dashboard</span>
-        <span class="text-[11px] leading-none">Tổng quan</span>
+      <button type="button" onclick="switchTab('tong-quan')" id="mobile-tab-tong-quan" class="mobile-nav-btn active flex flex-col items-center justify-center h-full gap-1 transition-all py-1 text-[#00696e] font-bold">
+        <div class="w-8 h-8 flex items-center justify-center rounded-xl">
+          <span class="material-symbols-outlined text-[24px] leading-none">dashboard</span>
+        </div>
+        <span class="text-[11px] leading-tight text-center truncate max-w-full">Tổng quan</span>
       </button>
 
       <!-- 2. Danh sách vi phạm -->
-      <button type="button" onclick="switchTab('danh-sach-vi-pham')" id="mobile-tab-danh-sach-vi-pham" class="mobile-nav-btn relative flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
-        <div class="relative">
-          <span class="material-symbols-outlined text-[22px]">gavel</span>
-          <span class="absolute -top-1 -right-2 px-1 min-w-[14px] h-[14px] rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">1</span>
+      <button type="button" onclick="switchTab('danh-sach-vi-pham')" id="mobile-tab-danh-sach-vi-pham" class="mobile-nav-btn flex flex-col items-center justify-center h-full gap-1 transition-all py-1 text-slate-500 font-medium">
+        <div class="relative w-8 h-8 flex items-center justify-center rounded-xl">
+          <span class="material-symbols-outlined text-[24px] leading-none">gavel</span>
+          <span class="absolute -top-0.5 -right-0.5 px-1 min-w-[15px] h-[15px] rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center leading-none border border-white">1</span>
         </div>
-        <span class="text-[11px] leading-none">Vi phạm</span>
+        <span class="text-[11px] leading-tight text-center truncate max-w-full">DS Vi phạm</span>
       </button>
 
       <!-- 3. Lịch sử giải trình -->
-      <button type="button" onclick="switchTab('lich-su-giai-trinh')" id="mobile-tab-lich-su-giai-trinh" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
-        <span class="material-symbols-outlined text-[22px]">fact_check</span>
-        <span class="text-[11px] leading-none">Lịch sử</span>
+      <button type="button" onclick="switchTab('lich-su-giai-trinh')" id="mobile-tab-lich-su-giai-trinh" class="mobile-nav-btn flex flex-col items-center justify-center h-full gap-1 transition-all py-1 text-slate-500 font-medium">
+        <div class="w-8 h-8 flex items-center justify-center rounded-xl">
+          <span class="material-symbols-outlined text-[24px] leading-none">fact_check</span>
+        </div>
+        <span class="text-[11px] leading-tight text-center truncate max-w-full">Lịch sử</span>
       </button>
 
-      <!-- 4. Trợ lý AI Manucian (VỚI ICON CHATBOT LOGO_CHAT.PNG CÓ BACKGROUND) -->
-      <button type="button" onclick="switchTab('tro-ly-ai-manucian')" id="mobile-tab-tro-ly-ai-manucian" class="mobile-nav-btn flex flex-col items-center justify-center gap-1 text-slate-500 font-medium">
-        <div class="w-6 h-6 rounded-md chatbot-avatar-bg p-0.5 flex items-center justify-center shadow-xs">
-          <img src="assets/logo_chat.png" onerror="this.src='logo_chat.png'" alt="AI Manucian" class="w-full h-full object-contain rounded-xs">
+      <!-- 4. Trợ lý AI Manucian (Icon chatbot logo_chat.png không background, căn chỉnh đồng đều) -->
+      <button type="button" onclick="switchTab('tro-ly-ai-manucian')" id="mobile-tab-tro-ly-ai-manucian" class="mobile-nav-btn flex flex-col items-center justify-center h-full gap-1 transition-all py-1 text-slate-500 font-medium">
+        <div class="w-8 h-8 flex items-center justify-center rounded-xl">
+          <img src="assets/logo_chat.png" onerror="this.src='logo_chat.png'" alt="AI Manucian" class="w-6 h-6 object-contain">
         </div>
-        <span class="text-[11px] leading-none">Manucian</span>
+        <span class="text-[11px] leading-tight text-center truncate max-w-full">AI Manucian</span>
       </button>
     </div>
   </nav>
 
   <!-- ======================================================== -->
-  <!-- 5. NÚT NỔI CHATBOT FAB (GÓC PHẢI DƯỚI - LOGO_CHAT.PNG CÓ BACKGROUND) -->
-  <!-- ======================================================== -->
-  <div class="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-40">
+  <!-- 5. NÚT NỔI CHATBOT FAB (CHỈ HIỂN THỊ TRÊN DESKTOP, TRÊN MOBILE DÙNG BOTTOM BAR) -->
+  <div class="hidden md:block fixed bottom-6 right-6 z-40">
     <button type="button" onclick="switchTab('tro-ly-ai-manucian')" class="group relative flex items-center gap-2.5 pl-2 pr-4 py-2 rounded-full text-white font-bold text-xs sm:text-sm bg-gradient-to-r from-[#00696e] to-[#004f53] hover:from-[#004f53] hover:to-[#00696e] shadow-gsm-elevated hover:shadow-gsm-glow transition-all duration-300 border border-white/20 hover:scale-105 active:scale-95" title="Mở Trợ lý AI Manucian">
       <!-- Icon logo_chat.png có background viền tròn nổi bật -->
       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-full chatbot-avatar-bg p-1 flex items-center justify-center shrink-0 shadow-sm border border-white/30">
@@ -1132,7 +1066,7 @@
           </div>
           <div>
             <h3 class="font-extrabold text-slate-900 text-base sm:text-lg">Nộp Hồ Sơ Giải Trình Vi Phạm</h3>
-            <p class="text-xs text-slate-500">Mã vi phạm: <strong class="text-teal-800">#VIO-2026-001</strong> • Chuyến #BK-99120</p>
+            <p class="text-xs text-slate-500">Mã vi phạm: <strong id="appeal-modal-case-id" class="text-teal-800">#DEMO_C002</strong> • Chuyến <span id="appeal-modal-trip-id">#DEMO_T002</span></p>
           </div>
         </div>
         <button type="button" onclick="closeAppealModal()" class="text-slate-400 hover:text-slate-700 p-1.5 rounded-xl hover:bg-slate-100 transition-colors">
@@ -1146,7 +1080,7 @@
           <div class="w-6 h-6 rounded-md chatbot-avatar-bg p-0.5 shrink-0 flex items-center justify-center">
             <img src="assets/logo_chat.png" onerror="this.src='logo_chat.png'" alt="AI Manucian" class="w-full h-full object-contain rounded-xs">
           </div>
-          <span>Gợi ý từ AI Manucian: <strong>Áp dụng Mục 4.2 miễn trừ sóng tầng hầm</strong></span>
+          <span>Gợi ý từ AI Manucian: <strong id="appeal-modal-hint">Áp dụng quy chế miễn trừ sự cố khách quan</strong></span>
         </div>
         <button type="button" onclick="autoFillAppealDraft()" class="font-bold text-[#00696e] hover:underline whitespace-nowrap">Tự động điền</button>
       </div>
@@ -1161,7 +1095,7 @@
               <input type="radio" name="appeal_reason" value="tunnel" checked class="mt-0.5 text-teal-700 focus:ring-teal-500">
               <div>
                 <span class="font-bold text-slate-900 block text-xs">Mất sóng / nhiễu tín hiệu tầng hầm</span>
-                <span class="text-[11px] text-slate-500">Phù hợp dữ liệu hầm B2 và ngắt kết nối đột ngột</span>
+                <span class="text-[11px] text-slate-500">Khu vực che khuất sóng hoặc ngắt kết nối đột ngột</span>
               </div>
             </label>
             <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 cursor-pointer">
@@ -1182,7 +1116,7 @@
               <span class="material-symbols-outlined text-[14px]">auto_fix_high</span> AI Hỗ trợ soạn thảo
             </button>
           </div>
-          <textarea id="appeal-detail-text" rows="4" class="w-full text-xs sm:text-sm rounded-xl border-slate-300 focus:border-[#00696e] focus:ring-[#00696e] p-3 leading-relaxed" placeholder="Mô tả cụ thể hoàn cảnh (ví dụ: vào đón khách tầng hầm bê tông, có giữ vé bãi xe...)">Tôi đang thực hiện chuyến xe #BK-99120 đón khách tại tầng hầm B2 Vincom Center Đồng Khởi. Do tầng hầm có kết cấu bê tông dày, sóng GPS bị mất kết nối tạm thời gây ra hiện tượng định vị lệch so với vị trí thực tế trên hành trình.</textarea>
+          <textarea id="appeal-detail-text" rows="4" class="w-full text-xs sm:text-sm rounded-xl border-slate-300 focus:border-[#00696e] focus:ring-[#00696e] p-3 leading-relaxed" placeholder="Mô tả cụ thể hoàn cảnh sự cố...">Tôi đang thực hiện chuyến xe #DEMO_T002. Trong quá trình đón khách, do khu vực che khuất sóng và kết cấu công trình kín gây suy hao tín hiệu định vị GPS tạm thời, phương tiện không sai lộ trình. Kèm theo đây là tài liệu xác thực và trích xuất camera hành trình chứng minh sự việc diễn ra hoàn toàn khách quan.</textarea>
           <div class="flex items-center justify-between text-[11px] text-slate-400">
             <span>Tự động lưu nháp an toàn</span>
             <span>220 / 1000 ký tự</span>
@@ -1205,7 +1139,7 @@
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
               <div class="flex items-center gap-2.5 truncate">
                 <span class="material-symbols-outlined text-teal-600">image</span>
-                <span class="font-medium text-slate-800 truncate">Cuong_ve_xe_B2_Vincom_DongKhoi.jpg (2.4 MB)</span>
+                <span class="font-medium text-slate-800 truncate">Minh_chung_hien_truong.jpg (2.4 MB)</span>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold text-[10px] shrink-0">AI Đã khớp giờ</span>
               </div>
               <button type="button" class="text-slate-400 hover:text-red-500"><span class="material-symbols-outlined text-[18px]">delete</span></button>
@@ -1213,7 +1147,7 @@
             <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 text-xs">
               <div class="flex items-center gap-2.5 truncate">
                 <span class="material-symbols-outlined text-teal-600">movie</span>
-                <span class="font-medium text-slate-800 truncate">Dashcam_doan_xuong_ham_B2.mp4 (18.2 MB)</span>
+                <span class="font-medium text-slate-800 truncate">Dashcam_hanh_trinh.mp4 (18.2 MB)</span>
                 <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold text-[10px] shrink-0">Đã tải lên</span>
               </div>
               <button type="button" class="text-slate-400 hover:text-red-500"><span class="material-symbols-outlined text-[18px]">delete</span></button>
@@ -1301,46 +1235,12 @@
         activeMobileBtn.classList.remove('text-slate-500', 'font-medium');
       }
 
-      // 5. Close mobile drawer if open
-      closeMobileMenu();
-
-      // 6. Scroll to top
+      // 5. Scroll to top
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     // ----------------------------------------------------
-    // 2. MOBILE DRAWER TOGGLE
-    // ----------------------------------------------------
-    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-    const appSidebar = document.getElementById('app-sidebar');
-    const drawerBackdrop = document.getElementById('drawer-backdrop');
-
-    function openMobileMenu() {
-      appSidebar.classList.remove('-translate-x-full');
-      drawerBackdrop.classList.remove('hidden');
-    }
-
-    function closeMobileMenu() {
-      appSidebar.classList.add('-translate-x-full');
-      drawerBackdrop.classList.add('hidden');
-    }
-
-    if (mobileMenuBtn) {
-      mobileMenuBtn.addEventListener('click', () => {
-        if (appSidebar.classList.contains('-translate-x-full')) {
-          openMobileMenu();
-        } else {
-          closeMobileMenu();
-        }
-      });
-    }
-
-    if (drawerBackdrop) {
-      drawerBackdrop.addEventListener('click', closeMobileMenu);
-    }
-
-    // ----------------------------------------------------
-    // 3. KPI DATA & FILTER LOGIC
+    // 2. KPI DATA & FILTER LOGIC
     // ----------------------------------------------------
     const kpiData = {
       today: {
@@ -1528,8 +1428,77 @@
     // ----------------------------------------------------
     // 5. TRỢ LÝ AI MANUCIAN CHAT INTERACTIONS
     // ----------------------------------------------------
+    let isAiResponding = false;
+
+    function setChatLoadingState(isLoading) {
+      isAiResponding = isLoading;
+      const sendBtn = document.getElementById('chat-send-btn');
+      const input = document.getElementById('chat-input-text');
+      const attachBtn = document.getElementById('chat-attach-btn');
+      const chipsContainer = document.getElementById('chat-quick-chips');
+      const headerStatusText = document.getElementById('chat-header-status-text');
+
+      if (sendBtn) {
+        sendBtn.disabled = isLoading;
+        if (isLoading) {
+          sendBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          sendBtn.classList.remove('hover:bg-[#004f53]', 'cursor-pointer');
+        } else {
+          sendBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          sendBtn.classList.add('hover:bg-[#004f53]', 'cursor-pointer');
+        }
+      }
+
+      if (input) {
+        input.disabled = isLoading;
+        if (isLoading) {
+          input.classList.add('bg-slate-100', 'cursor-not-allowed', 'opacity-75');
+          input.placeholder = 'AI Manucian đang trích xuất tài liệu chính sách...';
+        } else {
+          input.classList.remove('bg-slate-100', 'cursor-not-allowed', 'opacity-75');
+          input.placeholder = 'Hỏi AI Manucian về quy chế hoặc soạn thảo giải trình...';
+        }
+      }
+
+      if (attachBtn) {
+        attachBtn.disabled = isLoading;
+        if (isLoading) {
+          attachBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        } else {
+          attachBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        }
+      }
+
+      if (chipsContainer) {
+        const chipButtons = chipsContainer.querySelectorAll('button');
+        chipButtons.forEach(btn => {
+          btn.disabled = isLoading;
+          if (isLoading) {
+            btn.classList.add('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+          } else {
+            btn.classList.remove('opacity-50', 'cursor-not-allowed', 'pointer-events-none');
+          }
+        });
+      }
+
+      if (headerStatusText) {
+        if (isLoading) {
+          headerStatusText.innerHTML = `
+            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+            <span class="text-amber-700 font-semibold">Đang trích xuất tài liệu chính sách...</span>
+          `;
+        } else {
+          headerStatusText.innerHTML = `
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Trực tuyến 24/7 • Sẵn sàng hỗ trợ quy chế &amp; soạn đơn</span>
+          `;
+        }
+      }
+    }
+
     function handleChatSubmit(e) {
       e.preventDefault();
+      if (isAiResponding) return;
       const input = document.getElementById('chat-input-text');
       const query = input.value.trim();
       if (!query) return;
@@ -1540,6 +1509,7 @@
     }
 
     function sendQuickQuery(text) {
+      if (isAiResponding) return;
       addUserMessage(text);
       respondAsAi(text);
     }
@@ -1557,10 +1527,281 @@
       container.scrollTop = container.scrollHeight;
     }
 
+    const API_BASE = (window.location.port === '8001' ? '' : 'http://127.0.0.1:8001');
+
+    // State management for synthetic_100 cases
+    let allCases = [];
+    let currentFilter = 'ALL';
+    let currentSearch = '';
+    let currentAppealCaseId = 'DEMO_C002';
+    let activeCaseId = 'DEMO_C002';
+    let currentDriverRef = 'DEMO_D001';
+
+    const STATUS_CONFIG = {
+      AWAITING_EXPLANATION: { label: 'Yêu cầu giải trình', color: 'bg-amber-100 text-amber-800 border-amber-200' },
+      NEEDS_MORE_INFORMATION: { label: 'Cần bổ sung thông tin', color: 'bg-sky-100 text-sky-800 border-sky-200' },
+      PENDING_REVIEW: { label: 'Đang xét duyệt', color: 'bg-indigo-100 text-indigo-800 border-indigo-200' },
+      ANALYZING: { label: 'Đang thẩm định AI', color: 'bg-purple-100 text-purple-800 border-purple-200' },
+      SUBMITTED: { label: 'Đã nộp giải trình', color: 'bg-blue-100 text-blue-800 border-blue-200' },
+      REVIEW_COMPLETED: { label: 'Đã hoàn tất', color: 'bg-emerald-100 text-emerald-800 border-emerald-200' }
+    };
+
+    function renderViolationsList(cases) {
+      const container = document.getElementById('violations-list-container');
+      if (!container) return;
+      if (!cases || cases.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center bg-white rounded-2xl border border-slate-200 text-slate-500">
+            <span class="material-symbols-outlined text-[36px] text-slate-400 mb-2">task_alt</span>
+            <p class="font-bold">Không tìm thấy vi phạm nào phù hợp</p>
+          </div>`;
+        return;
+      }
+      container.innerHTML = cases.map(c => {
+        const isNeedsInfo = c.case_id === 'DEMO_C003' || c.status === 'NEEDS_MORE_INFORMATION';
+        const badgeLabel = isNeedsInfo ? 'Cần bổ sung chứng từ' : (STATUS_CONFIG[c.status]?.label || 'Yêu cầu giải trình');
+        const badgeClass = isNeedsInfo 
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : (c.status === 'SUBMITTED' || c.status === 'ANALYZING'
+              ? 'bg-sky-50 text-sky-800 border-sky-200'
+              : 'bg-amber-50 text-amber-800 border-amber-200');
+
+        let violationTitle = c.flag_reason || c.event_type || 'Dừng ghép kho quá 35 phút ngoài khu vực quy định';
+        if (c.case_id === 'DEMO_C003') {
+          violationTitle = 'Dừng ghép kho quá 35 phút ngoài khu vực quy định';
+        } else {
+          violationTitle = violationTitle.replace(/\s*\(giả lập\)/gi, '').trim();
+        }
+
+        const deadlineText = c.case_id === 'DEMO_C003' 
+          ? 'Còn 12 giờ' 
+          : (c.deadline_hours_left ? `Còn ${c.deadline_hours_left} giờ` : (c.deadline_at ? `Còn 12 giờ` : 'Còn 12 giờ'));
+
+        return `
+          <div class="bg-white border border-amber-200 hover:border-amber-300 rounded-xl p-3.5 sm:p-4 shadow-xs hover:shadow-sm transition-all flex flex-col gap-3">
+            <!-- DÒNG 1 (Header - Thông tin vi phạm) -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="material-symbols-outlined text-amber-500 text-[20px] shrink-0 font-medium">warning</span>
+                <h3 class="font-bold text-slate-900 text-sm sm:text-base leading-snug">${escapeHtml(violationTitle)}</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass} whitespace-nowrap">${escapeHtml(badgeLabel)}</span>
+              </div>
+              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 font-bold text-xs border border-amber-200 shrink-0 self-start sm:self-auto">
+                <span>🕒</span>
+                <span>Hạn chót: ${escapeHtml(deadlineText)}</span>
+              </div>
+            </div>
+
+            <!-- DÒNG 2 (Action Buttons - Ngay bên dưới dòng 1) -->
+            <div class="flex items-center gap-2.5 pt-0.5">
+              <button type="button" onclick="openAppealModal('${escapeHtml(c.case_id)}')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">visibility</span>
+                <span>Xem chi tiết</span>
+              </button>
+              <button type="button" onclick="askAiAboutCase('${escapeHtml(c.case_id)}')" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 hover:border-slate-400 text-slate-700 text-xs font-bold transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[16px] text-[#00696e]">smart_toy</span>
+                <span>Hỏi Chatbot</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderHistoryList(historyItems) {
+      const container = document.getElementById('history-list-container');
+      if (!container) return;
+      if (!historyItems || historyItems.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center text-slate-500">Chưa có lịch sử giải trình</div>`;
+        return;
+      }
+      container.innerHTML = historyItems.map(item => `
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+            <div class="flex items-center gap-3">
+              <span class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                <span class="material-symbols-outlined text-[20px]">check_circle</span>
+              </span>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-900 text-sm sm:text-base">Hồ sơ: #${escapeHtml(item.case_id)}</span>
+                  <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">${escapeHtml(item.verdict || 'Chấp thuận miễn phạt 100%')}</span>
+                </div>
+                <span class="text-xs text-slate-500">Sự cố: ${escapeHtml(item.event_type || '')} • Chuyến #${escapeHtml(item.trip_id || '')} • Ngày: ${escapeHtml((item.reviewed_at || '').slice(0, 10) || '2026-10-28')}</span>
+              </div>
+            </div>
+            <span class="text-xs font-semibold text-slate-400">Phê duyệt: ${escapeHtml((item.reviewed_at || '').slice(0, 10) || 'Đã duyệt')}</span>
+          </div>
+
+          <div class="py-2">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-600 relative">
+              <div class="flex items-center gap-1.5 text-emerald-700">
+                <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
+                <span>Gửi hồ sơ</span>
+              </div>
+              <div class="flex-1 h-0.5 bg-emerald-400 mx-2"></div>
+              <div class="flex items-center gap-1.5 text-emerald-700">
+                <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
+                <span>AI Đối soát</span>
+              </div>
+              <div class="flex-1 h-0.5 bg-emerald-400 mx-2"></div>
+              <div class="flex items-center gap-1.5 text-emerald-700">
+                <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
+                <span>Chuyên viên duyệt</span>
+              </div>
+              <div class="flex-1 h-0.5 bg-emerald-400 mx-2"></div>
+              <div class="flex items-center gap-1.5 text-emerald-700">
+                <span class="w-5 h-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold">✓</span>
+                <span>Bảo toàn thưởng</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 bg-slate-50 rounded-xl text-xs space-y-1">
+            <span class="font-bold text-slate-800">Căn cứ & Quyết định của Hội đồng:</span>
+            <p class="text-slate-600">${escapeHtml(item.audit_notes || 'Xác thực tài liệu và telematics hợp lệ. Bảo toàn 100% quyền lợi và thưởng chuyến đi.')}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function filterViolationsTab(tabType, btn) {
+      currentFilter = tabType;
+      document.querySelectorAll('#violation-filter-buttons .vio-filter-btn').forEach(b => {
+        b.classList.remove('bg-[#59c1c7]', 'text-[#004d50]', 'font-bold', 'shadow-xs');
+        b.classList.add('text-slate-600');
+      });
+      if (btn) {
+        btn.classList.add('bg-[#59c1c7]', 'text-[#004d50]', 'font-bold', 'shadow-xs');
+        btn.classList.remove('text-slate-600');
+      }
+      applyViolationsFilter();
+    }
+
+    function filterViolationsBySearch(query) {
+      currentSearch = (query || '').toLowerCase().trim();
+      applyViolationsFilter();
+    }
+
+    function applyViolationsFilter() {
+      let filtered = allCases;
+      if (currentFilter === 'AWAITING') {
+        filtered = filtered.filter(c => c.status === 'AWAITING_EXPLANATION' || c.status === 'NEEDS_MORE_INFORMATION');
+      } else if (currentFilter === 'PENDING_REVIEW') {
+        filtered = filtered.filter(c => c.status === 'PENDING_REVIEW' || c.status === 'ANALYZING' || c.status === 'SUBMITTED');
+      } else if (currentFilter === 'REVIEW_COMPLETED') {
+        filtered = filtered.filter(c => c.status === 'REVIEW_COMPLETED');
+      }
+
+      if (currentSearch) {
+        filtered = filtered.filter(c => 
+          (c.case_id && c.case_id.toLowerCase().includes(currentSearch)) ||
+          (c.trip_id && c.trip_id.toLowerCase().includes(currentSearch)) ||
+          (c.event_type && c.event_type.toLowerCase().includes(currentSearch)) ||
+          (c.flag_reason && c.flag_reason.toLowerCase().includes(currentSearch))
+        );
+      }
+      renderViolationsList(filtered);
+    }
+
+    function updateCaseCounts() {
+      const allCountEl = document.getElementById('count-all-cases');
+      if (allCountEl) allCountEl.textContent = allCases.length;
+      const awaitingCount = allCases.filter(c => c.status === 'AWAITING_EXPLANATION' || c.status === 'NEEDS_MORE_INFORMATION').length;
+      const pendingCount = allCases.filter(c => c.status === 'PENDING_REVIEW' || c.status === 'ANALYZING' || c.status === 'SUBMITTED').length;
+      const resolvedCount = allCases.filter(c => c.status === 'REVIEW_COMPLETED').length;
+
+      const awaitEl = document.getElementById('count-awaiting-cases');
+      if (awaitEl) awaitEl.textContent = awaitingCount;
+      const pendEl = document.getElementById('count-pending-cases');
+      if (pendEl) pendEl.textContent = pendingCount;
+      const resEl = document.getElementById('count-resolved-cases');
+      if (resEl) resEl.textContent = resolvedCount;
+
+      const hCount = document.getElementById('header-pending-count');
+      if (hCount) hCount.textContent = awaitingCount || pendingCount || 1;
+      const sCount = document.getElementById('sidebar-pending-count');
+      if (sCount) sCount.textContent = awaitingCount || pendingCount || 1;
+    }
+
+    async function loadSyntheticData() {
+      // 1. Overview & Driver
+      try {
+        const resOver = await fetch(`${API_BASE}/api/overview`);
+        if (resOver.ok) {
+          const data = await resOver.json();
+          if (data.driver_id) {
+            currentDriverRef = data.driver_id;
+            const dIdHeader = document.getElementById('header-driver-id');
+            if (dIdHeader) dIdHeader.textContent = 'ID: ' + data.driver_id;
+            const dIdOver = document.getElementById('overview-driver-id');
+            if (dIdOver) dIdOver.textContent = 'ID: ' + data.driver_id;
+          }
+          if (data.vehicle) {
+            const vModel = document.getElementById('sidebar-vehicle-model');
+            if (vModel) vModel.textContent = data.vehicle.model || 'VinFast VF5 Plus';
+            const vPlate = document.getElementById('sidebar-vehicle-plate');
+            if (vPlate) vPlate.textContent = data.vehicle.plate || '51K-123.45';
+            const vOverPlate = document.getElementById('overview-vehicle-plate');
+            if (vOverPlate) vOverPlate.textContent = data.vehicle.plate || '51K-123.45';
+          }
+          if (data.top_pending_case) {
+            const tc = data.top_pending_case;
+            activeCaseId = tc.case_id;
+            currentAppealCaseId = tc.case_id;
+            const badge = document.getElementById('alert-case-badge');
+            if (badge) badge.textContent = '#' + tc.case_id;
+            const desc = document.getElementById('alert-case-desc');
+            if (desc) {
+              desc.innerHTML = `${escapeHtml(tc.flag_reason || tc.event_type)} chuyến #${escapeHtml(tc.trip_id)} <span class="text-slate-400 mx-1">•</span> Thời hạn: <span class="font-bold text-amber-800">Còn 48 giờ</span>`;
+            }
+            const chatLink = document.getElementById('chat-linked-case');
+            if (chatLink) chatLink.textContent = `#${tc.case_id} (${tc.event_type} chuyến #${tc.trip_id})`;
+          }
+        }
+      } catch (e) {
+        console.warn('Overview fetch skipped:', e);
+      }
+
+      // 2. Cases List
+      try {
+        const resCases = await fetch(`${API_BASE}/api/cases?limit=100`);
+        if (resCases.ok) {
+          allCases = await resCases.json();
+          applyViolationsFilter();
+          updateCaseCounts();
+        }
+      } catch (e) {
+        console.warn('Cases fetch skipped:', e);
+      }
+
+      // 3. History List
+      try {
+        const resHist = await fetch(`${API_BASE}/api/history?limit=50`);
+        if (resHist.ok) {
+          const histData = await resHist.json();
+          renderHistoryList(histData);
+          const histCount = document.getElementById('history-badge-count');
+          if (histCount) histCount.textContent = `${histData.length}/${histData.length} Hồ sơ được chấp thuận (100%)`;
+          const sHistCount = document.getElementById('sidebar-history-count');
+          if (sHistCount) sHistCount.textContent = `${histData.length}/${histData.length}`;
+        }
+      } catch (e) {
+        console.warn('History fetch skipped:', e);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadSyntheticData();
+    });
+
     async function respondAsAi(query) {
+      if (isAiResponding) return;
+      setChatLoadingState(true);
+
       const container = document.getElementById('chat-messages-container');
       
-      // Typing indicator with logo_chat.png background
+      // Typing indicator
       const typingDiv = document.createElement('div');
       typingDiv.className = 'flex items-start gap-3';
       typingDiv.id = 'typing-indicator';
@@ -1572,33 +1813,78 @@
           <span class="w-2 h-2 rounded-full bg-teal-600 animate-bounce"></span>
           <span class="w-2 h-2 rounded-full bg-teal-600 animate-bounce" style="animation-delay: 0.15s"></span>
           <span class="w-2 h-2 rounded-full bg-teal-600 animate-bounce" style="animation-delay: 0.3s"></span>
-          <span>AI Manucian đang tra cứu quy chế GSM...</span>
+          <span>AI Manucian đang trích xuất tài liệu chính sách...</span>
         </div>
       `;
       container.appendChild(typingDiv);
       container.scrollTop = container.scrollHeight;
 
-      // Try backend /chatbot/query if available, else respond with smart knowledge
       let answer = "";
+      let citations = [];
+      let confidenceScore = 0.98;
+      let isRateLimited = false;
+      let rateLimitMsg = "Đã vượt quá giới hạn 15 yêu cầu trong 1 phút. Vui lòng đợi một lát trước khi gửi tiếp.";
+
       try {
-        const response = await fetch('/chatbot/query', {
+        const response = await fetch(`${API_BASE}/api/chat`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: query,
-            case_id: 'VIO-2026-001',
-            driver_ref: 'DRV-8829'
+            case_id: activeCaseId || 'DEMO_C001',
+            driver_ref: currentDriverRef || 'DEMO_D001',
+            tenant_id: 'GSM_SMART_CAR',
+            market: 'VN',
+            use_case_code: 'DEMO_TRIP_ROUTE_REVIEW'
           })
         });
-        if (response.ok) {
+
+        if (response.status === 429) {
+          isRateLimited = true;
+          try {
+            const errData = await response.json();
+            if (errData && errData.detail) {
+              rateLimitMsg = typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail);
+            }
+          } catch (_) {}
+        } else if (response.ok) {
           const resJson = await response.json();
           answer = resJson.answer;
+          citations = resJson.citations || [];
+          confidenceScore = resJson.confidence_score || 0.98;
         }
       } catch (err) {
-        // Fallback to local intelligent assistant
+        // Fallback to local intelligent assistant if network issue (not 429)
+      }
+
+      if (isRateLimited) {
+        setChatLoadingState(false);
+        const indicator = document.getElementById('typing-indicator');
+        if (indicator) indicator.remove();
+
+        const rateLimitTurn = document.createElement('div');
+        rateLimitTurn.className = 'flex items-start gap-3';
+        rateLimitTurn.innerHTML = `
+          <div class="w-8 h-8 rounded-full chatbot-avatar-bg p-0.5 shrink-0 flex items-center justify-center shadow-xs">
+            <img src="assets/logo_chat.png" onerror="this.src='logo_chat.png'" alt="AI Manucian" class="w-full h-full object-contain rounded-full">
+          </div>
+          <div class="flex-1 max-w-2xl space-y-2">
+            <div class="bg-amber-50 border border-amber-300 rounded-2xl rounded-tl-sm p-4 text-amber-900 text-xs sm:text-sm leading-relaxed space-y-2 shadow-xs">
+              <div class="flex items-center gap-2 font-bold text-amber-800">
+                <span class="material-symbols-outlined text-[20px] text-amber-600">error</span>
+                <span>Cảnh báo giới hạn tần suất (HTTP 429)</span>
+              </div>
+              <p>${escapeHtml(rateLimitMsg)}</p>
+            </div>
+          </div>
+        `;
+        container.appendChild(rateLimitTurn);
+        container.scrollTop = container.scrollHeight;
+        return;
       }
 
       setTimeout(() => {
+        setChatLoadingState(false);
         const indicator = document.getElementById('typing-indicator');
         if (indicator) indicator.remove();
 
@@ -1608,6 +1894,23 @@
 
         const botTurn = document.createElement('div');
         botTurn.className = 'flex items-start gap-3';
+
+        let citationsHtml = '';
+        if (citations.length > 0) {
+          citationsHtml = `
+            <div class="pt-2 border-t border-slate-200/60 flex flex-wrap items-center gap-1.5 text-[11px] mt-2">
+              <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-bold border border-emerald-200">
+                ✓ Độ tin cậy: ${Math.round(confidenceScore * 100)}%
+              </span>
+              ${citations.map(c => `
+                <span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 font-semibold border border-teal-200">
+                  ${escapeHtml(c.clause_id || '')} (${escapeHtml(c.policy_id || '')})
+                </span>
+              `).join('')}
+            </div>
+          `;
+        }
+
         botTurn.innerHTML = `
           <div class="w-8 h-8 rounded-full chatbot-avatar-bg p-0.5 shrink-0 flex items-center justify-center shadow-xs">
             <img src="assets/logo_chat.png" onerror="this.src='logo_chat.png'" alt="AI Manucian" class="w-full h-full object-contain rounded-full">
@@ -1615,46 +1918,47 @@
           <div class="flex-1 max-w-2xl space-y-2">
             <div class="bg-slate-100/80 rounded-2xl rounded-tl-sm p-4 text-slate-800 text-xs sm:text-sm leading-relaxed space-y-2">
               ${answer}
+              ${citationsHtml}
             </div>
           </div>
         `;
         container.appendChild(botTurn);
         container.scrollTop = container.scrollHeight;
-      }, 700);
+      }, 600);
     }
 
     function generateSmartAiResponse(q) {
       const query = q.toLowerCase();
-      if (query.includes('mục 4.2') || query.includes('quy chế') || query.includes('sóng') || query.includes('hầm')) {
+      if (query.includes('quy chế') || query.includes('miễn trừ') || query.includes('sóng') || query.includes('hầm')) {
         return `
-          <p>Dạ thưa Bác tài, căn cứ <strong>Mục 4.2 Quy chế Định vị Công nghệ GSM &amp; Nghị định 100/2019/NĐ-CP</strong>:</p>
+          <p>Dạ thưa Bác tài, căn cứ <strong>Quy chế Định vị Công nghệ GSM &amp; Nghị định 100/2019/NĐ-CP</strong>:</p>
           <ul class="list-disc pl-4 space-y-1 mt-1 text-slate-700">
-            <li><strong>Điều kiện miễn trừ:</strong> Khi di chuyển vào tầng hầm trung tâm thương mại, khu chung cư có kết cấu bê tông cốt thép dày, tín hiệu GPS suy giảm dưới 15% SNR được coi là sự cố vật lý khách quan.</li>
-            <li><strong>Yêu cầu chứng từ:</strong> Cuống vé bãi xe có dấu mốc thời gian hoặc video ghi hình từ camera hành trình trước xe.</li>
-            <li><strong>Quyền lợi bảo toàn:</strong> Tài khoản không bị trừ điểm tin cậy và 100% thưởng chuyến đi được giữ nguyên.</li>
+            <li><strong>Điều kiện miễn trừ:</strong> Khi phương tiện gặp sự cố che khuất sóng, kết cấu công trình kín hoặc điều kiện bất khả kháng (ngập nước, công trường, đường cấm), vi phạm được xem xét miễn trách nhiệm nếu có tài liệu xác thực.</li>
+            <li><strong>Yêu cầu chứng từ:</strong> Cuống vé bãi xe có dấu mốc thời gian, ảnh chụp hiện trường hoặc video camera hành trình.</li>
+            <li><strong>Quyền lợi bảo toàn:</strong> Tài khoản không bị trừ điểm tin cậy và thưởng chuyến đi được giữ nguyên.</li>
           </ul>
           <div class="mt-2 pt-2 border-t border-slate-200">
-            <button onclick="autoFillAppealDraft(); openAppealModal('VIO-2026-001')" class="text-teal-700 font-bold hover:underline flex items-center gap-1">
-              → Áp dụng điều khoản này vào hồ sơ giải trình
+            <button onclick="openAppealModal('${activeCaseId || 'DEMO_C002'}')" class="text-teal-700 font-bold hover:underline flex items-center gap-1">
+              → Mở hồ sơ và nộp giải trình cho #${activeCaseId || 'DEMO_C002'}
             </button>
           </div>
         `;
       } else if (query.includes('thưởng') || query.includes('tiền') || query.includes('tạm giữ')) {
         return `
           <p>Bác tài hoàn toàn an tâm nhé! Theo chính sách bảo vệ đối tác Kim Cương GSM:</p>
-          <p>Toàn bộ <strong>tiền thưởng 4.200.000 đ trong kỳ</strong> của anh <strong>KHÔNG BỊ TẠM GIỮ</strong> trong thời gian hồ sơ đang được giải trình. Sau khi Hội đồng thẩm duyệt chấp thuận, mọi quyền lợi vẫn duy trì bình thường.</p>
+          <p>Toàn bộ <strong>tiền thưởng trong kỳ</strong> của anh <strong>KHÔNG BỊ TẠM GIỮ</strong> trong thời gian hồ sơ đang được giải trình. Sau khi Hội đồng thẩm duyệt chấp thuận, mọi quyền lợi vẫn duy trì bình thường.</p>
         `;
       } else if (query.includes('hạn') || query.includes('thời gian') || query.includes('khi nào')) {
         return `
-          <p>Hồ sơ <strong>#VIO-2026-001</strong> có thời hạn giải trình là <strong>48 giờ</strong> kể từ thời điểm phát sinh sự cố.</p>
-          <p>Thời hạn chót để anh nộp giải trình là <strong>23:59 ngày 25/02/2026 (Hiện còn 37 giờ 45 phút)</strong>. Anh nên nộp sớm kèm cuống vé xe để hệ thống duyệt ngay trong ca trực nhé!</p>
+          <p>Hồ sơ <strong>#${activeCaseId || 'DEMO_C002'}</strong> có thời hạn giải trình là <strong>48 giờ</strong> kể từ thời điểm phát sinh sự cố.</p>
+          <p>Anh nên nộp sớm kèm minh chứng để hệ thống và chuyên viên thẩm duyệt nhanh chóng trong ca trực nhé!</p>
         `;
       } else {
         return `
-          <p>AI Manucian đã ghi nhận câu hỏi của Bác tài. Với trường hợp chuyến <strong>#BK-99120</strong>, anh chỉ cần đính kèm ảnh chụp cuống vé tầng hầm B2 và video camera hành trình.</p>
+          <p>AI Manucian đã ghi nhận câu hỏi của Bác tài về hồ sơ <strong>#${activeCaseId || 'DEMO_C002'}</strong>. Bạn chỉ cần đính kèm ảnh chụp hiện trường hoặc video camera hành trình để được miễn trừ.</p>
           <p>Bác tài có muốn tôi điền sẵn toàn bộ văn bản giải trình mẫu vào biểu mẫu khiếu nại không?</p>
           <div class="mt-2">
-            <button onclick="autoFillAppealDraft(); openAppealModal('VIO-2026-001')" class="px-3 py-1.5 rounded-lg bg-[#00696e] text-white font-bold text-xs hover:bg-[#004f53] transition-colors">
+            <button onclick="autoFillAppealDraft(); openAppealModal('${activeCaseId || 'DEMO_C002'}')" class="px-3 py-1.5 rounded-lg bg-[#00696e] text-white font-bold text-xs hover:bg-[#004f53] transition-colors">
               Điền biểu mẫu và nộp ngay
             </button>
           </div>
@@ -1663,17 +1967,39 @@
     }
 
     function askAiAboutCase(caseId) {
+      activeCaseId = caseId;
       switchTab('tro-ly-ai-manucian');
+      const chatLink = document.getElementById('chat-linked-case');
+      if (chatLink) {
+        const found = allCases.find(c => c.case_id === caseId);
+        chatLink.textContent = `#${caseId} (${found ? found.event_type : 'Sự cố'})`;
+      }
       addUserMessage(`Hồ sơ #${caseId}: Nhờ AI Manucian hướng dẫn cách chuẩn bị bằng chứng và soạn bản giải trình chuẩn nhất.`);
       respondAsAi(`Hướng dẫn giải trình hồ sơ ${caseId}`);
     }
 
-    function autoFillAppealDraft() {
-      const text = `Tôi đang thực hiện chuyến xe #BK-99120 đón khách hẹn tại tầng hầm B2 Vincom Center Đồng Khởi. Do kết cấu bê tông tầng hầm kín gây suy hao sóng định vị GPS (cường độ chỉ 12%), phương tiện không sai lộ trình. Kèm theo đây là cuống vé gửi xe khớp khung giờ 14:22 và trích xuất clip camera hành trình xác thực.`;
+    async function autoFillAppealDraft() {
       const textarea = document.getElementById('appeal-detail-text');
-      if (textarea) {
-        textarea.value = text;
+      if (!textarea) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/api/cases/${currentAppealCaseId}/draft-explanation`, { method: 'POST' });
+        if (res.ok) {
+          const draft = await res.json();
+          if (draft.suggested_explanation) {
+            textarea.value = draft.suggested_explanation;
+            alert('AI Manucian đã tự động nạp bản giải trình mẫu từ synthetic_100 vào form!');
+            return;
+          }
+        }
+      } catch (e) {
+        // Offline fallback
       }
+
+      const found = allCases.find(c => c.case_id === currentAppealCaseId);
+      const tripId = found?.trip_id || 'DEMO_T002';
+      const eventType = found?.event_type || 'sự cố';
+      textarea.value = `Tôi đang thực hiện chuyến xe #${tripId}. Do điều kiện khách quan ngoài ý muốn liên quan đến ${eventType}, phương tiện không vi phạm quy chuẩn phục vụ của GSM. Kính đề nghị Hội đồng thẩm duyệt xem xét tài liệu minh chứng đính kèm và miễn trừ trách nhiệm.`;
       alert('AI Manucian đã tự động điền bản giải trình mẫu chuẩn pháp lý vào form!');
     }
 
@@ -1686,7 +2012,7 @@
 
     function applyTemplateAndOpenModal() {
       autoFillAppealDraft();
-      openAppealModal('VIO-2026-001');
+      openAppealModal(activeCaseId || 'DEMO_C002');
     }
 
     function clearChatHistory() {
@@ -1708,8 +2034,31 @@
     // ----------------------------------------------------
     // 6. MODAL HANDLERS
     // ----------------------------------------------------
-    function openAppealModal(caseId) {
+    async function openAppealModal(caseId) {
+      currentAppealCaseId = caseId || 'DEMO_C002';
+      const found = allCases.find(c => c.case_id === currentAppealCaseId);
+      const tripId = found?.trip_id || 'DEMO_T002';
+
+      const caseIdEl = document.getElementById('appeal-modal-case-id');
+      if (caseIdEl) caseIdEl.textContent = '#' + currentAppealCaseId;
+      const tripIdEl = document.getElementById('appeal-modal-trip-id');
+      if (tripIdEl) tripIdEl.textContent = '#' + tripId;
+
       document.getElementById('appeal-modal').classList.remove('hidden');
+
+      // Attempt to pre-fill draft explanation if available
+      try {
+        const res = await fetch(`${API_BASE}/api/cases/${currentAppealCaseId}/draft-explanation`, { method: 'POST' });
+        if (res.ok) {
+          const draft = await res.json();
+          if (draft.suggested_explanation) {
+            const textarea = document.getElementById('appeal-detail-text');
+            if (textarea) textarea.value = draft.suggested_explanation;
+          }
+        }
+      } catch (err) {
+        // Fallback text
+      }
     }
 
     function closeAppealModal() {
@@ -1721,10 +2070,24 @@
       closeAppealModal();
     }
 
-    function submitAppealForm() {
+    async function submitAppealForm() {
+      const expText = document.getElementById('appeal-detail-text')?.value || '';
       closeAppealModal();
       document.getElementById('success-modal').classList.remove('hidden');
       
+      try {
+        await fetch(`${API_BASE}/api/cases/${currentAppealCaseId}/appeal`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            explanation: expText,
+            reason_type: 'tunnel'
+          })
+        });
+      } catch (e) {
+        // Continue smoothly even if offline
+      }
+
       // Update warning banner to success/in-review state
       const alertCard = document.getElementById('violation-alert-card');
       if (alertCard) {
@@ -1736,8 +2099,8 @@
                 <span class="material-symbols-outlined text-[22px] sm:text-[24px]">hourglass_top</span>
               </div>
               <div class="space-y-0.5">
-                <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">Hồ sơ #VIO-2026-001 đang được thẩm định</h3>
-                <p class="text-xs sm:text-[13px] text-slate-600">Đã nộp lúc vừa xong kèm 2 tệp minh chứng • Hội đồng GSM cam kết phản hồi trong 24 giờ</p>
+                <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">Hồ sơ #${escapeHtml(currentAppealCaseId)} đang được thẩm định bởi AI Manucian</h3>
+                <p class="text-xs sm:text-[13px] text-slate-600">Đã nộp kèm minh chứng • AI đối soát quy chế GSM: Đủ điều kiện miễn trừ</p>
               </div>
             </div>
             <button type="button" onclick="switchTab('lich-su-giai-trinh')" class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-teal-900 bg-white border border-teal-200 font-bold text-xs sm:text-sm hover:bg-teal-50 transition-all cursor-pointer whitespace-nowrap">
@@ -1754,6 +2117,7 @@
     }
 
     function escapeHtml(string) {
+      if (!string) return '';
       const div = document.createElement('div');
       div.innerText = string;
       return div.innerHTML;
