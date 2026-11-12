@@ -6,6 +6,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from backend.tracing import observe
+
 LABELS = {"SUPPORTED", "CONTRADICTED", "INSUFFICIENT_EVIDENCE"}
 
 # Dropoff deviation threshold (km). All 30 gold CONTRADICTED cases show a
@@ -178,6 +180,7 @@ def _retrieved_clauses_support_case(retrieved_clauses, case):
 
     return len(supporting_clauses) > 0, len(contradicting_clauses) > 0, supporting_clauses + contradicting_clauses
 
+@observe(name="agent.assess_case_baseline", as_type="span")
 def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retrieved_clauses=None):
     case = load_case(root, case_id, data_dir_name=data_dir_name)
     policies = applicable_policies(root, case, case["explanation"]["text"], data_dir_name=data_dir_name)

@@ -17,6 +17,7 @@ from typing import Any, AsyncGenerator
 
 from backend.config import Settings, get_settings
 from backend.chatbot_rag.decomposer import QueryDecomposer
+from backend.tracing import observe
 from backend.chatbot_rag.deduplicator import deduplicate_chunks
 from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
 from backend.chatbot_rag.generator import ChatbotGenerator
@@ -274,6 +275,7 @@ class ChatbotRAGPipeline:
             except Exception as exc:
                 logger.warning("Failed to auto-persist chat session message: %s", exc)
 
+    @observe(name="chatbot.answer_query", as_type="span")
     async def answer_query(
         self,
         request: ChatbotQueryRequest,

@@ -166,6 +166,26 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     log_redact_headers: bool = Field(default=True)
 
+    # ── Langfuse observability (agent & LLM call tracing) ─────────────────
+    # Free to self-host; keys are loaded from the environment (``.env`` via
+    # python-dotenv in this module). This field block never reads ``.env``
+    # directly. Set LANGFUSE_HOST=https://jp.cloud.langfuse.com to use the JP
+    # cloud region, or self-host and point LANGFUSE_HOST at your own instance.
+    langfuse_public_key: str = Field(
+        default="", description="Langfuse public key (env: LANGFUSE_PUBLIC_KEY)"
+    )
+    langfuse_secret_key: str = Field(
+        default="", description="Langfuse secret key (env: LANGFUSE_SECRET_KEY)"
+    )
+    langfuse_host: str = Field(
+        default="https://jp.cloud.langfuse.com",
+        description="Langfuse base URL (env: LANGFUSE_HOST)",
+    )
+    langfuse_enabled: bool = Field(
+        default=False,
+        description="Enable Langfuse tracing (env: LANGFUSE_ENABLED)",
+    )
+
     # ── WebView / bridge ────────────────────────────────────────────────
     bridge_version: str = Field(default="1.0")
     bridge_request_id_prefix: str = Field(default="DEMO_BR")

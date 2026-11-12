@@ -20,6 +20,7 @@ from typing import Any
 
 from backend.config import get_settings
 from backend.ocr import OCRResult
+from backend.tracing import observe
 
 from schemas.judge import (
     JudgeConflict,
@@ -313,13 +314,25 @@ class JudgeAdapter:
             has_dest_change = any(kw in expl for kw in DEST_CHANGE_KEYWORDS)
             has_stop = any(kw in expl for kw in STOP_KEYWORDS)
 
-            # Event-justified destination change → SUPPORTED (the matching event explains the change)
-            # TRAFFIC_DISRUPTION/ACCIDENT/ROAD_CLOSURE + "đi đường khác/chuyển tuyến" = justified route change
+            # Event-justified deviation → SUPPORTED (Rule #4: deviation > 0.85km
+            # but a SYSTEM_VERIFIED event explains why drop-off differs from plan).
+            # CUSTOMER_DESTINATION_CHANGE_CONFIRMED directly confirms the customer
+            # requested the destination change, supporting the driver's claim.
             EVENT_JUSTIFIED_TYPES = {
                 "TRAFFIC_DISRUPTION_CONFIRMED",
                 "ACCIDENT_REPORTED",
                 "ROAD_CLOSURE_CONFIRMED",
                 "WEATHER_EVENT_CONFIRMED",
+                "CUSTOMER_DESTINATION_CHANGE_CONFIRMED",
+                "DISPATCH_INSTRUCTION",
+                "VEHICLE_BREAKDOWN_CONFIRMED",
+                "DRIVER_REST_CONFIRMED",
+                "EMERGENCY_DISPATCH_CONFIRMED",
+                "MAINTENANCE_VISIT_CONFIRMED",
+                "SAFETY_INCIDENT_REPORTED",
+                "DELIVERY_EXCEPTION_CONFIRMED",
+                "DEVICE_ISSUE_REPORTED",
+                "GPS_SIGNAL_LOSS_CONFIRMED",
             }
             event_justified = any(
                 e.get("type") in EVENT_JUSTIFIED_TYPES for e in matching
@@ -334,6 +347,15 @@ class JudgeAdapter:
                     f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình ngụ ý thay đổi "
                     f"điểm đến/đi đường khác ({', '.join(kw for kw in DEST_CHANGE_KEYWORDS if kw in expl)}) "
                     "mà không có sự kiện SYSTEM_VERIFIED nào giải thích sự thay đổi điểm đến.",
+                )
+
+            # Event explains the deviation AND no explicit destination change → SUPPORTED (Rule #4)
+            if event_justified and not has_dest_change:
+                return (
+                    JudgeOutcome.SUPPORTED,
+                    f"Điểm trả lệch {dist:.2f}km (>0.85km), nhưng có sự kiện "
+                    f"SYSTEM_VERIFIED ({', '.join(e.get('type', '') for e in matching)}) "
+                    "giải thích tại sao điểm trả khác kế hoạch → quy tắc #4.",
                 )
 
             # Only stopping/delaying keywords (no destination change) → SUPPORTED
@@ -435,6 +457,7 @@ class JudgeAdapter:
         except (KeyError, TypeError, ValueError):
             return f"  planned={planned} | recorded={recorded} (không tính được khoảng cách)"
 
+    @observe(name="judge.evaluate", as_type="span")
     def evaluate(self, request: JudgeRequest) -> JudgeResponse:
         """Run the VLM judge on the given request and return a suggestion."""
         if self._client is None:

@@ -58,6 +58,8 @@ from backend.rag import PolicyRetriever  # noqa: E402
 from backend.chatbot_rag import ChatbotRAGPipeline  # noqa: E402
 from backend.judge import build_judge_adapter, suggestion_to_assessment  # noqa: E402
 from backend.baseline import assess_case  # noqa: E402
+from backend.tracing import flush as tracing_flush  # noqa: E402
+from backend.tracing import init_langfuse, observe  # noqa: E402
 
 from schemas.assessment import AssessmentSchema  # noqa: E402
 from schemas.case import CaseSchema, CaseStatus  # noqa: E402
@@ -167,6 +169,7 @@ def _case_to_dict(case: CaseORM) -> dict[str, Any]:
     }
 
 
+@observe(name="agent.assess_case", as_type="span")
 def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") -> dict[str, Any]:
     """Run the full assessment pipeline (OCR → RAG → baseline → judge fallback).
 
@@ -663,6 +666,12 @@ async def delete_chatbot_session(session_id: str) -> dict[str, str]:
 def _startup() -> None:
     init_db()
     _seed_cases()
+    init_langfuse()
+
+
+@app.on_event("shutdown")
+def _shutdown() -> None:
+    tracing_flush()
 
 
 # Initialize tables eagerly so TestClient / direct imports have a schema.

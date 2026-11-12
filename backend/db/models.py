@@ -11,6 +11,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    Float,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -128,6 +129,12 @@ class TicketORM(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     case: Mapped["CaseORM"] = relationship(back_populates="tickets")
+    agent_suggestions: Mapped[list["AgentSuggestionORM"]] = relationship(
+        back_populates="ticket", cascade="all, delete-orphan"
+    )
+    ticket_reviews: Mapped[list["TicketReviewORM"]] = relationship(
+        back_populates="ticket", cascade="all, delete-orphan"
+    )
 
 
 
@@ -172,6 +179,53 @@ __all__ = [
     "AnalysisORM",
     "ReviewORM",
     "TicketORM",
+    "AgentSuggestionORM",
+    "TicketReviewORM",
     "ChatSessionORM",
     "ChatMessageORM",
 ]
+
+
+class AgentSuggestionORM(Base):
+    """AI agent suggestion for a ticket — advisory only, never a final decision.
+
+    Follows workflow.md §4.3: AI agent reads PENDING/UNRESOLVED tickets, compares
+    with company policy, and pushes a *suggestion* to the human specialist. The
+    agent never flags fraud / not fraud on its own.
+    """
+    __tablename__ = "agent_suggestions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    suggestion_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    ticket_id: Mapped[str] = mapped_column(String(64), ForeignKey("tickets.ticket_id"), nullable=False)
+    # policy_refs: list[{policy_id, version, clause_id, source_ref}] as JSON text
+    policy_refs: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    suggested_flag: Mapped[str] = mapped_column(String(32), nullable=False)  # FRAUD / NOT_FRAUD / INSUFFICIENT_EVIDENCE
+    confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # source_refs: list[str] as JSON text
+    source_refs: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    ticket: Mapped["TicketORM"] = relationship(back_populates="agent_suggestions")
+
+
+class TicketReviewORM(Base):
+    """Human specialist review decision on a ticket.
+
+    decision ∈ {FRAUD, NOT_FRAUD}. Only a specialist may set this; the AI agent
+    may only suggest. Once RESOLVED, a ticket must not be re-opened.
+    """
+    __tablename__ = "ticket_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    review_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    ticket_id: Mapped[str] = mapped_column(String(64), ForeignKey("tickets.ticket_id"), nullable=False)
+    reviewer_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)  # FRAUD / NOT_FRAUD
+    # reasons: list[str] as JSON text
+    reasons: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    ticket: Mapped["TicketORM"] = relationship(back_populates="ticket_reviews")
+
+

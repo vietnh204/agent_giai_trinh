@@ -19,6 +19,8 @@ from typing import Any
 from backend.config import Settings, get_settings
 from backend.chatbot_rag.pipeline import ChatbotRAGPipeline
 from backend.db import ChatRepository
+from backend.tracing import flush as tracing_flush
+from backend.tracing import init_langfuse
 from schemas.chatbot import (
     ChatMessage,
     ChatSessionHistoryResponse,
@@ -52,6 +54,16 @@ app.add_middleware(
 # Initialize shared RAG pipeline instance
 pipeline = ChatbotRAGPipeline(settings=settings)
 chat_repo = ChatRepository()
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    init_langfuse()
+
+
+@app.on_event("shutdown")
+def _shutdown() -> None:
+    tracing_flush()
 
 
 @app.get("/health")
