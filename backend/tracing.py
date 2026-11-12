@@ -39,6 +39,9 @@ from backend.config import get_settings
 logger = logging.getLogger(__name__)
 
 _langfuse: Optional[Langfuse] = None
+# _initialized tracks whether we have *attempted* initialization. It is only
+# set to True after a successful init, so a failed early attempt (e.g. during
+# module import before startup) does not permanently disable tracing.
 _initialized = False
 
 
@@ -49,9 +52,8 @@ def init_langfuse() -> Optional[Langfuse]:
     credentials are present, otherwise ``None`` (tracing silently disabled).
     """
     global _langfuse, _initialized
-    if _initialized:
+    if _langfuse is not None:
         return _langfuse
-    _initialized = True
 
     settings = get_settings()
     public_key = (
@@ -69,6 +71,7 @@ def init_langfuse() -> Optional[Langfuse]:
 
     if not settings.langfuse_enabled:
         logger.debug("Langfuse tracing disabled by settings (LANGFUSE_ENABLED).")
+        _initialized = True
         return None
 
     if not public_key or not secret_key:
@@ -76,6 +79,7 @@ def init_langfuse() -> Optional[Langfuse]:
             "Langfuse enabled but LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY "
             "are missing; tracing disabled."
         )
+        _initialized = True
         return None
 
     try:
@@ -91,7 +95,9 @@ def init_langfuse() -> Optional[Langfuse]:
         if not ok:
             logger.warning("Langfuse auth check failed; tracing disabled.")
             _langfuse = None
+            _initialized = True
         else:
+            _initialized = True
             logger.info(
                 "Langfuse tracing initialized (host=%s, env=%s)",
                 host,
@@ -100,6 +106,7 @@ def init_langfuse() -> Optional[Langfuse]:
     except Exception as exc:  # noqa: BLE001 — tracing must never break the app
         logger.warning("Failed to initialize Langfuse client: %s", exc)
         _langfuse = None
+        _initialized = True
     return _langfuse
 
 
@@ -131,19 +138,30 @@ def observe(
 
     When Langfuse is unavailable the decorated function is returned unchanged,
     so call sites never need to guard against a missing client.
+
+    The client is resolved lazily at *call time* (not decoration time), so
+    decorating a module before ``init_langfuse()`` has run is safe: the first
+    call will trigger initialization.
     """
 
     def _wrap(f: Callable[..., Any]) -> Callable[..., Any]:
-        client = get_langfuse()
-        if client is None:
-            return f
-        return _langfuse_observe(
-            func=f,
-            name=name,
-            as_type=as_type,
-            capture_input=capture_input,
-            capture_output=capture_output,
-        )
+
+        def _wrapped(*args: Any, **kwargs: Any) -> Any:
+            client = get_langfuse()
+            if client is None:
+                return f(*args, **kwargs)
+            # Apply the real Langfuse observe decorator at call time so the
+            # client is guaranteed to be initialized (or confirmed disabled).
+            decorated = _langfuse_observe(
+                func=f,
+                name=name,
+                as_type=as_type,
+                capture_input=capture_input,
+                capture_output=capture_output,
+            )
+            return decorated(*args, **kwargs)
+
+        return _wrapped
 
     # Support both @observe and @observe(name="...").
     if func is not None:
