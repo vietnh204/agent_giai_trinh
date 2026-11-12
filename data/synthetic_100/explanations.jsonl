@@ -98,3 +98,7 @@
 {"case_id": "DEMO_C098", "explanation_id": "DEMO_X098", "version": 1, "submitted_at": "2026-11-02T02:31:00+07:00", "text": "Bảo trì định kỳ đã được hoàn thành, tôi đang chờ phiếu xác nhận từ xưởng.", "evidence_ids": []}
 {"case_id": "DEMO_C099", "explanation_id": "DEMO_X099", "version": 1, "submitted_at": "2026-11-02T06:26:00+07:00", "text": "Giao hàng tại kho khu vực rồi tiếp tục chuyến tiếp theo, không có sự cố.", "evidence_ids": ["DEMO_D1007"]}
 {"case_id": "DEMO_C100", "explanation_id": "DEMO_X100", "version": 1, "submitted_at": "2026-11-02T09:57:00+07:00", "text": "Bộ điều phối yêu cầu tôi thay đổi tuyến đường để giao hàng khẩn cấp.", "evidence_ids": []}
+{"case_id": "DEMO_C081", "explanation_id": "EXP_4b44c593bc", "version": 2, "submitted_at": "2026-11-12T09:42:45.486271+00:00", "text": "xe tôi bị đâm", "evidence_ids": ["EV_c0e7e333971c"]}
+{"case_id": "DEMO_C086", "explanation_id": "EXP_8361d918dd", "version": 2, "submitted_at": "2026-11-12T10:08:11.724620+00:00", "text": "Công an đóng đường tạm thời, tôi đã quay lại và chọn tuyến khác.", "evidence_ids": ["DEMO_E171", "EV_9ee930b86925"]}
+{"case_id": "DEMO_C086", "explanation_id": "EXP_354ffc9df8", "version": 3, "submitted_at": "2026-11-12T10:09:25.039002+00:00", "text": "Đường bị ngập", "evidence_ids": ["DEMO_E171", "EV_9ee930b86925", "EV_177314fc45c3"]}
+{"case_id": "DEMO_C081", "explanation_id": "EXP_02e7296ab3", "version": 3, "submitted_at": "2026-11-12T10:23:34.185130+00:00", "text": "xe tôi bị đâm", "evidence_ids": ["EV_c0e7e333971c", "EV_a60673483189"]}

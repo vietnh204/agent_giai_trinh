@@ -1,19 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
-
-const plusJakartaSans = Plus_Jakarta_Sans({
-  subsets: ["latin", "vietnamese"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-jakarta",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "GSM Driver App · Cổng Hỗ Trợ & Giải Trình Tài Xế",
   description: "Cổng hỗ trợ và giải trình tài xế Xanh SM chuẩn Driver Appeals Design System",
   icons: {
-    icon: "/logo_chat.png",
+    icon: "assets/logo_chat.png",
   },
 };
 
@@ -32,7 +24,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={plusJakartaSans.variable}>
+    <html lang="vi">
       <head>
         <link
           rel="stylesheet"

@@ -14,7 +14,6 @@ from typing import Any, AsyncGenerator
 from backend.config import Settings, get_settings
 from backend.chatbot_rag.guardrail import is_greeting
 from backend.chatbot_rag.llm_common import (
-    IMMEDIATE_FALLBACK_HTTP_STATUS_CODES,
     call_chat_with_fallback,
     stream_chat_with_fallback,
 )
@@ -26,15 +25,11 @@ from schemas.chatbot import (
     ChatbotStreamChunk,
     ChatbotStreamChunkType,
     CitationRef,
-    MessageRole,
 )
 from schemas.rag import ScoredChunk
 from langfuse import get_client, observe
 
 logger = logging.getLogger(__name__)
-
-# Maintain backward compatibility
-CHATBOT_SYSTEM_PROMPT = CHATBOT_SYNTHESIS_SYSTEM_PROMPT
 
 
 class ChatbotGenerator:
@@ -71,22 +66,7 @@ class ChatbotGenerator:
                 pass
 
             if is_greeting(query):
-                top_5_questions = self.suggester.get_top_frequent_questions(top_k=5)
-                resp = ChatbotResponse(
-                    answer=(
-                        "👋 Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình cờ vi phạm và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế.\n\n"
-                        "Tôi có thể hỗ trợ bạn:\n"
-                        "• Tra cứu lý do chuyến đi bị hệ thống gắn cờ cảnh báo rà soát\n"
-                        "• Tìm hiểu quy định về thay đổi điểm trả, mất sóng GPS, bảo trì xe, ghép kho\n"
-                        "• Hướng dẫn chuẩn bị các bằng chứng và thủ tục để gửi giải trình khiếu nại\n\n"
-                        "Dưới đây là 5 câu hỏi thường gặp nhất từ các trường hợp thực tế trong hệ thống. "
-                        "Bạn có thể chọn hoặc gõ câu hỏi của mình:"
-                    ),
-                    citations=[],
-                    confidence_score=1.0,
-                    has_grounding=True,
-                    suggested_actions=top_5_questions,
-                )
+                resp = self._build_greeting_response()
                 try:
                     self.langfuse.update_current_trace(output=resp.answer)
                 except Exception:
@@ -103,38 +83,7 @@ class ChatbotGenerator:
                 return resp
 
             # 3. Build citations list
-            citations: list[CitationRef] = []
-            max_score = 0.0
-            context_parts: list[str] = []
-
-            for sc in scored_chunks:
-                chunk = sc.chunk
-                meta = chunk.metadata
-                score = sc.score
-                if score > max_score:
-                    max_score = score
-
-                clause_id = meta.get("clause_id", "N/A")
-                policy_id = meta.get("policy_id", "N/A")
-                source_ref = chunk.source_ref or f"policy:{policy_id}:{clause_id}"
-
-                citation = CitationRef(
-                    policy_id=policy_id,
-                    clause_id=clause_id,
-                    section=meta.get("section", ""),
-                    title=meta.get("title", ""),
-                    text=chunk.text,
-                    source_ref=source_ref,
-                    score=round(score, 4),
-                )
-                citations.append(citation)
-
-                # Use formatted citation_tag from deduplication layer if available
-                citation_tag = meta.get("citation_tag") or f"([{clause_id}] thuộc {policy_id})"
-                context_parts.append(
-                    f"- {citation_tag}: {chunk.text}"
-                )
-
+            citations, context_parts, max_score = self._build_citations_and_context(scored_chunks)
             context_str = "\n".join(context_parts)
             self.langfuse.update_current_span(
                 metadata={
@@ -199,6 +148,71 @@ class ChatbotGenerator:
                 self.langfuse.flush()
             except Exception:
                 pass
+
+    def _build_greeting_response(self) -> ChatbotResponse:
+        """Build the standard greeting ChatbotResponse with top-5 frequent questions."""
+        top_5_questions = self.suggester.get_top_frequent_questions(top_k=5)
+        return ChatbotResponse(
+            answer=(
+                "👋 Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình cờ vi phạm và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế.\n\n"
+                "Tôi có thể hỗ trợ bạn:\n"
+                "• Tra cứu lý do chuyến đi bị hệ thống gắn cờ cảnh báo rà soát\n"
+                "• Tìm hiểu quy định về thay đổi điểm trả, mất sóng GPS, bảo trì xe, ghép kho\n"
+                "• Hướng dẫn chuẩn bị các bằng chứng và thủ tục để gửi giải trình khiếu nại\n\n"
+                "Dưới đây là 5 câu hỏi thường gặp nhất từ các trường hợp thực tế trong hệ thống. "
+                "Bạn có thể chọn hoặc gõ câu hỏi của mình:"
+            ),
+            citations=[],
+            confidence_score=1.0,
+            has_grounding=True,
+            suggested_actions=top_5_questions,
+        )
+
+    def _build_citations_and_context(
+        self,
+        scored_chunks: list[ScoredChunk],
+    ) -> tuple[list[CitationRef], list[str], float]:
+        """Build citations list, context parts, and max similarity score from scored chunks.
+
+        Returns:
+            A tuple of (citations, context_parts, max_score) where:
+            - citations: list of CitationRef objects for each chunk
+            - context_parts: list of formatted context strings for LLM prompt injection
+            - max_score: highest similarity score across all chunks
+        """
+        citations: list[CitationRef] = []
+        max_score = 0.0
+        context_parts: list[str] = []
+
+        for sc in scored_chunks:
+            chunk = sc.chunk
+            meta = chunk.metadata
+            score = sc.score
+            if score > max_score:
+                max_score = score
+
+            clause_id = meta.get("clause_id", "N/A")
+            policy_id = meta.get("policy_id", "N/A")
+            source_ref = chunk.source_ref or f"policy:{policy_id}:{clause_id}"
+
+            citation = CitationRef(
+                policy_id=policy_id,
+                clause_id=clause_id,
+                section=meta.get("section", ""),
+                title=meta.get("title", ""),
+                text=chunk.text,
+                source_ref=source_ref,
+                score=round(score, 4),
+            )
+            citations.append(citation)
+
+            # Use formatted citation_tag from deduplication layer if available
+            citation_tag = meta.get("citation_tag") or f"([{clause_id}] thuộc {policy_id})"
+            context_parts.append(
+                f"- {citation_tag}: {chunk.text}"
+            )
+
+        return citations, context_parts, max_score
 
     def flush(self) -> None:
         """Explicitly flush Langfuse buffer when shutting down or periodically."""
@@ -420,25 +434,10 @@ class ChatbotGenerator:
         """
         # 1. Conversational Greeting check
         if is_greeting(query):
-            top_5_questions = self.suggester.get_top_frequent_questions(top_k=5)
-            resp = ChatbotResponse(
-                answer=(
-                    "👋 Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình cờ vi phạm và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế.\n\n"
-                    "Tôi có thể hỗ trợ bạn:\n"
-                    "• Tra cứu lý do chuyến đi bị hệ thống gắn cờ cảnh báo rà soát\n"
-                    "• Tìm hiểu quy định về thay đổi điểm trả, mất sóng GPS, bảo trì xe, ghép kho\n"
-                    "• Hướng dẫn chuẩn bị các bằng chứng và thủ tục để gửi giải trình khiếu nại\n\n"
-                    "Dưới đây là 5 câu hỏi thường gặp nhất từ các trường hợp thực tế trong hệ thống. "
-                    "Bạn có thể chọn hoặc gõ câu hỏi của mình:"
-                ),
-                citations=[],
-                confidence_score=1.0,
-                has_grounding=True,
-                suggested_actions=top_5_questions,
-            )
+            resp = self._build_greeting_response()
             for token in self._tokenize_for_stream(resp.answer):
                 yield ChatbotStreamChunk(type=ChatbotStreamChunkType.TOKEN, token=token)
-                await asyncio.sleep(0.002)
+                await asyncio.sleep(0.02)
             yield ChatbotStreamChunk(
                 type=ChatbotStreamChunkType.DONE,
                 response=resp,
@@ -454,7 +453,7 @@ class ChatbotGenerator:
             resp = self._build_ungrounded_response(query)
             for token in self._tokenize_for_stream(resp.answer):
                 yield ChatbotStreamChunk(type=ChatbotStreamChunkType.TOKEN, token=token)
-                await asyncio.sleep(0.002)
+                await asyncio.sleep(0.02)
             yield ChatbotStreamChunk(
                 type=ChatbotStreamChunkType.DONE,
                 response=resp,
@@ -466,35 +465,7 @@ class ChatbotGenerator:
             return
 
         # 3. Build citations list and context string
-        citations: list[CitationRef] = []
-        max_score = 0.0
-        context_parts: list[str] = []
-
-        for sc in scored_chunks:
-            chunk = sc.chunk
-            meta = chunk.metadata
-            score = sc.score
-            if score > max_score:
-                max_score = score
-
-            clause_id = meta.get("clause_id", "N/A")
-            policy_id = meta.get("policy_id", "N/A")
-            source_ref = chunk.source_ref or f"policy:{policy_id}:{clause_id}"
-
-            citation = CitationRef(
-                policy_id=policy_id,
-                clause_id=clause_id,
-                section=meta.get("section", ""),
-                title=meta.get("title", ""),
-                text=chunk.text,
-                source_ref=source_ref,
-                score=round(score, 4),
-            )
-            citations.append(citation)
-
-            citation_tag = meta.get("citation_tag") or f"([{clause_id}] thuộc {policy_id})"
-            context_parts.append(f"- {citation_tag}: {chunk.text}")
-
+        citations, context_parts, max_score = self._build_citations_and_context(scored_chunks)
         context_str = "\n".join(context_parts)
         has_llm = bool(self.settings.deepseek_api_key or self.settings.nvidia_api_key)
         tokens_collected: list[str] = []
@@ -524,8 +495,10 @@ class ChatbotGenerator:
                     tokens_collected.append(token)
                     yield ChatbotStreamChunk(type=ChatbotStreamChunkType.TOKEN, token=token)
             except Exception as exc:
-                logger.warning("LLM streaming thất bại (%s), chuyển sang local fallback", exc)
-                stream_failed = True
+                # Once tokens reached the client, appending a whole fallback answer would duplicate it: keep the partial.
+                stream_failed = not tokens_collected
+                logger.warning("LLM streaming thất bại (%s), %s", exc,
+                               "chuyển sang local fallback" if stream_failed else "giữ phần đã stream")
 
             if stream_failed:
                 fallback_ans = self._generate_fallback_answer(
@@ -536,7 +509,7 @@ class ChatbotGenerator:
                 tokens_collected = [fallback_ans]
                 for token in self._tokenize_for_stream(fallback_ans):
                     yield ChatbotStreamChunk(type=ChatbotStreamChunkType.TOKEN, token=token)
-                    await asyncio.sleep(0.002)
+                    await asyncio.sleep(0.02)
         else:
             fallback_ans = self._generate_fallback_answer(
                 query=query,
@@ -546,7 +519,7 @@ class ChatbotGenerator:
             tokens_collected = [fallback_ans]
             for token in self._tokenize_for_stream(fallback_ans):
                 yield ChatbotStreamChunk(type=ChatbotStreamChunkType.TOKEN, token=token)
-                await asyncio.sleep(0.002)
+                await asyncio.sleep(0.02)
 
         # 5. Post-verification of citations & suggestions
         raw_answer = "".join(tokens_collected)
@@ -672,4 +645,4 @@ class ChatbotGenerator:
             return "\n\n".join(items)
 
 
-__all__ = ["ChatbotGenerator", "CHATBOT_SYSTEM_PROMPT", "IMMEDIATE_FALLBACK_HTTP_STATUS_CODES"]
+__all__ = ["ChatbotGenerator"]

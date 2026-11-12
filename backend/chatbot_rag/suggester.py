@@ -5,7 +5,6 @@ to dynamically recommend the Top 5 most frequent questions and context-specific 
 """
 from __future__ import annotations
 
-import json
 import logging
 from collections import Counter
 from pathlib import Path
@@ -142,6 +141,22 @@ class CaseFAQEngine:
             self._analyze_cases()
 
         return [t["question"] for t in self._themes_ranked[:top_k]]
+
+    def get_recommended_actions(self, top_k: int = 5) -> list[dict[str, Any]]:
+        """Return recommended actions and themes derived from the cases distribution."""
+        if not self._themes_ranked:
+            self._analyze_cases()
+
+        return [
+            {
+                "id": t["id"],
+                "title": t["title"],
+                "action": t["action"],
+                "question": t["question"],
+                "frequency": t.get("frequency", 0),
+            }
+            for t in self._themes_ranked[:top_k]
+        ]
 
     def get_contextual_suggestions(
         self,

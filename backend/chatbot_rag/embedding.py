@@ -71,30 +71,6 @@ SYNONYM_PATTERNS: list[tuple[str, str]] = [
         r"(mất sóng|mất kết nối|mất gps|lỗi ứng dụng|mất mạng|không có mạng)",
         "_sem_connection_",
     ),
-    (
-        r"(phép năm|nghỉ phép|ngày phép|nghỉ hàng năm|nghỉ chế độ)",
-        "_sem_leave_",
-    ),
-    (
-        r"(thai sản|nghỉ đẻ|sinh con|chế độ thai sản|nuôi con nhỏ)",
-        "_sem_maternity_",
-    ),
-    (
-        r"(làm thêm giờ|làm thêm|ot|tăng ca|thêm giờ|làm thêm ngày lễ)",
-        "_sem_overtime_",
-    ),
-    (
-        r"(thử việc|học việc|thời gian thử việc|hợp đồng thử việc)",
-        "_sem_probation_",
-    ),
-    (
-        r"(thôi việc|nghỉ việc|chấm dứt hợp đồng|nghỉ làm|bỏ việc)",
-        "_sem_resignation_",
-    ),
-    (
-        r"(bảo hiểm|bhxh|bhyt|bhtn|sổ bảo hiểm)",
-        "_sem_insurance_",
-    ),
 ]
 
 STOPWORDS_QUERY: set[str] = {

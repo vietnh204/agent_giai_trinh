@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Header from "@/components/Header";
 import Sidebar from "@/components/Sidebar";
 import MobileBottomNav from "@/components/MobileBottomNav";
@@ -11,15 +11,52 @@ import AiManucianView from "@/components/AiManucianView";
 import AppealModal from "@/components/AppealModal";
 import SuccessModal from "@/components/SuccessModal";
 import FloatingChatbot from "@/components/FloatingChatbot";
+import LoginView from "@/components/LoginView";
+import ReviewerApp from "@/components/ReviewerApp";
+import type { Overview, SessionUser } from "@/lib/types";
 
 export default function Home() {
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [overview, setOverview] = useState<Overview | null>(null);
   const [activeTab, setActiveTab] = useState<string>("tong-quan");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [appealModalOpen, setAppealModalOpen] = useState<boolean>(false);
   const [successModalOpen, setSuccessModalOpen] = useState<boolean>(false);
-  const [selectedCaseId, setSelectedCaseId] = useState<string>("VIO-2026-001");
-  const [draftExplanation, setDraftExplanation] = useState<string>("");
+  const [selectedCaseId, setSelectedCaseId] = useState<string>("");
   const [aiInitialQuery, setAiInitialQuery] = useState<string>("");
+  const [receiptId, setReceiptId] = useState<string>("");
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then(setUser)
+      .catch(() => setUser(null))
+      .finally(() => setAuthChecked(true));
+  }, []);
+
+  const loadOverview = useCallback(() => {
+    fetch("/api/overview")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: Overview | null) => {
+        setOverview(data);
+      })
+      .catch(() => setOverview(null));
+  }, []);
+
+  useEffect(() => {
+    if (user?.role === "DRIVER") loadOverview();
+  }, [user, loadOverview]);
+
+  const handleLogout = async () => {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    setUser(null);
+    setOverview(null);
+    setSelectedCaseId("");
+  };
+
+  if (!authChecked) return null;
+  if (!user) return <LoginView onLoggedIn={setUser} />;
+  if (user.role !== "DRIVER") return <ReviewerApp user={user} onLogout={handleLogout} />;
 
   const handleOpenAppealModal = (caseId: string) => {
     setSelectedCaseId(caseId);
@@ -34,83 +71,75 @@ export default function Home() {
     setActiveTab("tro-ly-ai-manucian");
   };
 
-  const handleAutoFillAppeal = (text: string) => {
-    setDraftExplanation(text);
-  };
-
-  const handleSubmitSuccess = () => {
+  const handleSubmitSuccess = (explanationId: string) => {
+    setReceiptId(explanationId);
     setAppealModalOpen(false);
     setSuccessModalOpen(true);
+    loadOverview();
   };
+
+  const actionCount = overview?.kpi.action_count ?? 0;
+  const historyBadge = overview ? `${overview.kpi.approved_count}/${overview.kpi.completed_count}` : "";
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface antialiased">
-      {/* 1. Header trên cùng */}
       <Header
-        onToggleMobileMenu={() => setMobileMenuOpen(!mobileMenuOpen)}
+        user={user}
+        actionCount={actionCount}
         onNavigateTab={(tab) => setActiveTab(tab)}
+        onLogout={handleLogout}
       />
 
-      {/* 2. Sidebar bên trái */}
       <Sidebar
         activeTab={activeTab}
         onSelectTab={(tab) => setActiveTab(tab)}
-        isOpenOnMobile={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
+        actionCount={actionCount}
+        historyBadge={historyBadge}
       />
 
-      {/* 3. Main Content Container */}
-      <div className="md:pl-64 pt-16 min-h-screen pb-20 md:pb-16 flex-1 flex flex-col">
+      <div className="md:pl-64 pt-16 min-h-screen pb-24 md:pb-16 flex-1 flex flex-col">
         <main className="w-full max-w-7xl mx-auto p-3 sm:p-5 lg:p-8 space-y-6 flex-1">
           {activeTab === "tong-quan" && (
-            <OverviewView
-              onOpenAppealModal={handleOpenAppealModal}
-              onAskAi={handleAskAi}
-            />
+            <OverviewView overview={overview} onNavigateTab={(tab) => setActiveTab(tab)} />
           )}
 
           {activeTab === "danh-sach-vi-pham" && (
-            <ViolationsView
-              onOpenAppealModal={handleOpenAppealModal}
-              onAskAi={handleAskAi}
-            />
+            <ViolationsView onOpenAppealModal={handleOpenAppealModal} onAskAi={handleAskAi} />
           )}
 
           {activeTab === "lich-su-giai-trinh" && <HistoryView />}
 
           {activeTab === "tro-ly-ai-manucian" && (
             <AiManucianView
+              caseId={selectedCaseId}
               onOpenAppealModal={handleOpenAppealModal}
-              onAutoFillAppeal={handleAutoFillAppeal}
+              onSelectCase={setSelectedCaseId}
               initialQuery={aiInitialQuery}
             />
           )}
         </main>
       </div>
 
-      {/* 4. Bottom Navigation trên Mobile */}
       <MobileBottomNav
         activeTab={activeTab}
         onSelectTab={(tab) => setActiveTab(tab)}
+        actionCount={actionCount}
       />
 
-      {/* 5. Nút Chatbot nổi FAB (logo_chat.png có background) */}
       {activeTab !== "tro-ly-ai-manucian" && (
-        <FloatingChatbot onClick={() => setActiveTab("tro-ly-ai-manucian")} />
+        <div className="hidden md:block">
+          <FloatingChatbot onClick={() => setActiveTab("tro-ly-ai-manucian")} />
+        </div>
       )}
 
-      {/* 6. Modals */}
       <AppealModal
         isOpen={appealModalOpen}
         onClose={() => setAppealModalOpen(false)}
         onSubmitSuccess={handleSubmitSuccess}
-        initialExplanation={draftExplanation}
+        caseId={selectedCaseId}
       />
 
-      <SuccessModal
-        isOpen={successModalOpen}
-        onClose={() => setSuccessModalOpen(false)}
-      />
+      <SuccessModal isOpen={successModalOpen} receiptId={receiptId} onClose={() => setSuccessModalOpen(false)} />
     </div>
   );
 }

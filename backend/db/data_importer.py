@@ -159,6 +159,7 @@ def import_synthetic_data(data_dir: str = "data/synthetic") -> dict[str, int]:
         # ── 5. Tickets from explanations ──
         # Each submitted explanation becomes a PENDING ticket (workflow.md §3.2).
         existing_ticket_ids = {t.ticket_id for t in session.query(TicketORM).all()}
+        driver_by_case = {c["case_id"]: c["driver_ref"] for c in cases}
         for e in explanations:
             ticket_id = f"TKT_{e['case_id']}_v{e.get('version', 1)}"
             if ticket_id in existing_ticket_ids:
@@ -167,7 +168,7 @@ def import_synthetic_data(data_dir: str = "data/synthetic") -> dict[str, int]:
                 TicketORM(
                     ticket_id=ticket_id,
                     case_id=e["case_id"],
-                    driver_ref=e.get("driver_ref", ""),
+                    driver_ref=driver_by_case.get(e["case_id"], ""),
                     status="PENDING",
                     appeal_text=e.get("text", ""),
                     evidence_ids=json.dumps(e.get("evidence_ids", []), ensure_ascii=False),

@@ -7,18 +7,13 @@ pooled reranking to provide comprehensive answers covering all sub-aspects.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import re
-from typing import Any
 
 from backend.config import Settings, get_settings
 from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter
-from backend.chatbot_rag.llm_common import (
-    IMMEDIATE_FALLBACK_HTTP_STATUS_CODES,
-    call_chat_with_fallback,
-)
+from backend.chatbot_rag.llm_common import call_chat_with_fallback
 from schemas.chatbot import ChatMessage
 
 logger = logging.getLogger(__name__)
@@ -271,7 +266,8 @@ class QueryDecomposer:
         except Exception as exc:
             logger.warning("[Decomposer] Lỗi phân tách qua LLM (%s), rơi về rule-based", exc)
 
-        return [query]
+        # Empty (not [query]) so the caller falls through to the rule-based splitter.
+        return []
 
     def _decompose_rule_based(
         self,
@@ -329,4 +325,4 @@ class QueryDecomposer:
         return f"{cleaned.rstrip('?')} liên quan đến {topic}?"
 
 
-__all__ = ["QueryDecomposer", "DECOMPOSER_PROMPT", "IMMEDIATE_FALLBACK_HTTP_STATUS_CODES"]
+__all__ = ["QueryDecomposer", "DECOMPOSER_PROMPT"]

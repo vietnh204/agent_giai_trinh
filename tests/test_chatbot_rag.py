@@ -484,3 +484,20 @@ def test_citation_post_verification_replaces_hallucinated_tags() -> None:
     assert "UNKNOWN_CLAUSE" not in fixed_answer
 
 
+
+
+def test_deduplicate_chunks_does_not_mutate_cached_chunks():
+    """Merged citations of one request must not leak into the shared vector-store chunks."""
+    from backend.chatbot_rag.deduplicator import deduplicate_chunks
+    from schemas.rag import DocumentChunk, ScoredChunk
+
+    text = "Tài xế phải báo sự cố hư hỏng xe cho điều phối ngay khi phát sinh."
+    a = ScoredChunk(chunk=DocumentChunk(chunk_id="a", text=text, source_ref="a", metadata={"clause_id": "A1", "policy_id": "P_01"}), score=0.9)
+    b = ScoredChunk(chunk=DocumentChunk(chunk_id="b", text=text, source_ref="b", metadata={"clause_id": "B1", "policy_id": "P_02"}), score=0.8)
+
+    merged = deduplicate_chunks([a, b])
+    assert len(merged) == 1 and "B1" in merged[0].chunk.metadata["citation_tag"]
+    assert "merged_clauses" not in a.chunk.metadata and "citation_tag" not in a.chunk.metadata
+
+    alone = deduplicate_chunks([a])
+    assert "B1" not in alone[0].chunk.metadata["citation_tag"]

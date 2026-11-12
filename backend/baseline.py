@@ -51,11 +51,13 @@ def load_case(root, case_id, data_dir_name="synthetic"):
     if len(trips) != 1 or trips[0]["driver_ref"] != case["driver_ref"]:
         raise ValueError("Trip association mismatch")
     case["trip"] = trips[0]
+    # Driver appeals append newer versions, so take the latest at or above the pinned one.
     explanations = [x for x in read_jsonl(data / "explanations.jsonl")
-                    if x["case_id"] == case_id and x["version"] == case["explanation_version"]]
-    if len(explanations) != 1:
+                    if x["case_id"] == case_id and x["version"] >= case["explanation_version"]]
+    if not explanations:
         raise ValueError("Explanation association mismatch")
-    case["explanation"] = explanations[0]
+    case["explanation"] = max(explanations, key=lambda x: x["version"])
+    case["explanation"].setdefault("evidence_ids", [])
     case["events"] = [x for x in read_jsonl(data / "events.jsonl")
                       if x["case_id"] == case_id and x["trip_id"] == case["trip_id"]]
     with (data / "gps.csv").open(encoding="utf-8", newline="") as stream:

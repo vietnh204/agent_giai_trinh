@@ -17,8 +17,8 @@ web/driver-app/
 │   ├── Sidebar.tsx           # Thanh điều hướng bên trái (Tổng quan, Vi phạm, Lịch sử, AI Manucian)
 │   ├── MobileBottomNav.tsx   # Thanh điều hướng cố định dưới đáy mobile
 │   ├── OverviewView.tsx      # Tab 1: Tổng quan (Profile, KPI, biểu đồ SVG, thông tin xe EV)
-│   ├── ViolationsView.tsx    # Tab 2: Danh sách vi phạm (Lọc, hồ sơ #VIO-2026-001, AI insight)
-│   ├── HistoryView.tsx       # Tab 3: Lịch sử giải trình (14/14 duyệt, Stepper 4 bước)
+│   ├── ViolationsView.tsx    # Tab 2: Danh sách vi phạm (Lọc động từ synthetic_100, AI insight)
+│   ├── HistoryView.tsx       # Tab 3: Lịch sử giải trình (23 hồ sơ duyệt từ synthetic_100, Stepper 4 bước)
 │   ├── AiManucianView.tsx    # Tab 4: Trợ lý AI Manucian (Giao diện chat, gợi ý, soạn mẫu)
 │   ├── AppealModal.tsx       # Modal nộp giải trình vi phạm
 │   ├── SuccessModal.tsx      # Popup xác nhận gửi hồ sơ thành công
