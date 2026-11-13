@@ -505,9 +505,12 @@ class NIMVLMAdapter(OCRAdapter):
                             {
                                 "type": "text",
                                 "text": (
-                                    "Describe this image evidence in detail. Extract any text, "
-                                    "case references, dates, and statuses visible. "
-                                    "Return JSON with fields: field, value, bbox [0-1], page. "
+                                    "Describe this image evidence in detail. "
+                                    "What is shown in the image? Describe the scene, "
+                                    "objects, colors, lighting, and any visible context. "
+                                    "Do NOT perform OCR or extract text fields. "
+                                    'Return JSON: {"field": "image_description", '
+                                    '"value": "<description>", "bbox": null, "page": 1}. '
                                     "Do not hallucinate."
                                 ),
                             },
@@ -590,14 +593,63 @@ class NIMVLMAdapter(OCRAdapter):
             )
 
 
+def _is_gibberish_text(text: str) -> bool:
+    """Heuristic: detect OCR output that is gibberish (no readable text).
+
+    Returns True if the text looks like random character clusters rather than
+    readable words. Used to decide whether a Parse result should be discarded
+    in favor of the VLM fallback (which describes the image instead of doing OCR).
+
+    Heuristics:
+      1. High ratio of consonant-only tokens (no vowels at all).
+      2. Repeated multi-word phrases (OCR hallucination loops).
+    """
+    if not text or not text.strip():
+        return True
+
+    tokens = re.findall(r"[A-Za-zÀ-ỹà-ỹ0-9]+", text)
+    if not tokens:
+        return True
+
+    # Heuristic 1: consonant-only tokens (no vowels at all)
+    vowel_set = set(
+        "aeiouyàáảãạâầấẩẫậăằắẳẵặèéẻẽẹêềếểễệìíỉĩị"
+        "òóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỵỹđ"
+    )
+    consonant_only = 0
+    non_numeric_tokens = 0
+    for tok in tokens:
+        if tok.isdigit():
+            continue
+        non_numeric_tokens += 1
+        alpha_part = "".join(c for c in tok if c.isalpha())
+        if alpha_part and not any(c.lower() in vowel_set for c in alpha_part):
+            consonant_only += 1
+
+    if non_numeric_tokens > 0 and consonant_only / non_numeric_tokens > 0.25:
+        return True
+
+    # Heuristic 2: repeated 3-word phrases (OCR hallucination loop)
+    words = [t.lower() for t in tokens if not t.isdigit()]
+    if len(words) >= 6:
+        phrases = {}
+        for i in range(len(words) - 2):
+            phrase = " ".join(words[i : i + 3])
+            phrases[phrase] = phrases.get(phrase, 0) + 1
+        if any(count > 1 for count in phrases.values()):
+            return True
+
+    return False
+
+
 class FallbackOCRAdapter(OCRAdapter):
     """OCR adapter that tries Parse first, falls back to VLM if insufficient.
 
     Strategy:
       1. Run NIM Parse adapter (fast, structured document OCR).
-      2. If result is OK with fields → use it.
-      3. If result is UNREADABLE / ERROR / no fields → fall back to VLM adapter
-         (vision-language model for complex layouts/screenshots).
+      2. If result is OK with readable fields → use it.
+      3. If result is gibberish, UNREADABLE, ERROR, or no fields → fall back
+         to VLM adapter, which *describes* the image rather than doing OCR.
       4. Return the better result (prefer OK with fields over UNREADABLE/ERROR).
     """
 
@@ -609,12 +661,30 @@ class FallbackOCRAdapter(OCRAdapter):
         self.vlm_adapter = NIMVLMAdapter(settings=settings, data_dir=data_dir)
 
     def _is_sufficient(self, result: OCRResult) -> bool:
-        """Check if OCR result has sufficient data."""
-        return (
-            result.status == "OK"
-            and len(result.fields) > 0
-            and result.error_message is None
-        )
+        """Check if OCR result has sufficient, readable data.
+
+        A result is sufficient if it is OK, has fields, no error, and the
+        extracted text is not gibberish. Gibberish Parse output is rejected
+        so the VLM fallback (image description) is used instead.
+        """
+        if result.status != "OK" or result.error_message is not None:
+            return False
+        if len(result.fields) == 0:
+            return False
+
+        # Heuristic: single "text" field with full-image bbox = Parse failed
+        # to find structured text and just dumped the whole image as one block.
+        if len(result.fields) == 1 and result.fields[0].field == "text":
+            bbox = result.fields[0].bbox
+            if bbox and len(bbox) == 4:
+                x1, y1, x2, y2 = bbox
+                if x1 <= 0.05 and y1 <= 0.05 and x2 >= 0.95 and y2 >= 0.95:
+                    return False
+
+        combined_text = " ".join(f.value for f in result.fields)
+        if _is_gibberish_text(combined_text):
+            return False
+        return True
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
         # Step 1: Try Parse adapter first
