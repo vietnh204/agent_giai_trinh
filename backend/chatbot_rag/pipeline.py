@@ -37,6 +37,9 @@ from schemas.rag import DocumentChunk, RetrievalFilter, ScoredChunk
 logger = logging.getLogger(__name__)
 
 
+CASE_FOLLOWUP = re.compile(r"(lỗi|vi phạm|hồ sơ|cờ|sự cố|chuyến|cuốc|trường hợp)\s+(này|đó|ấy|kia)")
+
+
 class ChatbotRAGPipeline:
     """Orchestrator for the two-stage driver policy & appeal chatbot RAG.
 
@@ -101,7 +104,7 @@ class ChatbotRAGPipeline:
 
         # 0a. Resolve effective conversation history (Client history or Server Session Memory)
         effective_tenant = "DEMO_TENANT" if request.tenant_id in ("GSM_SMART_CAR", "GSM", "DEFAULT", None, "") else request.tenant_id
-        effective_case_id = "DEMO_C001" if request.case_id in ("VIO-2026-001", None, "") else request.case_id
+        effective_case_id = "DEMO_C001" if request.case_id == "VIO-2026-001" else (request.case_id or None)
         effective_history: list[ChatMessage] = list(request.history) if request.history else []
         if session_id and not effective_history and self.chat_repo:
             try:
@@ -150,6 +153,9 @@ class ChatbotRAGPipeline:
 
         # 1. Strict Domain Guardrail: Block off-topic / out-of-domain queries immediately
         is_relevant, refusal_reason = self.guardrail.check_domain_relevance(request.message)
+        # Inside a case chat, "lỗi này / vi phạm này" points at the bound case, so it is in domain by context.
+        if not is_relevant and case_info and CASE_FOLLOWUP.search(request.message.casefold()):
+            is_relevant = True
         if not is_relevant:
             logger.info("Guardrail blocked out-of-domain query: %r (%s)", request.message, refusal_reason)
             top_questions = self.generator.suggester.get_top_frequent_questions(top_k=4)

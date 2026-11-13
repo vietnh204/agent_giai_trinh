@@ -112,6 +112,7 @@ export default function Home() {
           {activeTab === "tro-ly-ai-manucian" && (
             <AiManucianView
               caseId={selectedCaseId}
+              userRef={user.user_ref}
               onOpenAppealModal={handleOpenAppealModal}
               onSelectCase={setSelectedCaseId}
               initialQuery={aiInitialQuery}

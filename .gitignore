@@ -33,3 +33,6 @@ out/
 
 graphify-out/
 .claude/
+# Dữ liệu test ảnh thật (sinh bằng scripts/make_test_data.py)
+data/test/
+data/test.db

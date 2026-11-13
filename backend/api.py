@@ -258,11 +258,20 @@ def _seed_users() -> None:
     data_dir = _resolve_data_dir()
     try:
         drivers = {c["driver_ref"] for c in read_jsonl(data_dir / "cases.jsonl")}
-        reviewers = {g["annotator_ref"] for g in read_jsonl(data_dir / "gold_labels.jsonl") if g.get("annotator_ref")}
     except (OSError, FileNotFoundError, KeyError):
         return
-    accounts = [(ref, "DRIVER", f"Tài xế {ref}") for ref in sorted(drivers)]
-    accounts += [(ref, "REVIEWER", f"Chuyên viên {ref}") for ref in sorted(reviewers)]
+    try:
+        reviewers = {g["annotator_ref"] for g in read_jsonl(data_dir / "gold_labels.jsonl") if g.get("annotator_ref")}
+    except (OSError, FileNotFoundError, KeyError):
+        reviewers = set()
+    accounts = {ref: ("DRIVER", f"Tài xế {ref}") for ref in sorted(drivers)}
+    accounts.update({ref: ("REVIEWER", f"Chuyên viên {ref}") for ref in sorted(reviewers)})
+    try:  # optional users.jsonl: extra accounts and real display names (e.g. data/test)
+        for u in read_jsonl(data_dir / "users.jsonl"):
+            accounts[u["user_ref"]] = (u["role"], u["display_name"])
+    except (OSError, FileNotFoundError, KeyError):
+        pass
+    accounts = [(ref, role, name) for ref, (role, name) in accounts.items()]
     with session_scope() as session:
         existing = {u.user_ref: u for u in session.query(UserORM).all()}
         for ref, role, name in accounts:
@@ -386,7 +395,7 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
     judge_req = JudgeRequest(
         case_id=case_id,
         case_version=case.get("case_version", 1),
-        explanation_text=explanation_text,
+        explanation_text=explanation_text or "(Tài xế chưa nộp giải trình)",  # JudgeRequest rejects empty text
         explanation_evidence_ids=case.get("explanation", {}).get("evidence_ids", []),
         ocr_results=ocr_results,
         retrieved_clauses=retrieved_clauses,
@@ -489,6 +498,36 @@ async def get_chat_suggestions() -> dict[str, Any]:
     }
 
 
+def _chat_case_info(user: UserORM | None, request: ChatbotQueryRequest) -> dict[str, Any] | None:
+    """Facts about the case the driver is chatting about, so the bot can answer 'lỗi này là gì?'.
+
+    Only the driver's own case is used; anything else is dropped (and the case binding cleared).
+    """
+    if not request.case_id:
+        return None
+    target_id = "DEMO_C001" if request.case_id == "VIO-2026-001" else request.case_id
+    try:
+        if user is not None:
+            _check_case_access(user, target_id)
+        case = assembler.load_case(target_id)
+    except Exception:
+        request.case_id = None
+        return None
+    return {
+        "case_id": target_id,
+        "flag_reason": case.get("flag_reason"),
+        "flag_source": case.get("flag_source"),
+        "occurred_at": case.get("occurred_at"),
+        "flagged_at": case.get("flagged_at"),
+        "gps_availability": case.get("gps_availability"),
+        "status": _with_db_status([case])[0]["status"],
+        "driver_explanation": case.get("explanation", {}).get("text") or "(chưa nộp giải trình)",
+        "system_events": [
+            {"type": e.get("type"), "verification": e.get("verification")} for e in case.get("events", [])
+        ],
+    }
+
+
 @app.post("/api/chat/stream")
 async def chat_stream_endpoint(
     request: ChatbotQueryRequest,
@@ -499,9 +538,11 @@ async def chat_stream_endpoint(
     chat_rate_limiter.check(http_request, session_id=request.session_id)
     if user is not None and user.role == "DRIVER":
         request.driver_ref = user.user_ref
+    case_info = _chat_case_info(user, request)
+
     async def event_generator() -> AsyncGenerator[str, None]:
         try:
-            async for chunk in pipeline.answer_query_stream(request):
+            async for chunk in pipeline.answer_query_stream(request, case_info=case_info):
                 if chunk.type == ChatbotStreamChunkType.TOKEN:
                     payload = json.dumps(
                         {"type": "token", "token": chunk.token},
@@ -555,7 +596,7 @@ async def chat_endpoint(
     if user is not None and user.role == "DRIVER":
         request.driver_ref = user.user_ref
     try:
-        response = await pipeline.answer_query(request)
+        response = await pipeline.answer_query(request, case_info=_chat_case_info(user, request))
         return response
     except HTTPException:
         raise
@@ -566,10 +607,10 @@ async def chat_endpoint(
 
 @app.get("/api/chat/sessions/{session_id}/history", response_model=ChatSessionHistoryResponse)
 @app.get("/chatbot/sessions/{session_id}/history", response_model=ChatSessionHistoryResponse)
-async def get_session_history(session_id: str) -> ChatSessionHistoryResponse:
-    """Retrieve full conversation history for a given chat session."""
+async def get_session_history(session_id: str, user: UserORM = Depends(current_user)) -> ChatSessionHistoryResponse:
+    """Retrieve full conversation history for a given chat session (a driver only sees their own)."""
     sess = chat_repo.get_session(session_id)
-    if not sess:
+    if not sess or (user.role == "DRIVER" and sess.driver_ref != user.user_ref):
         raise HTTPException(status_code=404, detail=f"Session {session_id} not found")
     messages = chat_repo.get_session_messages(session_id, limit=100)
     chat_messages = [
@@ -590,8 +631,11 @@ async def get_session_history(session_id: str) -> ChatSessionHistoryResponse:
 
 @app.delete("/api/chat/sessions/{session_id}")
 @app.delete("/chatbot/sessions/{session_id}")
-async def delete_session(session_id: str) -> dict[str, str]:
-    """Delete a chat session and its complete message history."""
+async def delete_session(session_id: str, user: UserORM = Depends(current_user)) -> dict[str, str]:
+    """Delete a chat session and its complete message history (a driver only their own)."""
+    sess = chat_repo.get_session(session_id)
+    if sess and user.role == "DRIVER" and sess.driver_ref != user.user_ref:
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found")
     deleted = chat_repo.delete_session(session_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Session {session_id} not found")
@@ -599,8 +643,9 @@ async def delete_session(session_id: str) -> dict[str, str]:
 
 
 @app.get("/api/chat/drivers/{driver_ref}/sessions", response_model=list[dict[str, Any]])
-async def list_driver_sessions(driver_ref: str) -> list[dict[str, Any]]:
+async def list_driver_sessions(driver_ref: str, user: UserORM = Depends(current_user)) -> list[dict[str, Any]]:
     """List recent chat sessions for a specific driver."""
+    driver_ref = _scope_driver(user, driver_ref) or driver_ref
     return chat_repo.list_driver_sessions(driver_ref)
 
 
@@ -710,6 +755,9 @@ async def list_cases(
         }
         results.append(summary_item)
 
+    # Open cases first, resolved last; newest flag first within each group.
+    results.sort(key=lambda r: r["flagged_at"], reverse=True)
+    results.sort(key=lambda r: r["status"] == "REVIEW_COMPLETED")
     return {
         "cases": results[:limit],
         "total": len(results),
