@@ -9,10 +9,22 @@ import ReviewerCaseDetail from "@/components/ReviewerCaseDetail";
 
 type View = "tong-quan" | "hang-doi";
 
+// Trang đang mở nằm trên URL (?view=&tab=&case=) để F5 giữ nguyên trang thay vì quay về trang chủ.
+function readPageFromUrl(): { view: View; queueTab: string; openCaseId: string | null } {
+  const p = new URLSearchParams(window.location.search);
+  return {
+    view: p.get("view") === "hang-doi" ? "hang-doi" : "tong-quan",
+    queueTab: p.get("tab") ?? "pending",
+    openCaseId: p.get("case"),
+  };
+}
+
 export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onLogout: () => void }) {
-  const [view, setView] = useState<View>("tong-quan");
-  const [queueTab, setQueueTab] = useState("pending");
-  const [openCaseId, setOpenCaseId] = useState<string | null>(null);
+  // Chỉ mount phía client (sau khi đã đăng nhập), nên đọc window ở đây an toàn.
+  const [initial] = useState(readPageFromUrl);
+  const [view, setView] = useState<View>(initial.view);
+  const [queueTab, setQueueTab] = useState(initial.queueTab);
+  const [openCaseId, setOpenCaseId] = useState<string | null>(initial.openCaseId);
   const [cases, setCases] = useState<ReviewerCase[]>([]);
   const [names, setNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -28,15 +40,29 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
       .finally(() => setLoading(false));
   }, []);
 
+  // Đang mở hồ sơ thì không cần danh sách: trang chi tiết tự gọi API của hồ sơ.
   useEffect(() => {
-    load();
+    if (!openCaseId) load();
+  }, [load, openCaseId]);
+
+  useEffect(() => {
     fetch("/api/users")
       .then((r) => (r.ok ? r.json() : []))
       .then((users: { user_ref: string; display_name: string }[]) =>
         setNames(Object.fromEntries(users.map((u) => [u.user_ref, u.display_name])))
       )
       .catch(() => {});
-  }, [load]);
+  }, []);
+
+  useEffect(() => {
+    const p = new URLSearchParams();
+    if (openCaseId) p.set("case", openCaseId);
+    else {
+      p.set("view", view);
+      if (view === "hang-doi") p.set("tab", queueTab);
+    }
+    window.history.replaceState(null, "", `?${p}`);
+  }, [view, queueTab, openCaseId]);
 
   const openQueue = (tab: string) => { setQueueTab(tab); setView("hang-doi"); setOpenCaseId(null); };
   const waiting = cases.filter((c) => c.status === "SUBMITTED").length;

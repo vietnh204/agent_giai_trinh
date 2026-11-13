@@ -375,13 +375,6 @@ def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retr
                 "text": f"OCR evidence ({ocr.get('evidence_id', 'unknown')}): {', '.join(field_values)}",
                 "source_refs": [f"evidence:{ocr.get('evidence_id', '')}:page1"]
             })
-    for clause in retrieved_clauses or []:
-        if clause.get("clause_id"):
-            facts.append({
-                "text": f"Policy clause ({clause.get('clause_id', '')}): {clause.get('text', '')[:100]}",
-                "source_refs": [clause.get("source_ref", "")]
-            })
-
     for depot_id, events_at_depot in depot_claims_by_id.items() if depot_events else []:
         confirmed_depot = [e for e in events_at_depot
                            if e["type"] == "DEPOT_VISIT_CONFIRMED"
