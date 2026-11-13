@@ -36,8 +36,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
       if (reason !== "all" && cleanReason(c.flag_reason) !== reason) return false;
       const q = search.trim().toLowerCase();
       return !q || [c.case_id, c.trip_id, c.driver_ref, names[c.driver_ref] ?? ""].some((v) => v.toLowerCase().includes(q));
-    })
-    .sort((a, b) => a.flagged_at.localeCompare(b.flagged_at));
+    }); // thứ tự do backend sắp xếp: đang xử lý trước, mới nhất trước, đã giải quyết cuối
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 

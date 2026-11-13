@@ -140,13 +140,13 @@ export default function CaseDetailModal({ caseId, statusBadge, status, evidenceN
   const events = [...(detail?.events ?? [])].sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
 
   return (
-    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5" onClick={onClose}>
+    <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] flex items-center justify-center p-3 sm:p-5" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="case-detail-title"
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 max-h-[95vh] flex flex-col"
+        className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 max-h-[calc(100dvh-6rem)] md:max-h-[95vh] flex flex-col"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-100">

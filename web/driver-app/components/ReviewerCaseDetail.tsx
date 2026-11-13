@@ -529,7 +529,7 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold bg-primary">
+        <div role="status" className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-[60] flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold bg-primary">
           <span className="material-symbols-outlined text-[20px]">check_circle</span>{toast}
         </div>
       )}
