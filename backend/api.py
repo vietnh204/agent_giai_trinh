@@ -59,6 +59,7 @@ from backend.config import Settings, get_settings
 from backend.db import ChatRepository, init_db, session_scope
 from backend.db.models import (
     AnalysisORM,
+    AnalysisResultORM,
     CaseORM,
     EvidenceORM,
     ExplanationORM,
@@ -786,7 +787,7 @@ async def get_case_detail(
     except Exception as exc:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found: {exc}")
 
-    assessment = _run_ai_assessment(target_id) if assess else None
+    assessment = await asyncio.to_thread(_run_ai_assessment, target_id) if assess else None
     decision = _latest_decisions().get(target_id)
     case_public = {k: v for k, v in case.items() if k not in ["trip", "events", "explanation", "evidence", "policies", "gps_points"]}
     case_public["status"] = _with_db_status([case_public])[0]["status"]
@@ -854,22 +855,17 @@ async def record_reviewer_decision(
 @app.post("/api/cases/{case_id}/assess")
 async def assess_case_endpoint(
     case_id: str = PathParam(..., min_length=1),
+    retry: bool = False,
     user: UserORM = Depends(current_user),
 ) -> dict[str, Any]:
-    """Trigger on-demand AI assessment (OCR + Policy RAG + Deterministic Baseline + Judge)."""
+    """AI assessment status for a case: returns the cached result at once, or starts a background run.
+
+    ``status`` is RUNNING (poll again), SUCCEEDED (``assessment`` is set) or FAILED (POST with retry=true to rerun).
+    """
     target_id = "DEMO_C001" if case_id == "VIO-2026-001" else case_id
     _check_case_access(user, target_id)
-    try:
-        assessment = _run_ai_assessment(target_id)
-        _save_analysis(assessment)
-        return {
-            "case_id": case_id,
-            "status": "SUCCEEDED",
-            "assessment": assessment,
-        }
-    except Exception as exc:
-        logger.error("AI Assessment failed for %s: %s", case_id, exc, exc_info=True)
-        raise HTTPException(status_code=500, detail="Thẩm định AI thất bại, vui lòng thử lại sau.")
+    state = _ensure_assessment(target_id, force=retry)
+    return {"case_id": case_id, "status": state["status"], "assessment": state["assessment"]}
 
 
 EVIDENCE_TYPES = {
@@ -948,20 +944,101 @@ def _save_analysis(assessment: dict[str, Any]) -> None:
         logger.warning("Could not persist analysis: %s", exc)
 
 
-def _record_appeal_ticket(case_id: str, driver_ref: str, version: int, payload: Any, assessment: dict[str, Any]) -> None:
-    """Mirror an appeal into analyses / tickets / agent_suggestions. Bookkeeping must not fail the appeal."""
+def _create_appeal_ticket(case_id: str, driver_ref: str, version: int, payload: Any) -> str | None:
+    """Mirror an appeal into `tickets` right away. Bookkeeping must not fail the appeal."""
+    ticket_id = f"TKT_{case_id}_v{version}"
     try:
-        ticket_id = ticket_service.create_ticket(
-            case_id, driver_ref, payload.explanation, payload.evidence_ids, ticket_id=f"TKT_{case_id}_v{version}",
-        )
-        _save_analysis(assessment)
-        refs = sorted({r for k in ("facts", "unverified_claims") for i in assessment.get(k, []) for r in i.get("source_refs", [])})
-        ticket_service.save_agent_suggestion(
-            ticket_id, _SUGGESTED_FLAG.get(assessment.get("assessment"), "INSUFFICIENT_EVIDENCE"),
-            assessment.get("policy_refs", []), refs,
-        )
+        # Ticket có thể đã có sẵn (importer lúc khởi động đọc từ explanations.jsonl, hoặc client gửi lại sau timeout).
+        if ticket_service.get_ticket(ticket_id) is None:
+            ticket_service.create_ticket(case_id, driver_ref, payload.explanation, payload.evidence_ids, ticket_id=ticket_id)
+        return ticket_id
     except Exception as exc:
         logger.warning("Could not record ticket for %s: %s", case_id, exc)
+        return None
+
+
+def _save_ticket_suggestion(ticket_id: str, assessment: dict[str, Any]) -> None:
+    refs = sorted({r for k in ("facts", "unverified_claims") for i in assessment.get(k, []) for r in i.get("source_refs", [])})
+    ticket_service.save_agent_suggestion(
+        ticket_id, _SUGGESTED_FLAG.get(assessment.get("assessment"), "INSUFFICIENT_EVIDENCE"),
+        assessment.get("policy_refs", []), refs,
+    )
+
+
+# Thẩm định AI (OCR + VLM + judge) chạy nền; JSON kết quả lưu DB (analysis_results) để chuyên viên mở ra là có ngay.
+# _assessments chỉ là trạng thái đang chạy + bản cache trong bộ nhớ.
+_assessments: dict[str, dict[str, Any]] = {}
+_assess_lock = threading.Lock()
+_assess_gen = 0
+
+
+def _saved_assessment(case_id: str) -> dict[str, Any] | None:
+    try:
+        with session_scope() as session:
+            row = session.get(AnalysisResultORM, case_id)
+            return json.loads(row.result_json) if row else None
+    except Exception as exc:
+        logger.warning("Could not read saved assessment for %s: %s", case_id, exc)
+        return None
+
+
+def _store_assessment(case_id: str, assessment: dict[str, Any] | None) -> None:
+    """Upsert the full result JSON; ``None`` deletes it (a new appeal makes the old result stale)."""
+    try:
+        with session_scope() as session:
+            row = session.get(AnalysisResultORM, case_id)
+            if assessment is None:
+                if row:
+                    session.delete(row)
+            elif row:
+                row.result_json = json.dumps(assessment, ensure_ascii=False)
+                row.updated_at = datetime.now(timezone.utc)
+            else:
+                session.add(AnalysisResultORM(case_id=case_id, result_json=json.dumps(assessment, ensure_ascii=False)))
+    except Exception as exc:
+        logger.warning("Could not persist assessment for %s: %s", case_id, exc)
+
+
+def _assessment_job(case_id: str, gen: int, ticket_id: str | None) -> None:
+    result: dict[str, Any] = {"status": "FAILED", "assessment": None}
+    try:
+        assessment = _run_ai_assessment(case_id)
+        _save_analysis(assessment)
+        if ticket_id:
+            try:
+                _save_ticket_suggestion(ticket_id, assessment)
+            except Exception as exc:
+                logger.warning("Could not save agent suggestion for %s: %s", ticket_id, exc)
+        result = {"status": "SUCCEEDED", "assessment": assessment}
+    except Exception:
+        logger.error("Background AI assessment failed for %s", case_id, exc_info=True)
+    with _assess_lock:
+        if _assessments.get(case_id, {}).get("gen") == gen:  # bỏ kết quả cũ nếu đã có lần gửi mới hơn
+            _assessments[case_id] = {**result, "gen": gen}
+            if result["assessment"]:
+                _store_assessment(case_id, result["assessment"])
+
+
+def _ensure_assessment(case_id: str, ticket_id: str | None = None, force: bool = False) -> dict[str, Any]:
+    """Return the cached assessment state; start a background run when there is none, it failed, or force=True."""
+    global _assess_gen
+    with _assess_lock:
+        cur = _assessments.get(case_id)
+        if cur and not force:  # FAILED cũng giữ nguyên để client thấy lỗi; thử lại phải truyền force
+            return cur
+        if not cur and not force:
+            saved = _saved_assessment(case_id)  # kết quả của lần chạy nền trước (kể cả trước khi restart)
+            if saved:
+                _assessments[case_id] = {"status": "SUCCEEDED", "assessment": saved, "gen": 0}
+                return _assessments[case_id]
+        if force:
+            _store_assessment(case_id, None)  # giải trình mới: kết quả đã lưu không còn đúng
+        _assess_gen += 1
+        gen = _assess_gen
+        state = {"status": "RUNNING", "assessment": None, "gen": gen}
+        _assessments[case_id] = state
+    threading.Thread(target=_assessment_job, args=(case_id, gen, ticket_id), daemon=True).start()
+    return state
 
 
 def _record_ticket_review(case_id: str, reviewer_ref: str, decision: str, comment: str) -> None:
@@ -1017,8 +1094,6 @@ async def submit_case_appeal(
             "evidence_ids": payload.evidence_ids,
         }, ensure_ascii=False) + "\n")
 
-    assessment = _run_ai_assessment(target_id)
-
     # Mirror into SQLite
     try:
         with session_scope() as session:
@@ -1036,15 +1111,15 @@ async def submit_case_appeal(
     except Exception as exc:
         logger.warning("Could not persist explanation to DB: %s", exc)
 
-    _record_appeal_ticket(target_id, user.user_ref, version, payload, assessment)
+    ticket_id = _create_appeal_ticket(target_id, user.user_ref, version, payload)
+    _ensure_assessment(target_id, ticket_id, force=True)  # OCR + VLM + judge chạy nền, không chặn phản hồi
 
     return {
         "success": True,
         "case_id": case_id,
         "explanation_id": explanation_id,
         "status": "SUBMITTED",
-        "message": "Hồ sơ giải trình đã được tiếp nhận và thẩm định tự động bởi AI Manucian.",
-        "ai_assessment": assessment,
+        "message": "Hồ sơ giải trình đã được tiếp nhận. AI Manucian sẽ đối soát ở chế độ nền để chuyên viên thẩm định.",
     }
 
 
@@ -1231,7 +1306,7 @@ async def start_analysis(
 ) -> dict[str, Any]:
     target_id = "DEMO_C001" if case_id == "VIO-2026-001" else case_id
     analysis_id = f"DEMO_A_{target_id}_v{expected_case_version}"
-    assessment = _run_ai_assessment(target_id)
+    assessment = await asyncio.to_thread(_run_ai_assessment, target_id)
     _save_analysis(assessment)
     _jobs[analysis_id] = {
         "status": "SUCCEEDED",

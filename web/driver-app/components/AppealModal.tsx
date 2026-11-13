@@ -41,14 +41,14 @@ export default function AppealModal({
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Only load when opened: /api/cases/{id} runs the full AI assessment.
+  // Only load when opened; assess=false so the modal never waits on the AI.
   useEffect(() => {
     if (!isOpen || !caseId) return;
     setError(null);
     setTripId("");
     setCaseReason("");
     setEvidence([]);
-    fetch(`/api/cases/${caseId}`)
+    fetch(`/api/cases/${caseId}?assess=false`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) return;

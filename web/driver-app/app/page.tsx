@@ -54,7 +54,13 @@ export default function Home() {
     setSelectedCaseId("");
   };
 
-  if (!authChecked) return null;
+  if (!authChecked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-surface" role="status" aria-label="Đang kiểm tra đăng nhập">
+        <div className="w-8 h-8 border-4 border-teal-600 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
   if (!user) return <LoginView onLoggedIn={setUser} />;
   if (user.role !== "DRIVER") return <ReviewerApp user={user} onLogout={handleLogout} />;
 

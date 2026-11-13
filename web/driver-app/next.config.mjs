@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Thẩm định AI (OCR + VLM) có thể mất hơn 30s, mặc định proxy cắt kết nối -> "socket hang up" / 500.
+  experimental: { proxyTimeout: 180000 },
   images: {
     unoptimized: true,
     remotePatterns: [

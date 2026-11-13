@@ -20,23 +20,27 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
   const [tab, setTab] = useState(initialTab);
   const [search, setSearch] = useState("");
   const [reason, setReason] = useState("all");
+  const [range, setRange] = useState("all");
   const [page, setPage] = useState(0);
 
   useEffect(() => setTab(initialTab), [initialTab]);
-  useEffect(() => setPage(0), [tab, search, reason]);
+  useEffect(() => setPage(0), [tab, search, reason, range]);
 
   const reasons = useMemo(() => Array.from(new Set(cases.map((c) => cleanReason(c.flag_reason)))).sort(), [cases]);
   const tabCount = (id: string) =>
     id === "all" ? cases.length : cases.filter((c) => (QUEUE_TABS.find((t) => t.id === id)?.statuses as readonly string[]).includes(c.status)).length;
 
+  const since = range === "all" ? 0 : Date.now() - Number(range) * 86400000;
   const rows = cases
     .filter((c) => {
       const t = QUEUE_TABS.find((x) => x.id === tab);
       if (t && !(t.statuses as readonly string[]).includes(c.status)) return false;
       if (reason !== "all" && cleanReason(c.flag_reason) !== reason) return false;
+      if (since && new Date(c.flagged_at).getTime() < since) return false;
       const q = search.trim().toLowerCase();
       return !q || [c.case_id, c.trip_id, c.driver_ref, names[c.driver_ref] ?? ""].some((v) => v.toLowerCase().includes(q));
-    }); // thứ tự do backend sắp xếp: đang xử lý trước, mới nhất trước, đã giải quyết cuối
+    })
+    .sort((a, b) => new Date(b.flagged_at).getTime() - new Date(a.flagged_at).getTime()); // vi phạm mới bị gắn cờ lên đầu
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
@@ -77,6 +81,17 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
           />
         </div>
         <div className="flex items-center gap-2">
+          <select
+            value={range}
+            onChange={(e) => setRange(e.target.value)}
+            aria-label="Lọc theo thời gian bị gắn cờ"
+            className="h-9 px-3 rounded-xl bg-surface-container-low text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
+          >
+            <option value="all">Mọi thời gian</option>
+            <option value="1">24 giờ qua</option>
+            <option value="7">7 ngày qua</option>
+            <option value="30">30 ngày qua</option>
+          </select>
           <select
             value={reason}
             onChange={(e) => setReason(e.target.value)}
