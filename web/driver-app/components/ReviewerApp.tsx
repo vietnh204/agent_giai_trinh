@@ -6,14 +6,15 @@ import { QUEUE_TABS, type ReviewerCase } from "@/lib/reviewer";
 import ReviewerDashboard from "@/components/ReviewerDashboard";
 import ReviewerQueue from "@/components/ReviewerQueue";
 import ReviewerCaseDetail from "@/components/ReviewerCaseDetail";
+import ReviewerTestCases from "@/components/ReviewerTestCases";
 
-type View = "tong-quan" | "hang-doi";
+type View = "tong-quan" | "hang-doi" | "case-test";
 
 // Trang đang mở nằm trên URL (?view=&tab=&case=) để F5 giữ nguyên trang thay vì quay về trang chủ.
 function readPageFromUrl(): { view: View; queueTab: string; openCaseId: string | null } {
   const p = new URLSearchParams(window.location.search);
   return {
-    view: p.get("view") === "hang-doi" ? "hang-doi" : "tong-quan",
+    view: p.get("view") === "hang-doi" ? "hang-doi" : p.get("view") === "case-test" ? "case-test" : "tong-quan",
     queueTab: p.get("tab") ?? "pending",
     openCaseId: p.get("case"),
   };
@@ -70,6 +71,7 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
   const nav: { id: View; label: string; icon: string; badge?: number }[] = [
     { id: "tong-quan", label: "Tổng quan", icon: "dashboard" },
     { id: "hang-doi", label: "Hàng đợi thẩm định", icon: "assignment_late", badge: waiting },
+    { id: "case-test", label: "Tạo case test", icon: "science" },
   ];
 
   return (
@@ -139,6 +141,8 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
             <ReviewerCaseDetail key={openCaseId} caseId={openCaseId} reviewerName={user.display_name} names={names} onBack={() => setOpenCaseId(null)} onDecided={load} />
           ) : view === "tong-quan" ? (
             <ReviewerDashboard cases={cases} names={names} loading={loading} onOpenQueue={openQueue} onOpenCase={setOpenCaseId} />
+          ) : view === "case-test" ? (
+            <ReviewerTestCases onCreated={load} />
           ) : (
             <>
               <div>

@@ -42,9 +42,18 @@ export default function AiManucianView({
 
   // Khung chat cố định: khóa cuộn trang, chỉ danh sách tin nhắn được cuộn.
   useEffect(() => {
-    const prev = document.body.style.overflow;
+    const html = document.documentElement;
+    const prev = [document.body.style.overflow, html.style.overflow];
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
+    html.style.overflow = "hidden";
+    // Trình duyệt vẫn tự cuộn trang khi focus ô nhập/đổi nội dung; đưa về đầu trang để khung không bị đẩy lên.
+    const pin = () => { if (window.scrollY) window.scrollTo(0, 0); };
+    window.addEventListener("scroll", pin);
+    pin();
+    return () => {
+      window.removeEventListener("scroll", pin);
+      [document.body.style.overflow, html.style.overflow] = prev;
+    };
   }, []);
 
   const openPicker = () => {
@@ -70,9 +79,12 @@ export default function AiManucianView({
   const [quickChips, setQuickChips] = useState<string[]>([]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollBoxRef = useRef<HTMLDivElement>(null);
 
+  // Chỉ cuộn hộp tin nhắn; scrollIntoView sẽ cuộn cả trang làm khung chat nhảy vị trí.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const box = scrollBoxRef.current;
+    box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
   }, [messages, isTyping, isLoading]);
 
   // Load dynamic suggestion chips from API
@@ -80,11 +92,13 @@ export default function AiManucianView({
   useEffect(() => {
     let cancelled = false;
     setMessages([GREETING]);
+    hasHistoryRef.current = false;
     setRateLimitError(null);
     fetch(`/api/chat/sessions/${sessionId}/history`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (cancelled || !d?.messages?.length) return;
+        hasHistoryRef.current = true;
         const restored: Message[] = d.messages
           .filter((m: { role: string }) => m.role === "user" || m.role === "assistant")
           .map((m: { role: string; content: string }, i: number) => ({
@@ -118,10 +132,12 @@ export default function AiManucianView({
 
   // Strict Mode runs mount effects twice; a ref (kept across that re-run) makes the auto-send fire once.
   const sentInitialQueryRef = useRef<string | null>(null);
+  const hasHistoryRef = useRef(false);
   useEffect(() => {
     if (initialQuery && historyReadyFor === sessionId && sentInitialQueryRef.current !== initialQuery) {
       sentInitialQueryRef.current = initialQuery;
-      handleSend(initialQuery);
+      // Chỉ tự gửi câu mở đầu ở lần hỏi đầu tiên; phiên đã có lịch sử thì giữ nguyên.
+      if (!hasHistoryRef.current) handleSend(initialQuery);
     }
   }, [initialQuery, historyReadyFor, sessionId]);
 
@@ -293,7 +309,7 @@ export default function AiManucianView({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col mt-4 h-[calc(100dvh-12.5rem)] md:h-[calc(100dvh-11.5rem)] overflow-hidden overscroll-none">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col h-[calc(100dvh-9rem)] md:h-[calc(100dvh-7.5rem)] overflow-hidden overscroll-none">
       {/* Header Chat */}
       <div className="p-3.5 sm:p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -350,7 +366,7 @@ export default function AiManucianView({
       </div>
 
       {/* Message List */}
-      <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 space-y-4 bg-slate-50/40">
+      <div ref={scrollBoxRef} className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 space-y-4 bg-slate-50/40">
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -377,7 +393,13 @@ export default function AiManucianView({
               {msg.isHtml ? (
                 <div dangerouslySetInnerHTML={{ __html: msg.text }} />
               ) : (
-                <p className="whitespace-pre-wrap">{msg.text}</p>
+                <p className="whitespace-pre-wrap">
+                  {msg.sender === "ai"
+                    ? msg.text.split(/(\*\*[^*\n]+\*\*)/).map((part, i) =>
+                        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : part
+                      )
+                    : msg.text}
+                </p>
               )}
             </div>
           </div>

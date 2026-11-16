@@ -2,7 +2,7 @@
 
 import React from "react";
 import { formatDateTime } from "@/lib/types";
-import { cleanReason, STATUS_PILL, type ReviewerCase } from "@/lib/reviewer";
+import { cleanReason, STATUS_PILL, submittedMs, type ReviewerCase } from "@/lib/reviewer";
 
 interface Props {
   cases: ReviewerCase[];
@@ -33,10 +33,9 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
     },
   ];
 
-  // No SLA data exists, so "priority" = waiting longest since the flag was raised.
   const queue = cases
     .filter((c) => c.status === "SUBMITTED" || c.status === "ANALYZING")
-    .sort((a, b) => a.flagged_at.localeCompare(b.flagged_at))
+    .sort((a, b) => submittedMs(b) - submittedMs(a))
     .slice(0, 5);
 
   return (
@@ -74,7 +73,7 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
       <div className="rounded-xl bg-white border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="font-bold text-on-surface flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-primary"></span>Hồ sơ chờ thẩm định lâu nhất
+            <span className="w-2.5 h-2.5 rounded-full bg-primary"></span>Hồ sơ mới gửi gần nhất
           </h2>
           <button type="button" onClick={() => onOpenQueue("all")} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-xs font-bold text-on-surface">
             Xem toàn bộ ({cases.length} hồ sơ)
@@ -88,7 +87,7 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
                 <th className="py-3 px-4 font-semibold">Hồ sơ / Chuyến</th>
                 <th className="py-3 px-4 font-semibold">Tài xế</th>
                 <th className="py-3 px-4 font-semibold">Nhóm vi phạm</th>
-                <th className="py-3 px-4 font-semibold">Gắn cờ lúc</th>
+                <th className="py-3 px-4 font-semibold">Gửi lúc</th>
                 <th className="py-3 px-4 font-semibold">Trạng thái</th>
                 <th className="py-3 px-4 font-semibold text-right">Thao tác</th>
               </tr>
@@ -110,7 +109,7 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
                       <div className="text-xs text-slate-600 font-mono">{c.driver_ref}</div>
                     </td>
                     <td className="py-3 px-4 font-semibold text-on-surface">{cleanReason(c.flag_reason)}</td>
-                    <td className="py-3 px-4 text-slate-700">{formatDateTime(c.flagged_at)}</td>
+                    <td className="py-3 px-4 text-slate-700">{c.submitted_at ? formatDateTime(c.submitted_at) : "—"}</td>
                     <td className="py-3 px-4">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${pill.className}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`}></span>{pill.label}

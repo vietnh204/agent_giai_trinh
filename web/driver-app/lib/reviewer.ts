@@ -16,10 +16,14 @@ export interface ReviewerCase {
   gps_availability: string;
   occurred_at: string;
   flagged_at: string;
+  submitted_at?: string; // lần tài xế gửi giải trình gần nhất; rỗng nếu chưa gửi
   status: string;
   reviewer_decision?: ReviewerDecision | null;
   ai_pre_check?: { verdict: string; summary: string };
 }
+
+// Thời điểm phiếu được gửi; chưa gửi thì xếp sau cùng (0).
+export const submittedMs = (c: ReviewerCase) => (c.submitted_at ? new Date(c.submitted_at).getTime() : 0);
 
 export const cleanReason = (s: string) => s.replace(/\s*\(giả lập\)/gi, "").trim();
 
