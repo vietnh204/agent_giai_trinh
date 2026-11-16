@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { formatDateTime } from "@/lib/types";
-import { cleanReason, DECISION_LABEL, QUEUE_TABS, STATUS_PILL, type ReviewerCase } from "@/lib/reviewer";
+import { cleanReason, DECISION_LABEL, QUEUE_TABS, STATUS_PILL, submittedMs, type ReviewerCase } from "@/lib/reviewer";
 import { FLAG_SOURCE } from "@/components/CaseDetailModal";
 
 interface Props {
@@ -36,11 +36,11 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
       const t = QUEUE_TABS.find((x) => x.id === tab);
       if (t && !(t.statuses as readonly string[]).includes(c.status)) return false;
       if (reason !== "all" && cleanReason(c.flag_reason) !== reason) return false;
-      if (since && new Date(c.flagged_at).getTime() < since) return false;
+      if (since && submittedMs(c) < since) return false;
       const q = search.trim().toLowerCase();
       return !q || [c.case_id, c.trip_id, c.driver_ref, names[c.driver_ref] ?? ""].some((v) => v.toLowerCase().includes(q));
     })
-    .sort((a, b) => new Date(b.flagged_at).getTime() - new Date(a.flagged_at).getTime()); // vi phạm mới bị gắn cờ lên đầu
+    .sort((a, b) => submittedMs(b) - submittedMs(a)); // phiếu mới gửi lên đầu
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const shown = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
@@ -84,7 +84,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
           <select
             value={range}
             onChange={(e) => setRange(e.target.value)}
-            aria-label="Lọc theo thời gian bị gắn cờ"
+            aria-label="Lọc theo thời gian gửi phiếu"
             className="h-9 px-3 rounded-xl bg-surface-container-low text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           >
             <option value="all">Mọi thời gian</option>
@@ -114,7 +114,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
               <th className="py-3 px-4 sm:px-6 font-semibold">Hồ sơ / Chuyến</th>
               <th className="py-3 px-4 font-semibold">Tài xế</th>
               <th className="py-3 px-4 font-semibold">Nhóm vi phạm</th>
-              <th className="py-3 px-4 font-semibold">Thời gian phát sinh</th>
+              <th className="py-3 px-4 font-semibold">Thời gian gửi phiếu</th>
               <th className="py-3 px-4 font-semibold">Trạng thái</th>
               <th className="py-3 px-4 sm:px-6 font-semibold text-right">Thao tác</th>
             </tr>
@@ -140,7 +140,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
                     <div className="font-semibold text-on-surface">{cleanReason(c.flag_reason)}</div>
                     <div className="text-xs text-slate-600">{FLAG_SOURCE[c.flag_source] ?? c.flag_source}</div>
                   </td>
-                  <td className="py-3.5 px-4 text-slate-700">{formatDateTime(c.occurred_at)}</td>
+                  <td className="py-3.5 px-4 text-slate-700">{c.submitted_at ? formatDateTime(c.submitted_at) : "Chưa gửi"}</td>
                   <td className="py-3.5 px-4">
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${pill.className}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`}></span>{pill.label}

@@ -516,10 +516,13 @@ def _chat_case_info(user: UserORM | None, request: ChatbotQueryRequest) -> dict[
         return None
     return {
         "case_id": target_id,
+        "trip_id": case.get("trip_id"),
+        "thoi_gian_bat_dau_chuyen": case.get("trip", {}).get("started_at"),
+        "thoi_gian_ket_thuc_chuyen": case.get("trip", {}).get("ended_at"),
         "flag_reason": case.get("flag_reason"),
         "flag_source": case.get("flag_source"),
-        "occurred_at": case.get("occurred_at"),
-        "flagged_at": case.get("flagged_at"),
+        "thoi_diem_xay_ra_su_viec": case.get("occurred_at"),
+        "thoi_diem_he_thong_gan_co": case.get("flagged_at"),
         "gps_availability": case.get("gps_availability"),
         "status": _with_db_status([case])[0]["status"],
         "driver_explanation": case.get("explanation", {}).get("text") or "(chưa nộp giải trình)",
@@ -739,6 +742,7 @@ async def list_cases(
             "use_case_code": c.get("use_case_code", ""),
             "occurred_at": c.get("occurred_at", ""),
             "flagged_at": c.get("flagged_at", ""),
+            "submitted_at": expl.get("submitted_at", "") if expl else "",
             "flag_reason": flag_reason,
             "flag_source": c.get("flag_source", ""),
             "case_version": c.get("case_version", 1),
@@ -1121,6 +1125,69 @@ async def submit_case_appeal(
         "status": "SUBMITTED",
         "message": "Hồ sơ giải trình đã được tiếp nhận. AI Manucian sẽ đối soát ở chế độ nền để chuyên viên thẩm định.",
     }
+
+
+class TestCaseSpec(BaseModel):
+    flag_reason: str = Field(min_length=1, max_length=500)
+    flag_source: str = Field(default="dispatch_desk", min_length=1, max_length=64)
+
+
+class TestCasesRequest(BaseModel):
+    driver_ref: str = Field(min_length=1)
+    cases: list[TestCaseSpec] = Field(min_length=1, max_length=10)
+    template_case_id: str = "DEMO_C001"
+
+
+@app.post("/api/test-cases", status_code=201)
+async def create_test_cases(payload: TestCasesRequest, user: UserORM = Depends(current_user)) -> dict[str, Any]:
+    """Reviewer creates test violations for a driver; every new case copies the template's trip, GPS and events (same coordinates)."""
+    _require_reviewer(user)
+    import csv
+
+    with session_scope() as session:
+        driver = session.query(UserORM).filter_by(user_ref=payload.driver_ref, role="DRIVER").first()
+    if driver is None:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy tài xế {payload.driver_ref}")
+
+    dd = assembler.data_dir
+    tpl_case = next((c for c in read_jsonl(dd / "cases.jsonl") if c["case_id"] == payload.template_case_id), None)
+    if tpl_case is None:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy case mẫu {payload.template_case_id}")
+    tpl_trip = next(t for t in read_jsonl(dd / "trips.jsonl") if t["trip_id"] == tpl_case["trip_id"])
+    tpl_events = [e for e in read_jsonl(dd / "events.jsonl") if e.get("trip_id") == tpl_case["trip_id"]]
+    with (dd / "gps.csv").open(encoding="utf-8", newline="") as stream:
+        gps_fields = csv.DictReader(stream).fieldnames
+        stream.seek(0)
+        tpl_gps = [r for r in csv.DictReader(stream) if r["trip_id"] == tpl_case["trip_id"]]
+
+    now = datetime.now(timezone.utc)
+    stamp = now.strftime("%y%m%d%H%M%S")
+    cases, trips, events, gps = [], [], [], []
+    for i, spec in enumerate(payload.cases, 1):
+        suffix = f"{stamp}{i:02d}"
+        case_id, trip_id = f"TEST_C{suffix}", f"TEST_T{suffix}"
+        cases.append({**tpl_case, "case_id": case_id, "trip_id": trip_id, "driver_ref": payload.driver_ref,
+                      "flag_reason": spec.flag_reason.strip(), "flag_source": spec.flag_source,
+                      "flagged_at": now.isoformat(), "status": "PENDING_REVIEW"})
+        trips.append({**tpl_trip, "trip_id": trip_id, "driver_ref": payload.driver_ref, "source_ref": f"test_trip:{trip_id}"})
+        events += [{**e, "event_id": f"TEST_EV{suffix}_{n}", "case_id": case_id, "trip_id": trip_id,
+                    "source_ref": f"test_event:{suffix}_{n}"} for n, e in enumerate(tpl_events, 1)]
+        gps += [{**r, "point_id": f"TG{suffix}_{n}", "trip_id": trip_id, "source_ref": f"test_gps:{suffix}_{n}"}
+                for n, r in enumerate(tpl_gps, 1)]
+
+    # shortcut: appends to the fixture files without a lock, fine for a single-process demo server.
+    for name, rows in (("cases.jsonl", cases), ("trips.jsonl", trips), ("events.jsonl", events)):
+        with open(dd / name, "a", encoding="utf-8") as f:
+            f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    with (dd / "gps.csv").open("a", encoding="utf-8", newline="") as f:
+        csv.DictWriter(f, fieldnames=gps_fields).writerows(gps)
+
+    _seed_cases()
+    try:
+        import_synthetic_data(str(dd))
+    except Exception as exc:
+        logger.warning("Could not import test cases into DB: %s", exc)
+    return {"created": [c["case_id"] for c in cases], "driver_ref": payload.driver_ref}
 
 
 # Statuses where the driver still has to act (matches the "Cần giải trình" filter in the driver app).

@@ -31,6 +31,8 @@ from langfuse import get_client, observe
 
 logger = logging.getLogger(__name__)
 
+_CASE_FACT_RE = re.compile(r"chuyến nào|mã chuyến|thời gian|thời điểm|lúc nào|khi nào|giờ nào|mấy giờ", re.IGNORECASE)
+
 
 class ChatbotGenerator:
     """Generates strictly grounded answers with citations for the driver chatbot."""
@@ -343,14 +345,14 @@ class ChatbotGenerator:
                 f"1. Tiêu đề phân mục: Đánh số và đặt TIÊU ĐỀ TÓM TẮT CHỦ ĐỀ ngắn gọn, súc tích (TUYỆT ĐỐI KHÔNG copy lại nguyên văn câu hỏi dài dòng). Ví dụ:\n"
                 f"   🔹 1. Quy định ghép/xuất kho & Thời gian lưu kho:\n"
                 f"   🔹 2. Cách thức gửi giải trình vi phạm:\n\n"
-                f"2. Cấu trúc nội dung: Trình bày từng khía cạnh với nhãn in đậm ở đầu câu theo định dạng:\n"
-                f"   <Nhãn chủ đề>: <Nội dung ngắn gọn, rõ ràng> ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY)\n"
+                f"2. Cấu trúc nội dung: Mỗi khía cạnh là một gạch đầu dòng ngắn, chỉ in đậm NHÃN bằng cặp dấu ** ở hai đầu (ví dụ **Nội dung giải trình:**), phần nội dung viết văn bản thuần, không in đậm/in nghiêng thêm, không để dấu ** lẻ:\n"
+                f"   - <Nhãn chủ đề>: <Nội dung ngắn gọn, cụm then chốt> ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY)\n"
                 f"   Ví dụ mẫu chuẩn:\n"
-                f"   Địa điểm & Xác nhận: Phải thực hiện tại đúng vị trí GPS của kho và có ghi nhận trên hệ thống hoặc chữ ký/xác nhận từ thủ kho ([DEPOT_01] thuộc DEMO_POLICY_02, [DEPOT_04] thuộc DEMO_POLICY_21).\n\n"
-                f"   Thời gian lưu kho: Tối đa 2 giờ. Nếu vượt quá, bắt buộc phải ghi rõ lý do vào hệ thống ([DEPOT_03] thuộc DEMO_POLICY_02, [DEPOT_06] thuộc DEMO_POLICY_21).\n\n"
-                f"   Nội dung bản giải trình: Nêu rõ 3 thông tin cốt lõi: Lý do – Thời gian – Địa điểm ([GUIDE_02] thuộc DEMO_POLICY_24).\n\n"
-                f"   Chứng từ đính kèm: Tối đa 5 ảnh chứng minh hợp lệ (phiếu kho, tin nhắn khách, hóa đơn cứu hộ/sửa chữa, lệnh điều phối).\n\n"
-                f"   Lưu ý: Nếu thiếu các chứng từ cốt lõi, hồ sơ sẽ bị yêu cầu bổ sung thông tin ([R2] thuộc DEMO_POLICY_01).\n\n"
+                f"   - Thời gian lưu kho: Tối đa 2 giờ; vượt quá phải ghi rõ lý do ([DEPOT_03] thuộc DEMO_POLICY_02, [DEPOT_06] thuộc DEMO_POLICY_21).\n"
+                f"   - Nội dung giải trình: Nêu đủ Lý do – Mốc thời gian – Địa điểm ([GUIDE_02] thuộc DEMO_POLICY_24).\n"
+                f"   - Chứng từ đính kèm: Tối đa 5 ảnh hợp lệ (ví dụ: tin nhắn khách, hóa đơn cứu hộ/sửa chữa).\n"
+                f"   - Lưu ý: Nếu thiếu chứng từ cốt lõi, hồ sơ sẽ bị yêu cầu bổ sung ([R2] thuộc DEMO_POLICY_01).\n"
+                f"   Chỉ nêu ví dụ chứng từ phù hợp loại hình chuyến đi của tài xế (chở khách: không nêu phiếu kho). Không nhắc lại trạng thái/nội dung hồ sơ nếu đã nêu ở lượt trước.\n\n"
                 f"3. Trích dẫn điều khoản: Bắt buộc theo định dạng ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY). Nếu có nhiều điều khoản cùng ý, gộp chung: ([DEPOT_01] thuộc DEMO_POLICY_02, [DEPOT_04] thuộc DEMO_POLICY_21).\n"
                 f"4. TUYỆT ĐỐI KHÔNG đưa điểm tin cậy hay thông số kỹ thuật nội bộ vào câu trả lời."
             )
@@ -362,8 +364,9 @@ class ChatbotGenerator:
                 f"LƯU Ý QUAN TRỌNG: Đây là câu hỏi đơn ý (hoặc câu hỏi có các vế cùng một nội dung). "
                 f"Hãy trả lời tập trung trực tiếp một lần duy nhất, không chia nhỏ câu hỏi thành '1.' và '2.'.\n\n"
                 f"QUY TẮC ĐỊNH DẠNG UX BẮT BUỘC:\n"
-                f"- Trình bày dạng các ý rõ ràng, có nhãn in đậm ở đầu câu (<Nhãn>: <Nội dung> ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY)).\n"
+                f"- Trình bày dạng các ý rõ ràng, dạng gạch đầu dòng ngắn: - **<Nhãn>:** <Nội dung> ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY). Chỉ nêu ví dụ chứng từ phù hợp loại chuyến đi; không lặp lại trạng thái hồ sơ đã nêu ở lượt trước.\n"
                 f"- Trích dẫn điều khoản: Bắt buộc theo định dạng ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY).\n"
+                f"- Chỉ in đậm nhãn bằng cặp dấu ** ở hai đầu (ví dụ **Nội dung giải trình:**); nội dung viết văn bản thuần, không in đậm/in nghiêng thêm.\n"
                 f"- Nếu có lưu ý quan trọng, đưa vào dòng: Lưu ý: <Nội dung> ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY).\n"
                 f"- TUYỆT ĐỐI KHÔNG đưa bất kỳ tham số kỹ thuật (score, grounded) vào câu trả lời."
             )
@@ -449,7 +452,10 @@ class ChatbotGenerator:
             return
 
         # 2. No grounded context available
-        if not scored_chunks:
+        has_llm = bool(self.settings.deepseek_api_key or self.settings.nvidia_api_key)
+        # Câu hỏi về dữ kiện hồ sơ (chuyến/thời gian) trả lời được từ case_info, không cần điều khoản chính sách.
+        case_fact_query = bool(case_info and has_llm and _CASE_FACT_RE.search(query))
+        if not scored_chunks and not case_fact_query:
             resp = self._build_ungrounded_response(query)
             for token in self._tokenize_for_stream(resp.answer):
                 yield ChatbotStreamChunk(type=ChatbotStreamChunkType.TOKEN, token=token)
@@ -466,8 +472,7 @@ class ChatbotGenerator:
 
         # 3. Build citations list and context string
         citations, context_parts, max_score = self._build_citations_and_context(scored_chunks)
-        context_str = "\n".join(context_parts)
-        has_llm = bool(self.settings.deepseek_api_key or self.settings.nvidia_api_key)
+        context_str = "\n".join(context_parts) or "(Không có điều khoản chính sách liên quan; chỉ dùng THÔNG TIN HỒ SƠ.)"
         tokens_collected: list[str] = []
 
         # 4. Stream tokens from LLM (or fallback generator)
