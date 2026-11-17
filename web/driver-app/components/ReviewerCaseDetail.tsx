@@ -396,7 +396,14 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                 {detail.evidence.map((ev) => (
                   <div key={ev.evidence_id} className="rounded-xl bg-surface-container-low border border-slate-200 overflow-hidden flex flex-col">
                     <button type="button" onClick={() => setPreview(ev)} className="relative h-40 bg-slate-900 overflow-hidden group" aria-label={`Xem ${ev.evidence_id}`}>
-                      <EvidenceImage src={evidenceUrl(caseId, ev.evidence_id)} alt={`Bằng chứng ${ev.evidence_id}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                      {ev.mime_type === "application/pdf" ? (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-white">
+                          <span className="material-symbols-outlined text-[40px] text-red-300">picture_as_pdf</span>
+                          <p className="text-[11px] font-medium">Tài liệu PDF · bấm để xem</p>
+                        </div>
+                      ) : (
+                        <EvidenceImage src={evidenceUrl(caseId, ev.evidence_id)} alt={`Bằng chứng ${ev.evidence_id}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                      )}
                     </button>
                     <div className="p-3 text-xs space-y-0.5">
                       <p className="font-bold text-on-surface font-mono">{ev.evidence_id}</p>
@@ -582,7 +589,11 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
               </div>
             </div>
             <div className="relative bg-black flex items-center justify-center min-h-[200px] max-h-[75vh] overflow-auto p-2">
-              <EvidenceImage key={preview.evidence_id} src={evidenceUrl(caseId, preview.evidence_id)} alt={`Bằng chứng ${preview.evidence_id}`} className="max-h-[70vh] max-w-full object-contain rounded" />
+              {preview.mime_type === "application/pdf" ? (
+                <iframe key={preview.evidence_id} src={evidenceUrl(caseId, preview.evidence_id)} title={`Bằng chứng ${preview.evidence_id}`} className="w-full h-[70vh] rounded bg-white" />
+              ) : (
+                <EvidenceImage key={preview.evidence_id} src={evidenceUrl(caseId, preview.evidence_id)} alt={`Bằng chứng ${preview.evidence_id}`} className="max-h-[70vh] max-w-full object-contain rounded" />
+              )}
             </div>
           </div>
         </div>
