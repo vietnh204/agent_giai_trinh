@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -59,8 +60,14 @@ from backend.rag import PolicyRetriever  # noqa: E402
 from backend.chatbot_rag import ChatbotRAGPipeline  # noqa: E402
 from backend.judge import build_judge_adapter, suggestion_to_assessment  # noqa: E402
 from backend.baseline import assess_case  # noqa: E402
-from backend.tracing import flush as tracing_flush  # noqa: E402
-from backend.tracing import init_langfuse, observe  # noqa: E402
+from backend.tracing import (
+    flush as tracing_flush,
+    log_db_access,
+    log_document_access,
+    log_tool_usage,
+    trace_workflow,
+)
+from backend.tracing import init_langfuse, observe
 
 from schemas.assessment import AssessmentSchema  # noqa: E402
 from schemas.case import CaseSchema, CaseStatus  # noqa: E402
@@ -179,50 +186,244 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
     high (>=0.8) AND it disagrees with the baseline.
     Per docs/workflow.md §4.3, ``human_approval_required`` is always ``True``.
     """
+    # Top-level trace for this case workflow
+    trace = trace_workflow(
+        case_id=case_id,
+        name="case.analysis",
+        metadata={"data_dir": data_dir_name, "workflow_step": "full_pipeline"},
+    )
+
     data_dir = _resolve_data_dir()
+
+    # ── Step 0: Load case from fixtures (tables: cases, trips, events, explanations, evidence, policies) ──
+    log_db_access(
+        trace,
+        table="cases",
+        operation="SELECT",
+        record_id=case_id,
+        details={"data_dir": str(data_dir)},
+    )
+    log_db_access(
+        trace,
+        table="trips",
+        operation="SELECT",
+        record_id=case_id,
+        details={"data_dir": str(data_dir)},
+    )
+    log_db_access(
+        trace,
+        table="events",
+        operation="SELECT",
+        record_id=case_id,
+        details={"data_dir": str(data_dir)},
+    )
+    log_db_access(
+        trace,
+        table="explanations",
+        operation="SELECT",
+        record_id=case_id,
+        details={"data_dir": str(data_dir)},
+    )
+    log_db_access(
+        trace,
+        table="evidence",
+        operation="SELECT",
+        record_id=case_id,
+        details={"data_dir": str(data_dir)},
+    )
+    log_db_access(
+        trace,
+        table="policies",
+        operation="SELECT",
+        record_id=case_id,
+        details={"data_dir": str(data_dir)},
+    )
+
     assembler_local = CaseAssembler(data_dir=data_dir)
     case = assembler_local.load_case(case_id)
 
-    # OCR on each evidence image — results saved to DB (evidences_ocr table)
+    # Log document access for policy files
+    for p in case.get("policies", []):
+        doc_path = p.get("document_ref", "")
+        if doc_path:
+            log_document_access(
+                trace,
+                document_path=str(data_dir / doc_path),
+                document_type="policy",
+                record_id=p.get("clause_id"),
+                details={
+                    "policy_id": p.get("policy_id"),
+                    "clause_id": p.get("clause_id"),
+                    "version": p.get("version"),
+                },
+            )
+
+    # ── Step 1: OCR on each evidence image ──
     ocr_results = []
     evidence_image_paths = []
     for ev in case.get("evidence", []):
         file_path = Path(ev["file_path"])
-        ocr_result = adapter.extract(ev["evidence_id"], file_path)
-        ocr_dict = ocr_result.to_dict()
-        ocr_results.append(ocr_dict)
-        evidence_image_paths.append(str(file_path))
 
-        # Persist OCR result to database
-        repo.create_ocr_result(
-            {
-                "evidence_id": ocr_result.evidence_id,
-                "case_id": case_id,
-                "status": ocr_result.status,
-                "fields_json": json.dumps(
-                    ocr_dict.get("fields", []), ensure_ascii=False
-                ),
-                "quality_flags_json": json.dumps(
-                    ocr_dict.get("quality_flags", []), ensure_ascii=False
-                ),
-                "error_message": ocr_result.error_message,
-                "source_ref": ocr_result.source_ref,
-            }
+        # Log evidence table/file access
+        log_db_access(
+            trace,
+            table="evidence",
+            operation="SELECT",
+            record_id=ev["evidence_id"],
+            details={
+                "storage_ref": ev.get("storage_ref"),
+                "mime_type": ev.get("mime_type"),
+                "file_path": str(file_path),
+            },
+        )
+        log_document_access(
+            trace,
+            document_path=str(file_path),
+            document_type="evidence",
+            record_id=ev["evidence_id"],
+            details={
+                "mime_type": ev.get("mime_type"),
+                "size_bytes": ev.get("size_bytes"),
+                "sha256": ev.get("sha256"),
+            },
         )
 
-    # RAG retriever
-    retriever_result = retriever.retrieve(case, query=case["explanation"]["text"])
-    retrieved_clauses = [
-        {
-            "clause_id": c.clause_id,
-            "policy_id": c.policy_id,
-            "version": c.version,
-            "text": c.text,
-            "source_ref": c.source_ref,
-            "score": c.score,
-        }
-        for c in retriever_result
-    ]
+        import time
+
+        t0 = time.time()
+        try:
+            ocr_result = adapter.extract(ev["evidence_id"], file_path)
+            ocr_dict = ocr_result.to_dict()
+            ocr_results.append(ocr_dict)
+            evidence_image_paths.append(str(file_path))
+            duration_ms = (time.time() - t0) * 1000
+
+            log_tool_usage(
+                trace,
+                tool="ocr.parse",
+                input={
+                    "evidence_id": ev["evidence_id"],
+                    "file_path": str(file_path),
+                },
+                output={
+                    "status": ocr_result.status,
+                    "field_count": len(ocr_result.fields),
+                    "quality_flags": ocr_result.quality_flags,
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
+
+            # Persist OCR result to database
+            repo.create_ocr_result(
+                {
+                    "evidence_id": ocr_result.evidence_id,
+                    "case_id": case_id,
+                    "status": ocr_result.status,
+                    "fields_json": json.dumps(
+                        ocr_dict.get("fields", []), ensure_ascii=False
+                    ),
+                    "quality_flags_json": json.dumps(
+                        ocr_dict.get("quality_flags", []), ensure_ascii=False
+                    ),
+                    "error_message": ocr_result.error_message,
+                    "source_ref": ocr_result.source_ref,
+                }
+            )
+            log_db_access(
+                trace,
+                table="evidences_ocr",
+                operation="INSERT",
+                record_id=ocr_result.evidence_id,
+                details={
+                    "status": ocr_result.status,
+                    "field_count": len(ocr_result.fields),
+                },
+            )
+        except Exception as exc:
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.parse",
+                input={
+                    "evidence_id": ev["evidence_id"],
+                    "file_path": str(file_path),
+                },
+                output={"error": str(exc)},
+                duration_ms=duration_ms,
+                status="error",
+                error=str(exc),
+            )
+
+    # ── Step 2: RAG retriever ──
+    t0 = time.time()
+    try:
+        retriever_result = retriever.retrieve(case, query=case["explanation"]["text"])
+        retrieved_clauses = [
+            {
+                "clause_id": c.clause_id,
+                "policy_id": c.policy_id,
+                "version": c.version,
+                "text": c.text,
+                "source_ref": c.source_ref,
+                "score": c.score,
+            }
+            for c in retriever_result
+        ]
+        duration_ms = (time.time() - t0) * 1000
+
+        log_tool_usage(
+            trace,
+            tool="rag.retrieve",
+            input={
+                "case_id": case_id,
+                "query": case["explanation"]["text"],
+                "top_k": settings.rag_top_k,
+            },
+            output={
+                "clause_count": len(retrieved_clauses),
+                "clauses": [
+                    {
+                        "clause_id": c["clause_id"],
+                        "policy_id": c["policy_id"],
+                        "score": c["score"],
+                    }
+                    for c in retrieved_clauses
+                ],
+            },
+            duration_ms=duration_ms,
+            status="ok",
+        )
+
+        # Log each retrieved policy document
+        for c in retrieved_clauses:
+            log_document_access(
+                trace,
+                document_path=c.get("source_ref", ""),
+                document_type="policy_clause",
+                record_id=c.get("clause_id"),
+                details={
+                    "policy_id": c.get("policy_id"),
+                    "clause_id": c.get("clause_id"),
+                    "version": c.get("version"),
+                    "score": c.get("score"),
+                },
+            )
+    except Exception as exc:
+        duration_ms = (time.time() - t0) * 1000
+        log_tool_usage(
+            trace,
+            tool="rag.retrieve",
+            input={
+                "case_id": case_id,
+                "query": case["explanation"]["text"],
+            },
+            output={"error": str(exc)},
+            duration_ms=duration_ms,
+            status="error",
+            error=str(exc),
+        )
+        retrieved_clauses = []
 
     # System events
     system_events = case.get("events", [])
@@ -232,16 +433,54 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
     planned_dropoff = trip.get("planned_dropoff")
     recorded_dropoff = trip.get("recorded_dropoff")
 
-    # Step 1: deterministic baseline assessment (primary)
-    baseline_assessment = assess_case(
-        ROOT,
-        case_id,
-        data_dir_name=data_dir_name,
-        ocr_results=ocr_results,
-        retrieved_clauses=retrieved_clauses,
-    )
+    # Step 3: deterministic baseline assessment (primary)
+    t0 = time.time()
+    try:
+        baseline_assessment = assess_case(
+            ROOT,
+            case_id,
+            data_dir_name=data_dir_name,
+            ocr_results=ocr_results,
+            retrieved_clauses=retrieved_clauses,
+        )
+        duration_ms = (time.time() - t0) * 1000
 
-    # Step 2: VLM judge as advisory second opinion (requires NVIDIA_API_KEY)
+        log_tool_usage(
+            trace,
+            tool="baseline.assess_case",
+            input={
+                "case_id": case_id,
+                "data_dir_name": data_dir_name,
+                "ocr_count": len(ocr_results),
+                "clause_count": len(retrieved_clauses),
+            },
+            output={
+                "assessment": baseline_assessment.get("assessment"),
+                "mode": baseline_assessment.get("mode"),
+                "facts_count": len(baseline_assessment.get("facts", [])),
+                "conflicts_count": len(baseline_assessment.get("conflicts", [])),
+                "missing_count": len(baseline_assessment.get("missing_information", [])),
+            },
+            duration_ms=duration_ms,
+            status="ok",
+        )
+    except Exception as exc:
+        duration_ms = (time.time() - t0) * 1000
+        log_tool_usage(
+            trace,
+            tool="baseline.assess_case",
+            input={
+                "case_id": case_id,
+                "data_dir_name": data_dir_name,
+            },
+            output={"error": str(exc)},
+            duration_ms=duration_ms,
+            status="error",
+            error=str(exc),
+        )
+        raise
+
+    # Step 4: VLM judge as advisory second opinion (requires NVIDIA_API_KEY)
     judge_request = JudgeRequest(
         case_id=case_id,
         case_version=case.get("case_version", 1),
@@ -254,10 +493,53 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
         trip_planned_dropoff=planned_dropoff,
         trip_recorded_dropoff=recorded_dropoff,
     )
+    judge_request._flag_reason = case.get("flag_reason", "")
 
-    judge_response = judge_adapter.evaluate(judge_request)
+    t0 = time.time()
+    try:
+        judge_response = judge_adapter.evaluate(judge_request)
+        duration_ms = (time.time() - t0) * 1000
 
-    # Step 3: Use baseline as primary; judge is advisory only.
+        log_tool_usage(
+            trace,
+            tool="judge.evaluate",
+            input={
+                "case_id": case_id,
+                "explanation_text": case.get("explanation", {}).get("text", ""),
+                "evidence_count": len(evidence_image_paths),
+                "ocr_count": len(ocr_results),
+                "clause_count": len(retrieved_clauses),
+            },
+            output={
+                "suggested_outcome": judge_response.suggestion.suggested_outcome.value
+                if judge_response.suggestion and judge_response.suggestion.suggested_outcome
+                else None,
+                "confidence": judge_response.suggestion.confidence
+                if judge_response.suggestion
+                else None,
+                "mode": judge_response.suggestion.mode
+                if judge_response.suggestion
+                else None,
+            },
+            duration_ms=duration_ms,
+            status="ok",
+        )
+    except Exception as exc:
+        duration_ms = (time.time() - t0) * 1000
+        log_tool_usage(
+            trace,
+            tool="judge.evaluate",
+            input={
+                "case_id": case_id,
+            },
+            output={"error": str(exc)},
+            duration_ms=duration_ms,
+            status="error",
+            error=str(exc),
+        )
+        raise
+
+    # Step 5: Use baseline as primary; judge is advisory only.
     # Only override baseline when judge is highly confident (>=0.8) AND disagrees.
     judge_mode = "baseline"
     judge_raw = None
@@ -271,10 +553,52 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
             assessment = suggestion_to_assessment(judge_response.suggestion, analysis_id)
             judge_raw = judge_response.raw_vlm_response
             judge_mode = "judge"
+
+            log_tool_usage(
+                trace,
+                tool="judge.override",
+                input={
+                    "baseline_outcome": baseline_outcome,
+                    "judge_outcome": judge_outcome.value,
+                    "judge_confidence": judge_conf,
+                },
+                output={"override": True, "final_outcome": assessment.get("assessment")},
+                status="ok",
+            )
         else:
             assessment = baseline_assessment
+            log_tool_usage(
+                trace,
+                tool="judge.override",
+                input={
+                    "baseline_outcome": baseline_outcome,
+                    "judge_outcome": judge_outcome.value,
+                    "judge_confidence": judge_conf,
+                },
+                output={
+                    "override": False,
+                    "final_outcome": baseline_assessment.get("assessment"),
+                },
+                status="ok",
+            )
     else:
         assessment = baseline_assessment
+
+    # Log assessment result
+    log_tool_usage(
+        trace,
+        tool="assessment.finalize",
+        input={
+            "case_id": case_id,
+            "judge_mode": judge_mode,
+        },
+        output={
+            "final_assessment": assessment.get("assessment"),
+            "recommended_action": assessment.get("recommended_action"),
+            "human_approval_required": assessment.get("human_approval_required"),
+        },
+        status="ok",
+    )
 
     return assessment, judge_mode, judge_raw
 
@@ -284,12 +608,78 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
 @app.get("/cases/{case_id}", response_model=dict[str, Any])
 async def get_case(case_id: str = PathParam(..., min_length=1), role: str = Depends(current_role)):  # type: ignore[name-defined]
     """Authorized case view (GET /cases/{id})."""
+    trace = trace_workflow(
+        case_id=case_id,
+        name="case.get",
+        metadata={"requested_by": role},
+    )
     data_dir = _resolve_data_dir()
+
+    log_db_access(
+        trace,
+        table="cases",
+        operation="SELECT",
+        record_id=case_id,
+        details={"requested_by": role},
+    )
+    log_db_access(
+        trace,
+        table="trips",
+        operation="SELECT",
+        record_id=case_id,
+        details={"requested_by": role},
+    )
+    log_db_access(
+        trace,
+        table="events",
+        operation="SELECT",
+        record_id=case_id,
+        details={"requested_by": role},
+    )
+    log_db_access(
+        trace,
+        table="explanations",
+        operation="SELECT",
+        record_id=case_id,
+        details={"requested_by": role},
+    )
+    log_db_access(
+        trace,
+        table="evidence",
+        operation="SELECT",
+        record_id=case_id,
+        details={"requested_by": role},
+    )
+
     assembler_local = CaseAssembler(data_dir=data_dir)
     try:
         case = assembler_local.load_case(case_id)
     except ValueError as exc:
+        log_tool_usage(
+            trace,
+            tool="case.load",
+            input={"case_id": case_id},
+            output={"error": str(exc)},
+            status="error",
+            error=str(exc),
+        )
         raise HTTPException(status_code=404, detail=str(exc))
+
+    log_tool_usage(
+        trace,
+        tool="case.load",
+        input={"case_id": case_id},
+        output={
+            "case_id": case.case_id,
+            "trip_id": case.get("trip_id"),
+            "driver_ref": case.get("driver_ref"),
+            "status": case.get("status"),
+            "evidence_count": len(case.get("evidence", [])),
+            "policy_count": len(case.get("policies", [])),
+        },
+        status="ok",
+    )
+
     # Validate against schema.
     case_schema = CaseSchema(**{k: v for k, v in case.items() if k in CaseSchema.model_fields})
     return {
@@ -312,16 +702,53 @@ async def upload_evidence(
     role: str = Depends(current_role),
 ) -> dict[str, Any]:
     """Upload and validate an evidence file (POST /cases/{id}/evidence)."""
+    trace = trace_workflow(
+        case_id=case_id,
+        name="evidence.upload",
+        metadata={"uploader_role": uploader_role, "requested_by": role},
+    )
+
+    log_db_access(
+        trace,
+        table="cases",
+        operation="SELECT",
+        record_id=case_id,
+        details={"requested_by": role},
+    )
     _case_or_404(case_id)
 
     data = await file.read()
     max_bytes = settings.max_upload_size_mb * 1024 * 1024
     if len(data) > max_bytes:
+        log_tool_usage(
+            trace,
+            tool="evidence.upload",
+            input={
+                "case_id": case_id,
+                "filename": file.filename,
+                "size_bytes": len(data),
+            },
+            output={"error": "file too large"},
+            status="error",
+            error="File too large",
+        )
         raise HTTPException(status_code=413, detail="File too large")
 
     mime = file.content_type or "application/octet-stream"
     allowed = [t.strip() for t in settings.allowed_upload_types.split(",")]
     if mime not in allowed:
+        log_tool_usage(
+            trace,
+            tool="evidence.upload",
+            input={
+                "case_id": case_id,
+                "filename": file.filename,
+                "mime_type": mime,
+            },
+            output={"error": "unsupported media type"},
+            status="error",
+            error=f"Unsupported media type: {mime}",
+        )
         raise HTTPException(status_code=415, detail=f"Unsupported media type: {mime}")
 
     sha256 = hashlib.sha256(data).hexdigest()
@@ -344,6 +771,37 @@ async def upload_evidence(
         session.flush()
         session.refresh(evidence)
 
+    log_db_access(
+        trace,
+        table="evidence",
+        operation="INSERT",
+        record_id=evidence_id,
+        details={
+            "case_id": case_id,
+            "uploader_role": uploader_role,
+            "mime_type": mime,
+            "size_bytes": len(data),
+            "storage_ref": storage_ref,
+            "sha256": sha256,
+        },
+    )
+    log_tool_usage(
+        trace,
+        tool="evidence.upload",
+        input={
+            "case_id": case_id,
+            "filename": file.filename,
+            "size_bytes": len(data),
+            "mime_type": mime,
+        },
+        output={
+            "evidence_id": evidence_id,
+            "storage_ref": storage_ref,
+            "sha256": sha256,
+        },
+        status="ok",
+    )
+
     return {
         "evidence_id": evidence_id,
         "storage_ref": storage_ref,
@@ -364,9 +822,34 @@ async def submit_explanation(
     role: str = Depends(current_role),
 ) -> dict[str, Any]:
     """Submit a driver explanation with idempotency and version check."""
+    trace = trace_workflow(
+        case_id=case_id,
+        name="explanation.submit",
+        metadata={"requested_by": role, "idempotency_key": idempotency_key},
+    )
+
+    log_db_access(
+        trace,
+        table="cases",
+        operation="SELECT",
+        record_id=case_id,
+        details={"requested_by": role},
+    )
     case = _case_or_404(case_id)
 
     if case.case_version != expected_case_version:
+        log_tool_usage(
+            trace,
+            tool="explanation.submit",
+            input={
+                "case_id": case_id,
+                "expected_case_version": expected_case_version,
+                "current_case_version": case.case_version,
+            },
+            output={"error": "version conflict"},
+            status="error",
+            error=f"Version conflict: expected {expected_case_version}, current {case.case_version}",
+        )
         raise HTTPException(
             status_code=409,
             detail=f"Version conflict: expected {expected_case_version}, current {case.case_version}",
@@ -375,6 +858,17 @@ async def submit_explanation(
     try:
         evidence_id_list = json.loads(evidence_ids)
     except json.JSONDecodeError:
+        log_tool_usage(
+            trace,
+            tool="explanation.submit",
+            input={
+                "case_id": case_id,
+                "evidence_ids": evidence_ids,
+            },
+            output={"error": "invalid JSON"},
+            status="error",
+            error="evidence_ids must be a JSON array",
+        )
         raise HTTPException(status_code=400, detail="evidence_ids must be a JSON array")
 
     # Validate evidence ownership (cross-case rejection).
@@ -383,6 +877,17 @@ async def submit_explanation(
     for eid in evidence_id_list:
         item = manifest.get(eid)
         if item is None or item.get("case_id") != case_id:
+            log_tool_usage(
+                trace,
+                tool="explanation.submit",
+                input={
+                    "case_id": case_id,
+                    "evidence_ids": evidence_id_list,
+                },
+                output={"error": f"evidence {eid} not owned by case {case_id}"},
+                status="error",
+                error=f"Evidence {eid} not owned by case {case_id}",
+            )
             raise HTTPException(status_code=409, detail=f"Evidence {eid} not owned by case {case_id}")
 
     explanation_id = f"EXP_{uuid.uuid4().hex[:12]}"
@@ -403,6 +908,44 @@ async def submit_explanation(
         session.refresh(explanation)
         session.refresh(case_orm)
 
+    log_db_access(
+        trace,
+        table="explanations",
+        operation="INSERT",
+        record_id=explanation_id,
+        details={
+            "case_id": case_id,
+            "version": case.case_version + 1,
+            "text_length": len(text),
+            "evidence_count": len(evidence_id_list),
+        },
+    )
+    log_db_access(
+        trace,
+        table="cases",
+        operation="UPDATE",
+        record_id=case_id,
+        details={
+            "case_version": case.case_version + 1,
+            "explanation_version": case.case_version + 1,
+        },
+    )
+    log_tool_usage(
+        trace,
+        tool="explanation.submit",
+        input={
+            "case_id": case_id,
+            "text_length": len(text),
+            "evidence_ids": evidence_id_list,
+        },
+        output={
+            "explanation_id": explanation_id,
+            "version": case.case_version + 1,
+            "status": CaseStatus.SUBMITTED.value,
+        },
+        status="ok",
+    )
+
     return {
         "explanation_id": explanation_id,
         "case_id": case_id,
@@ -419,9 +962,34 @@ async def start_analysis(
     role: str = Depends(current_role),
 ) -> dict[str, Any]:
     """Start an analysis job (QUEUED → RUNNING → SUCCEEDED). Runs assess_case."""
+    trace = trace_workflow(
+        case_id=case_id,
+        name="analysis.start",
+        metadata={"requested_by": role},
+    )
+
+    log_db_access(
+        trace,
+        table="cases",
+        operation="SELECT",
+        record_id=case_id,
+        details={"requested_by": role},
+    )
     case = _case_or_404(case_id)
 
     if case.case_version != expected_case_version:
+        log_tool_usage(
+            trace,
+            tool="analysis.start",
+            input={
+                "case_id": case_id,
+                "expected_case_version": expected_case_version,
+                "current_case_version": case.case_version,
+            },
+            output={"error": "stale version"},
+            status="error",
+            error=f"Stale version: expected {expected_case_version}, current {case.case_version}",
+        )
         raise HTTPException(
             status_code=409,
             detail=f"Stale version: expected {expected_case_version}, current {case.case_version}",
@@ -432,6 +1000,13 @@ async def start_analysis(
     # If an analysis already exists (in-memory or DB), return it (idempotent).
     existing = _jobs.get(analysis_id)
     if existing is not None:
+        log_tool_usage(
+            trace,
+            tool="analysis.start",
+            input={"case_id": case_id, "analysis_id": analysis_id},
+            output={"status": existing["status"], "cached": True},
+            status="ok",
+        )
         return {
             "analysis_id": analysis_id,
             "case_id": case_id,
@@ -442,6 +1017,13 @@ async def start_analysis(
     with session_scope() as session:
         existing_orm = session.query(AnalysisORM).filter_by(analysis_id=analysis_id).first()
     if existing_orm is not None:
+        log_tool_usage(
+            trace,
+            tool="analysis.start",
+            input={"case_id": case_id, "analysis_id": analysis_id},
+            output={"status": existing_orm.status, "cached": True},
+            status="ok",
+        )
         return {
             "analysis_id": analysis_id,
             "case_id": case_id,
@@ -461,9 +1043,39 @@ async def start_analysis(
     repo.create_analysis(analysis_data)
     _jobs[analysis_id] = {"status": "QUEUED", "result": None, "error": None}
 
+    log_db_access(
+        trace,
+        table="analyses",
+        operation="INSERT",
+        record_id=analysis_id,
+        details={
+            "case_id": case_id,
+            "case_version": case.case_version,
+            "status": "QUEUED",
+        },
+    )
+    log_tool_usage(
+        trace,
+        tool="analysis.start",
+        input={
+            "case_id": case_id,
+            "analysis_id": analysis_id,
+            "case_version": case.case_version,
+        },
+        output={"analysis_id": analysis_id, "status": "QUEUED"},
+        status="ok",
+    )
+
     # Run assessment synchronously (demo), then mark SUCCEEDED.
     _jobs[analysis_id]["status"] = "RUNNING"
     repo.update_analysis(analysis_id, status="RUNNING")
+    log_db_access(
+        trace,
+        table="analyses",
+        operation="UPDATE",
+        record_id=analysis_id,
+        details={"status": "RUNNING"},
+    )
     try:
         assessment, judge_mode, judge_raw = _assessment_from_case(case_id)
         # Validate against schema (assessment dict has no extra fields).
@@ -473,10 +1085,45 @@ async def start_analysis(
         _jobs[analysis_id]["judge_mode"] = judge_mode
         _jobs[analysis_id]["judge_raw"] = judge_raw
         repo.update_analysis(analysis_id, status="SUCCEEDED", assessment=assessment["assessment"])
+
+        log_db_access(
+            trace,
+            table="analyses",
+            operation="UPDATE",
+            record_id=analysis_id,
+            details={"status": "SUCCEEDED", "assessment": assessment.get("assessment")},
+        )
+        log_tool_usage(
+            trace,
+            tool="analysis.complete",
+            input={"case_id": case_id, "analysis_id": analysis_id},
+            output={
+                "status": "SUCCEEDED",
+                "assessment": assessment.get("assessment"),
+                "judge_mode": judge_mode,
+            },
+            status="ok",
+        )
     except Exception as exc:  # noqa: BLE001
         _jobs[analysis_id]["status"] = "FAILED"
         _jobs[analysis_id]["error"] = str(exc)
         repo.update_analysis(analysis_id, status="FAILED")
+
+        log_db_access(
+            trace,
+            table="analyses",
+            operation="UPDATE",
+            record_id=analysis_id,
+            details={"status": "FAILED", "error": str(exc)},
+        )
+        log_tool_usage(
+            trace,
+            tool="analysis.complete",
+            input={"case_id": case_id, "analysis_id": analysis_id},
+            output={"error": str(exc)},
+            status="error",
+            error=str(exc),
+        )
         raise HTTPException(status_code=500, detail=f"Analysis failed: {exc}")
 
     return {
@@ -525,18 +1172,68 @@ async def review_assessment(
     role: str = Depends(current_role),
 ) -> dict[str, Any]:
     """Record a human specialist review decision (POST /cases/{id}/reviews)."""
+    trace = trace_workflow(
+        case_id=case_id,
+        name="review.submit",
+        metadata={"reviewer_ref": reviewer_ref, "decision": decision},
+    )
+
+    log_db_access(
+        trace,
+        table="cases",
+        operation="SELECT",
+        record_id=case_id,
+        details={"reviewer_ref": reviewer_ref},
+    )
     case = _case_or_404(case_id)
 
     if case.case_version != expected_case_version:
+        log_tool_usage(
+            trace,
+            tool="review.submit",
+            input={
+                "case_id": case_id,
+                "analysis_id": analysis_id,
+                "decision": decision,
+            },
+            output={"error": "stale version"},
+            status="error",
+            error="Stale case version",
+        )
         raise HTTPException(status_code=409, detail="Stale case version")
 
     valid_decisions = {"ACCEPT_DRAFT", "EDIT_DRAFT", "REQUEST_MORE_INFORMATION"}
     if decision not in valid_decisions:
+        log_tool_usage(
+            trace,
+            tool="review.submit",
+            input={
+                "case_id": case_id,
+                "analysis_id": analysis_id,
+                "decision": decision,
+            },
+            output={"error": "invalid decision"},
+            status="error",
+            error=f"Invalid decision: {decision}",
+        )
         raise HTTPException(status_code=400, detail=f"Invalid decision: {decision}")
 
     try:
         reasons_list = json.loads(reasons)
     except json.JSONDecodeError:
+        log_tool_usage(
+            trace,
+            tool="review.submit",
+            input={
+                "case_id": case_id,
+                "analysis_id": analysis_id,
+                "decision": decision,
+                "reasons": reasons,
+            },
+            output={"error": "invalid JSON"},
+            status="error",
+            error="reasons must be a JSON array",
+        )
         raise HTTPException(status_code=400, detail="reasons must be a JSON array")
 
     review_data = {
@@ -558,6 +1255,47 @@ async def review_assessment(
         session.flush()
         session.refresh(case_orm)
 
+    log_db_access(
+        trace,
+        table="reviews",
+        operation="INSERT",
+        record_id=review.review_id,
+        details={
+            "case_id": case_id,
+            "analysis_id": analysis_id,
+            "reviewer_ref": reviewer_ref,
+            "decision": decision,
+            "reasons": reasons_list,
+        },
+    )
+    log_db_access(
+        trace,
+        table="cases",
+        operation="UPDATE",
+        record_id=case_id,
+        details={
+            "status": new_status.value,
+            "reviewer_ref": reviewer_ref,
+            "decision": decision,
+        },
+    )
+    log_tool_usage(
+        trace,
+        tool="review.submit",
+        input={
+            "case_id": case_id,
+            "analysis_id": analysis_id,
+            "reviewer_ref": reviewer_ref,
+            "decision": decision,
+            "reasons": reasons_list,
+        },
+        output={
+            "review_id": review.review_id,
+            "case_status": new_status.value,
+        },
+        status="ok",
+    )
+
     return {
         "review_id": review.review_id,
         "case_id": case_id,
@@ -571,6 +1309,17 @@ async def review_assessment(
 @app.get("/cases/{case_id}/history")
 async def get_history(case_id: str = PathParam(..., min_length=1)) -> dict[str, Any]:
     """Role-appropriate case history (GET /cases/{id}/history)."""
+    trace = trace_workflow(
+        case_id=case_id,
+        name="case.history",
+    )
+
+    log_db_access(
+        trace,
+        table="cases",
+        operation="SELECT",
+        record_id=case_id,
+    )
     _case_or_404(case_id)
 
     with session_scope() as session:
@@ -599,6 +1348,47 @@ async def get_history(case_id: str = PathParam(..., min_length=1)) -> dict[str, 
             .order_by(TicketORM.created_at)
             .all()
         )
+
+    log_db_access(
+        trace,
+        table="explanations",
+        operation="SELECT",
+        record_id=case_id,
+        details={"count": len(explanations)},
+    )
+    log_db_access(
+        trace,
+        table="analyses",
+        operation="SELECT",
+        record_id=case_id,
+        details={"count": len(analyses)},
+    )
+    log_db_access(
+        trace,
+        table="reviews",
+        operation="SELECT",
+        record_id=case_id,
+        details={"count": len(reviews)},
+    )
+    log_db_access(
+        trace,
+        table="tickets",
+        operation="SELECT",
+        record_id=case_id,
+        details={"count": len(tickets)},
+    )
+    log_tool_usage(
+        trace,
+        tool="case.history",
+        input={"case_id": case_id},
+        output={
+            "explanations": len(explanations),
+            "analyses": len(analyses),
+            "reviews": len(reviews),
+            "tickets": len(tickets),
+        },
+        status="ok",
+    )
 
     return {
         "case_id": case_id,
@@ -647,6 +1437,38 @@ async def get_history(case_id: str = PathParam(..., min_length=1)) -> dict[str, 
 @app.post("/chatbot/query", response_model=ChatbotResponse)
 async def chatbot_query(request: ChatbotQueryRequest) -> ChatbotResponse:
     """RAG chatbot for driver inquiries & appeals (POST /chatbot/query)."""
+    trace = trace_workflow(
+        case_id=request.case_id or "unknown",
+        name="chatbot.query",
+        metadata={
+            "session_id": request.session_id,
+            "driver_ref": request.driver_ref,
+            "tenant_id": request.tenant_id,
+            "market": request.market,
+        },
+    )
+
+    log_db_access(
+        trace,
+        table="chat_sessions",
+        operation="SELECT",
+        record_id=request.session_id,
+        details={"driver_ref": request.driver_ref},
+    )
+    log_tool_usage(
+        trace,
+        tool="chatbot.query",
+        input={
+            "message": request.message,
+            "session_id": request.session_id,
+            "case_id": request.case_id,
+            "driver_ref": request.driver_ref,
+            "tenant_id": request.tenant_id,
+            "market": request.market,
+            "history_length": len(request.history) if request.history else 0,
+        },
+        status="ok",
+    )
     return await chatbot_pipeline.answer_query(
         request, case_info=None
     )

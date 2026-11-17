@@ -421,6 +421,7 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
         trip_planned_dropoff=case.get("trip", {}).get("planned_dropoff"),
         trip_recorded_dropoff=case.get("trip", {}).get("recorded_dropoff"),
     )
+    judge_req._flag_reason = case.get("flag_reason", "")
     judge_resp = judge_adapter.evaluate(judge_req)
 
     if judge_resp.suggestion and judge_resp.suggestion.suggested_outcome:

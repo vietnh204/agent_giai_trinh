@@ -11,11 +11,14 @@ from __future__ import annotations
 import base64
 import json
 import re
+import time
 import httpx
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from backend.tracing import log_tool_usage, trace_workflow
 
 
 @dataclass
@@ -181,8 +184,22 @@ class MockOCRAdapter(OCRAdapter):
                 self._expected[row["evidence_id"]] = row
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        trace = trace_workflow(
+            case_id=evidence_id,
+            name="ocr.extract",
+            metadata={"evidence_id": evidence_id, "adapter": "mock"},
+        )
+        t0 = time.time()
         expected = self._expected.get(evidence_id)
         if expected is None:
+            log_tool_usage(
+                trace,
+                tool="ocr.mock.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "no mock label"},
+                status="error",
+                error="No mock label found",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="UNREADABLE",
@@ -211,13 +228,27 @@ class MockOCRAdapter(OCRAdapter):
                     source_ref=f.get("source_ref", f"evidence:{evidence_id}:page{f.get('page', 1)}"),
                 )
             )
-        return OCRResult(
+        result = OCRResult(
             evidence_id=evidence_id,
             status=status,
             fields=fields,
             quality_flags=list(expected.get("quality_flags", [])),
             source_ref=f"evidence:{evidence_id}",
         )
+        duration_ms = (time.time() - t0) * 1000
+        log_tool_usage(
+            trace,
+            tool="ocr.mock.extract",
+            input={"evidence_id": evidence_id, "file_path": str(file_path)},
+            output={
+                "status": result.status,
+                "field_count": len(result.fields),
+                "quality_flags": result.quality_flags,
+            },
+            duration_ms=duration_ms,
+            status="ok",
+        )
+        return result
 
 
 class NIMParseAdapter(OCRAdapter):
@@ -244,7 +275,21 @@ class NIMParseAdapter(OCRAdapter):
         ) if self.settings.nvidia_api_key else None
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        trace = trace_workflow(
+            case_id=evidence_id,
+            name="ocr.extract",
+            metadata={"evidence_id": evidence_id, "adapter": "parse"},
+        )
+        t0 = time.time()
         if not file_path.is_file():
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "file not found"},
+                status="error",
+                error=f"File not found: {file_path}",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -252,6 +297,14 @@ class NIMParseAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         if self._client is None:
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "no API key"},
+                status="error",
+                error="NVIDIA_API_KEY not configured; cannot call NIM Parse",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -414,6 +467,20 @@ class NIMParseAdapter(OCRAdapter):
                 # Không trích xuất được field nào → coi là UNREADABLE
                 status = "UNREADABLE"
 
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "status": status,
+                    "field_count": len(fields),
+                    "quality_flags": quality_flags,
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
+
             return OCRResult(
                 evidence_id=evidence_id,
                 status=status,
@@ -422,6 +489,16 @@ class NIMParseAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         except httpx.HTTPStatusError as exc:
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": f"HTTP {exc.response.status_code}"},
+                duration_ms=duration_ms,
+                status="error",
+                error=f"HTTP {exc.response.status_code}: {exc.response.text[:200]}",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -429,6 +506,16 @@ class NIMParseAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         except Exception as exc:  # noqa: BLE001 — network / API errors become ERROR status
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": str(exc)},
+                duration_ms=duration_ms,
+                status="error",
+                error=str(exc),
+            )
             msg = str(exc)
             return OCRResult(
                 evidence_id=evidence_id,
@@ -466,7 +553,21 @@ class NIMVLMAdapter(OCRAdapter):
                 self._client = None
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        trace = trace_workflow(
+            case_id=evidence_id,
+            name="ocr.extract",
+            metadata={"evidence_id": evidence_id, "adapter": "vlm"},
+        )
+        t0 = time.time()
         if not file_path.is_file():
+            log_tool_usage(
+                trace,
+                tool="ocr.vlm.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "file not found"},
+                status="error",
+                error=f"File not found: {file_path}",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -474,6 +575,14 @@ class NIMVLMAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         if self._client is None:
+            log_tool_usage(
+                trace,
+                tool="ocr.vlm.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "no API key"},
+                status="error",
+                error="NVIDIA_API_KEY not configured; cannot call NIM VLM",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -571,6 +680,18 @@ class NIMVLMAdapter(OCRAdapter):
                         source_ref=f"evidence:{evidence_id}:page{item.get('page', 1)}",
                     )
                 )
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.vlm.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "status": "OK" if fields else "UNREADABLE",
+                    "field_count": len(fields),
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="OK" if fields else "UNREADABLE",
@@ -578,6 +699,16 @@ class NIMVLMAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         except Exception as exc:  # noqa: BLE001
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.vlm.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": str(exc)},
+                duration_ms=duration_ms,
+                status="error",
+                error=str(exc),
+            )
             msg = str(exc)
             if "404" in msg:
                 msg = (
@@ -687,9 +818,28 @@ class FallbackOCRAdapter(OCRAdapter):
         return True
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        trace = trace_workflow(
+            case_id=evidence_id,
+            name="ocr.extract",
+            metadata={"evidence_id": evidence_id, "adapter": "fallback"},
+        )
+        t0 = time.time()
         # Step 1: Try Parse adapter first
         parse_result = self.parse_adapter.extract(evidence_id, file_path)
         if self._is_sufficient(parse_result):
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.fallback.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "adapter_used": "parse",
+                    "status": parse_result.status,
+                    "field_count": len(parse_result.fields),
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
             return parse_result
 
         # Nếu Parse xác định ảnh mờ (SYNTHETIC_BLUR) → toàn bộ ảnh là class_Picture
@@ -699,6 +849,19 @@ class FallbackOCRAdapter(OCRAdapter):
             parse_result.status == "UNREADABLE"
             and "SYNTHETIC_BLUR" in parse_result.quality_flags
         ):
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.fallback.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "adapter_used": "parse",
+                    "status": parse_result.status,
+                    "reason": "synthetic_blur_skip_vlm",
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
             return parse_result
 
         # Step 2: Fall back to VLM adapter
@@ -706,8 +869,34 @@ class FallbackOCRAdapter(OCRAdapter):
 
         # Step 3: Return the better result
         if self._is_sufficient(vlm_result):
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.fallback.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "adapter_used": "vlm",
+                    "status": vlm_result.status,
+                    "field_count": len(vlm_result.fields),
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
             return vlm_result
         # Neither is sufficient; return Parse result (it has structured fields)
+        duration_ms = (time.time() - t0) * 1000
+        log_tool_usage(
+            trace,
+            tool="ocr.fallback.extract",
+            input={"evidence_id": evidence_id, "file_path": str(file_path)},
+            output={
+                "adapter_used": "parse_fallback",
+                "status": parse_result.status,
+                "field_count": len(parse_result.fields),
+            },
+            duration_ms=duration_ms,
+            status="ok",
+        )
         return parse_result
 
 
