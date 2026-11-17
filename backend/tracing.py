@@ -40,7 +40,7 @@ import logging
 import os
 from typing import Any, Callable, Optional
 
-from langfuse import Langfuse, observe as _langfuse_observe
+from langfuse import Langfuse, observe as _langfuse_observe, propagate_attributes
 
 from backend.config import get_settings
 
@@ -51,6 +51,30 @@ _langfuse: Optional[Langfuse] = None
 # set to True after a successful init, so a failed early attempt (e.g. during
 # module import before startup) does not permanently disable tracing.
 _initialized = False
+
+
+def _sanitize_metadata(
+    metadata: Optional[dict[str, Any]],
+) -> Optional[dict[str, str]]:
+    """Coerce metadata values to strings and truncate to 200 chars per v4 rules.
+
+    Langfuse v4 requires ``metadata`` to be ``dict[str, str]`` with each value
+    limited to 200 characters. Non-string values are coerced to strings;
+    values exceeding the limit are dropped with a warning.
+    """
+    if metadata is None:
+        return None
+    sanitized: dict[str, str] = {}
+    for key, value in metadata.items():
+        if not isinstance(value, str):
+            value = str(value)
+        if len(value) > 200:
+            logger.debug(
+                "Langfuse metadata value for %s truncated to 200 chars", key
+            )
+            value = value[:200]
+        sanitized[str(key)] = value
+    return sanitized
 
 
 def init_langfuse() -> Optional[Langfuse]:
@@ -96,7 +120,6 @@ def init_langfuse() -> Optional[Langfuse]:
             secret_key=secret_key,
             host=host,
             environment=settings.app_env,
-            release=None,
             tracing_enabled=True,
         )
         ok = _langfuse.auth_check()
@@ -206,20 +229,19 @@ def trace_workflow(
     if client is None:
         return _NoOpTrace()
 
-    trace_metadata: dict[str, Any] = {
-        "case_id": case_id,
-        "workflow": name,
-    }
+    # Sanitize metadata per v4 rules (dict[str, str], values ≤ 200 chars)
+    safe_metadata = _sanitize_metadata(metadata) or {}
+    safe_metadata["case_id"] = str(case_id)
+    safe_metadata["workflow"] = str(name)
     if session_id:
-        trace_metadata["session_id"] = session_id
+        safe_metadata["session_id"] = str(session_id)[:200]
     if user_id:
-        trace_metadata["user_id"] = user_id
-    if metadata:
-        trace_metadata.update(metadata)
+        safe_metadata["user_id"] = str(user_id)[:200]
 
-    span = client.start_span(
+    span = client.start_observation(
         name=name,
-        metadata=trace_metadata,
+        as_type="span",
+        metadata=safe_metadata,
     )
     return span
 
@@ -227,7 +249,7 @@ def trace_workflow(
 class _NoOpTrace:
     """No-op stub that mimics the Langfuse span API when tracing is off."""
 
-    def start_span(self, *args: Any, **kwargs: Any) -> "_NoOpSpan":
+    def start_observation(self, *args: Any, **kwargs: Any) -> "_NoOpSpan":
         return _NoOpSpan()
 
     def create_event(self, *args: Any, **kwargs: Any) -> None:
@@ -289,7 +311,7 @@ def log_db_access(
             name=f"db.{table}.{operation.lower()}",
             input={"table": table, "operation": operation, "record_id": record_id},
             output={"status": "ok"},
-            metadata=event_metadata,
+            metadata=_sanitize_metadata(event_metadata),
         )
     except Exception:  # noqa: BLE001 — tracing must never break the app
         logger.debug("Failed to log DB access event to Langfuse", exc_info=True)
@@ -336,7 +358,7 @@ def log_tool_usage(
             name=f"tool.{tool}",
             input=input or {},
             output=output or {},
-            metadata=event_metadata,
+            metadata=_sanitize_metadata(event_metadata),
         )
     except Exception:  # noqa: BLE001 — tracing must never break the app
         logger.debug("Failed to log tool usage event to Langfuse", exc_info=True)
@@ -378,7 +400,7 @@ def log_document_access(
             name=f"document.{document_type}.read",
             input={"document_path": document_path, "record_id": record_id},
             output={"status": "ok"},
-            metadata=event_metadata,
+            metadata=_sanitize_metadata(event_metadata),
         )
     except Exception:  # noqa: BLE001 — tracing must never break the app
         logger.debug("Failed to log document access event to Langfuse", exc_info=True)
@@ -403,4 +425,5 @@ __all__ = [
     "log_tool_usage",
     "log_document_access",
     "flush",
+    "propagate_attributes",
 ]

@@ -37,7 +37,7 @@ python-dateutil==2.9.0.post0
 tzdata==2024.1
 
 # --- Langfuse (optional, for tracing & observability) --------------------------------
-langfuse==3.3.5
+langfuse>=4.7.0,<5
 
 # ---------------------------------------------------------------------------
 # Tuỳ chọn (bật khi cần session auth / JWT) — cryptography nặng (~4-6 MB tải)
