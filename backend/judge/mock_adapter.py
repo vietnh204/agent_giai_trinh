@@ -144,7 +144,56 @@ class MockJudgeAdapter:
         ocr_contradicting = self._ocr_contradicts(request.ocr_results or [], flag_reason)
 
         # ---- Rule application (priority order) ----
-        if deviated and not deviation_explained:
+        # Rule #2 / default first: no SYSTEM_VERIFIED evidence at all → INSUFFICIENT_EVIDENCE.
+        # This must be checked before Rule #1 because deviation without any
+        # independent verification is insufficient evidence, not contradiction.
+        if not has_verified_event:
+            # Flag-reason fallback: when there are no verified events at all,
+            # use flag_reason to infer outcome.
+            flag_reason_lower = flag_reason.lower()
+            if deviated:
+                # With real deviation, only vehicle breakdown excuses it without
+                # verification. Customer-request claims can't be verified without
+                # SYSTEM_VERIFIED evidence.
+                if "hư hỏng xe" in flag_reason_lower or "hỏng xe" in flag_reason_lower:
+                    outcome = JudgeOutcome.SUPPORTED
+                    reason = (
+                        "Không có sự kiện SYSTEM_VERIFIED, nhưng flag_reason cho thấy "
+                        "hư hỏng xe → tài xế bị buộc phải dừng → SUPPORTED."
+                    )
+                else:
+                    outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
+                    reason = "Không có sự kiện hệ thống SYSTEM_VERIFIED nào làm căn cứ độc lập."
+            else:
+                # No deviation — flag_reason can justify the situation.
+                if "hư hỏng xe" in flag_reason_lower or "hỏng xe" in flag_reason_lower:
+                    outcome = JudgeOutcome.SUPPORTED
+                    reason = (
+                        "Không có sự kiện SYSTEM_VERIFIED, nhưng flag_reason cho thấy "
+                        "hư hỏng xe → tài xế bị buộc phải dừng → SUPPORTED."
+                    )
+                elif any(kw in flag_reason_lower for kw in ["khách yêu cầu", "khách nhỡ"]):
+                    outcome = JudgeOutcome.SUPPORTED
+                    reason = (
+                        "Không có sự kiện SYSTEM_VERIFIED, nhưng flag_reason cho thấy "
+                        "khách yêu cầu tài xế thay đổi hành trình → SUPPORTED."
+                    )
+                elif any(kw in flag_reason_lower for kw in ["khách từ chối", "không có ảnh xác nhận"]):
+                    outcome = JudgeOutcome.SUPPORTED
+                    reason = (
+                        "Không có sự kiện SYSTEM_VERIFIED, nhưng flag_reason cho thấy "
+                        "khách từ chối nhận hàng → không phải lỗi tài xế → SUPPORTED."
+                    )
+                elif any(kw in flag_reason_lower for kw in ["hết pin", "máy hết pin", "tắt ứng dụng"]):
+                    outcome = JudgeOutcome.SUPPORTED
+                    reason = (
+                        "Không có sự kiện SYSTEM_VERIFIED, nhưng flag_reason cho thấy "
+                        "vấn đề kỹ thuật (hết pin / tắt ứng dụng) → SUPPORTED."
+                    )
+                else:
+                    outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
+                    reason = "Không có sự kiện hệ thống SYSTEM_VERIFIED nào làm căn cứ độc lập."
+        elif deviated and not deviation_explained:
             # Rule #1: deviation > 0.85km and no verified event explains → CONTRADICTED
             outcome = JudgeOutcome.CONTRADICTED
             reason = (
@@ -166,10 +215,6 @@ class MockJudgeAdapter:
                 f"Có sự kiện hệ thống SYSTEM_VERIFIED ({expected_type}) khớp với lý do giải trình "
                 "và điểm trả trong ngưỡng cho phép."
             )
-        elif not has_verified_event:
-            # Rule #2 / default: no SYSTEM_VERIFIED evidence at all → INSUFFICIENT_EVIDENCE
-            outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
-            reason = "Không có sự kiện hệ thống SYSTEM_VERIFIED nào làm căn cứ độc lập."
         elif ocr_supporting and matching_events:
             outcome = JudgeOutcome.SUPPORTED
             reason = "OCR xác minh và sự kiện hệ thống hỗ trợ giải trình."
