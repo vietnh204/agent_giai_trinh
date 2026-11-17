@@ -143,11 +143,26 @@ class MockJudgeAdapter:
         ocr_supporting = self._ocr_supports(request.ocr_results or [], flag_reason)
         ocr_contradicting = self._ocr_contradicts(request.ocr_results or [], flag_reason)
 
+        # Rule #0: no evidence AND no explanation → INSUFFICIENT_EVIDENCE.
+        # If there's nothing to evaluate at all, abstain rather than guessing.
+        has_any_evidence = (
+            bool(request.ocr_results)
+            or bool(request.system_events)
+            or bool(request.trip_planned_dropoff)
+            or bool(request.trip_recorded_dropoff)
+        )
+        has_any_explanation = bool(explanation_text.strip())
+        if not has_any_evidence and not has_any_explanation:
+            outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
+            reason = (
+                "Không có bằng chứng và lời giải trình để đánh giá → INSUFFICIENT_EVIDENCE."
+            )
+
         # ---- Rule application (priority order) ----
         # Rule #2 / default first: no SYSTEM_VERIFIED evidence at all → INSUFFICIENT_EVIDENCE.
         # This must be checked before Rule #1 because deviation without any
         # independent verification is insufficient evidence, not contradiction.
-        if not has_verified_event:
+        elif not has_verified_event:
             # Flag-reason fallback: when there are no verified events at all,
             # use flag_reason to infer outcome.
             flag_reason_lower = flag_reason.lower()
