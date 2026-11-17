@@ -5,7 +5,7 @@ import json
 from typing import Any
 
 from backend.db import session_scope
-from backend.db.models import AnalysisORM, CaseORM, EvidenceORM, ExplanationORM, ReviewORM, TicketORM, ChatSessionORM, ChatMessageORM
+from backend.db.models import AnalysisORM, CaseORM, EvidenceORM, EvidenceOcrORM, ExplanationORM, ReviewORM, TicketORM, ChatSessionORM, ChatMessageORM
 import uuid
 
 
@@ -52,6 +52,64 @@ class CaseRepository:
             session.flush()
             session.refresh(evidence)
             return evidence
+
+    # ── OCR evidence result persistence ──────────────────────────────────
+
+    def create_ocr_result(self, ocr_data: dict[str, Any]) -> EvidenceOcrORM:
+        """Save an OCR extraction result to the database.
+
+        Args:
+            ocr_data: Dict with evidence_id, case_id, status, fields_json,
+                quality_flags_json, error_message, source_ref.
+
+        Returns:
+            The created EvidenceOcrORM instance.
+        """
+        with session_scope() as session:
+            ocr = EvidenceOcrORM(**ocr_data)
+            session.add(ocr)
+            session.flush()
+            session.refresh(ocr)
+            return ocr
+
+    def get_ocr_result(self, evidence_id: str) -> EvidenceOcrORM | None:
+        """Get the latest OCR result for an evidence_id."""
+        with session_scope() as session:
+            return (
+                session.query(EvidenceOcrORM)
+                .filter_by(evidence_id=evidence_id)
+                .order_by(EvidenceOcrORM.created_at.desc())
+                .first()
+            )
+
+    def get_ocr_results_by_case(self, case_id: str) -> list[EvidenceOcrORM]:
+        """Get all OCR results for a case, ordered by created_at desc."""
+        with session_scope() as session:
+            return (
+                session.query(EvidenceOcrORM)
+                .filter_by(case_id=case_id)
+                .order_by(EvidenceOcrORM.created_at.desc())
+                .all()
+            )
+
+    def update_ocr_result(
+        self, evidence_id: str, **fields: Any
+    ) -> EvidenceOcrORM | None:
+        """Update the latest OCR result for an evidence_id."""
+        with session_scope() as session:
+            ocr = (
+                session.query(EvidenceOcrORM)
+                .filter_by(evidence_id=evidence_id)
+                .order_by(EvidenceOcrORM.created_at.desc())
+                .first()
+            )
+            if ocr is None:
+                return None
+            for k, v in fields.items():
+                setattr(ocr, k, v)
+            session.flush()
+            session.refresh(ocr)
+            return ocr
 
     def create_analysis(self, analysis_data: dict[str, Any]) -> AnalysisORM:
         with session_scope() as session:

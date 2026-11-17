@@ -83,6 +83,9 @@ class EvidenceORM(Base):
     claimed_captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     case: Mapped["CaseORM"] = relationship(back_populates="evidence")
+    ocr_results: Mapped[list["EvidenceOcrORM"]] = relationship(
+        back_populates="evidence", cascade="all, delete-orphan"
+    )
 
 
 class AnalysisORM(Base):
@@ -151,6 +154,31 @@ class TicketORM(Base):
 
 
 
+class EvidenceOcrORM(Base):
+    """OCR extraction result for an evidence file — saved after OCR runs.
+
+    One row per evidence_id per OCR run. Stores the structured OCR output
+    (status, extracted fields, quality flags) so downstream modules (baseline,
+    judge, assessment) can read from the database instead of re-running OCR.
+    """
+    __tablename__ = "evidences_ocr"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    evidence_id: Mapped[str] = mapped_column(String(64), ForeignKey("evidence.evidence_id"), nullable=False, index=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False, index=True)
+    # OCR status: OK | UNREADABLE | NOT_APPLICABLE | ERROR
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    # Extracted fields as JSON: list[{field, value, bbox, page, source_ref}]
+    fields_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    # Quality flags as JSON list of strings
+    quality_flags_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    evidence: Mapped["EvidenceORM"] = relationship(back_populates="ocr_results")
+
+
 class UserORM(Base):
     """Login account: a driver (DRIVER) or a reviewer (REVIEWER)."""
     __tablename__ = "users"
@@ -201,6 +229,7 @@ __all__ = [
     "CaseORM",
     "ExplanationORM",
     "EvidenceORM",
+    "EvidenceOcrORM",
     "AnalysisORM",
     "ReviewORM",
     "ReviewerDecisionORM",
