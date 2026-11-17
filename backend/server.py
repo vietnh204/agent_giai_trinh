@@ -46,6 +46,7 @@ from backend.db.models import (
     AnalysisORM,
     CaseORM,
     EvidenceORM,
+    EvidenceOcrORM,
     ExplanationORM,
     ReviewORM,
     TicketORM,
@@ -182,14 +183,32 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
     assembler_local = CaseAssembler(data_dir=data_dir)
     case = assembler_local.load_case(case_id)
 
-    # OCR on each evidence image
+    # OCR on each evidence image — results saved to DB (evidences_ocr table)
     ocr_results = []
     evidence_image_paths = []
     for ev in case.get("evidence", []):
         file_path = Path(ev["file_path"])
         ocr_result = adapter.extract(ev["evidence_id"], file_path)
-        ocr_results.append(ocr_result.to_dict())
+        ocr_dict = ocr_result.to_dict()
+        ocr_results.append(ocr_dict)
         evidence_image_paths.append(str(file_path))
+
+        # Persist OCR result to database
+        repo.create_ocr_result(
+            {
+                "evidence_id": ocr_result.evidence_id,
+                "case_id": case_id,
+                "status": ocr_result.status,
+                "fields_json": json.dumps(
+                    ocr_dict.get("fields", []), ensure_ascii=False
+                ),
+                "quality_flags_json": json.dumps(
+                    ocr_dict.get("quality_flags", []), ensure_ascii=False
+                ),
+                "error_message": ocr_result.error_message,
+                "source_ref": ocr_result.source_ref,
+            }
+        )
 
     # RAG retriever
     retriever_result = retriever.retrieve(case, query=case["explanation"]["text"])

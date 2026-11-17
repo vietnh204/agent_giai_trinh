@@ -70,6 +70,7 @@ from backend.db.models import (
     TicketORM,
     AgentSuggestionORM,
     TicketReviewORM,
+    EvidenceOcrORM,
     ChatSessionORM,
     ChatMessageORM,
 )  # noqa: F401
@@ -86,6 +87,7 @@ __all__ = [
     "TicketORM",
     "AgentSuggestionORM",
     "TicketReviewORM",
+    "EvidenceOcrORM",
     "ChatSessionORM",
     "ChatMessageORM",
 ]
