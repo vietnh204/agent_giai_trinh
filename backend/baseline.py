@@ -6,6 +6,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from backend.db import session_scope
+from backend.db.models import EvidenceOcrORM
 from backend.tracing import observe
 
 LABELS = {"SUPPORTED", "CONTRADICTED", "INSUFFICIENT_EVIDENCE"}
@@ -182,9 +184,44 @@ def _retrieved_clauses_support_case(retrieved_clauses, case):
 
     return len(supporting_clauses) > 0, len(contradicting_clauses) > 0, supporting_clauses + contradicting_clauses
 
+
+def _load_ocr_from_db(case_id: str) -> list[dict]:
+    """Load OCR results from the database for a given case.
+
+    Returns a list of OCR result dicts in the same format as
+    OCRResult.to_dict():
+        {"evidence_id": ..., "status": ..., "fields": [...],
+         "quality_flags": [...], "error_message": ..., "source_ref": ...}
+    """
+    with session_scope() as session:
+        ocr_records = (
+            session.query(EvidenceOcrORM)
+            .filter_by(case_id=case_id)
+            .order_by(EvidenceOcrORM.created_at.desc())
+            .all()
+        )
+    results = []
+    for ocr in ocr_records:
+        results.append({
+            "evidence_id": ocr.evidence_id,
+            "status": ocr.status,
+            "fields": json.loads(ocr.fields_json) if ocr.fields_json else [],
+            "quality_flags": json.loads(ocr.quality_flags_json) if ocr.quality_flags_json else [],
+            "error_message": ocr.error_message,
+            "source_ref": ocr.source_ref,
+        })
+    return results
+
+
 @observe(name="agent.assess_case_baseline", as_type="span")
 def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retrieved_clauses=None):
     case = load_case(root, case_id, data_dir_name=data_dir_name)
+
+    # Load OCR results from database if not provided
+    if ocr_results is None:
+        ocr_results = _load_ocr_from_db(case_id)
+
+    policies = applicable_policies(root, case, case["explanation"]["text"], data_dir_name=data_dir_name)
     policies = applicable_policies(root, case, case["explanation"]["text"], data_dir_name=data_dir_name)
     trusted = [x for x in case["events"] if x["verification"] == "SYSTEM_VERIFIED"]
     label = "INSUFFICIENT_EVIDENCE"

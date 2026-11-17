@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any
 
 from backend.config import get_settings
+from backend.db import session_scope
+from backend.db.models import EvidenceOcrORM
 from backend.ocr import OCRResult
 from backend.tracing import log_db_access, log_tool_usage, trace_workflow
 from backend.tracing import observe
@@ -496,6 +498,32 @@ class JudgeAdapter:
         except (KeyError, TypeError, ValueError):
             return f"  planned={planned} | recorded={recorded} (không tính được khoảng cách)"
 
+    @staticmethod
+    def _load_ocr_from_db(case_id: str) -> list[dict]:
+        """Load OCR results from the database for a given case.
+
+        Returns a list of OCR result dicts in the same format as
+        OCRResult.to_dict().
+        """
+        with session_scope() as session:
+            ocr_records = (
+                session.query(EvidenceOcrORM)
+                .filter_by(case_id=case_id)
+                .order_by(EvidenceOcrORM.created_at.desc())
+                .all()
+            )
+        results = []
+        for ocr in ocr_records:
+            results.append({
+                "evidence_id": ocr.evidence_id,
+                "status": ocr.status,
+                "fields": json.loads(ocr.fields_json) if ocr.fields_json else [],
+                "quality_flags": json.loads(ocr.quality_flags_json) if ocr.quality_flags_json else [],
+                "error_message": ocr.error_message,
+                "source_ref": ocr.source_ref,
+            })
+        return results
+
     @observe(name="judge.evaluate", as_type="span")
     def evaluate(self, request: JudgeRequest) -> JudgeResponse:
         """Run the VLM judge on the given request and return a suggestion."""
@@ -519,6 +547,11 @@ class JudgeAdapter:
 
         import time
         t0 = time.time()
+
+        # Load OCR results from database if not provided in request
+        if not request.ocr_results:
+            request.ocr_results = self._load_ocr_from_db(request.case_id)
+
         if self._client is None:
             # No API key: return a conservative INSUFFICIENT_EVIDENCE suggestion.
             return JudgeResponse(
