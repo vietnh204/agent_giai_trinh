@@ -15,13 +15,16 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import time
 from pathlib import Path
 from typing import Any
 
 from backend.config import get_settings
 from backend.db import session_scope
-from backend.db.models import EvidenceOcrORM
+from backend.db.models import CaseORM, EvidenceOcrORM, ExplanationORM
+from backend.loaders import CaseAssembler
 from backend.ocr import OCRResult
+from backend.rag import PolicyRetriever
 from backend.tracing import log_db_access, log_tool_usage, trace_workflow
 from backend.tracing import observe
 
@@ -524,6 +527,62 @@ class JudgeAdapter:
             })
         return results
 
+    @staticmethod
+    def _load_case_from_db(case_id: str) -> dict[str, Any] | None:
+        """Load case data from the database instead of JSONL fixtures."""
+        with session_scope() as session:
+            case_orm = session.query(CaseORM).filter_by(case_id=case_id).first()
+            if case_orm is None:
+                return None
+            explanations = (
+                session.query(ExplanationORM)
+                .filter_by(case_id=case_id)
+                .order_by(ExplanationORM.version.desc())
+                .all()
+            )
+            evidence = (
+                session.query(EvidenceORM)
+                .filter_by(case_id=case_id)
+                .all()
+            )
+        return {
+            "case_id": case_orm.case_id,
+            "trip_id": case_orm.trip_id,
+            "driver_ref": case_orm.driver_ref,
+            "tenant_id": case_orm.tenant_id,
+            "market": case_orm.market,
+            "use_case_code": case_orm.use_case_code,
+            "occurred_at": case_orm.occurred_at.isoformat() if case_orm.occurred_at else None,
+            "flagged_at": case_orm.flagged_at.isoformat() if case_orm.flagged_at else None,
+            "flag_reason": case_orm.flag_reason,
+            "flag_source": case_orm.flag_source,
+            "case_version": case_orm.case_version,
+            "explanation_version": case_orm.explanation_version,
+            "gps_availability": case_orm.gps_availability,
+            "status": case_orm.status,
+            "explanation": {
+                "explanation_id": explanations[0].explanation_id if explanations else "",
+                "version": explanations[0].version if explanations else 0,
+                "submitted_at": explanations[0].submitted_at.isoformat() if explanations[0].submitted_at else "",
+                "text": explanations[0].text if explanations else "",
+                "evidence_ids": [],
+            },
+            "events": [],
+            "evidence": [
+                {
+                    "evidence_id": e.evidence_id,
+                    "case_id": e.case_id,
+                    "uploader_role": e.uploader_role,
+                    "mime_type": e.mime_type,
+                    "size_bytes": e.size_bytes,
+                    "sha256": e.sha256,
+                    "storage_ref": e.storage_ref,
+                    "uploaded_at": e.uploaded_at.isoformat() if e.uploaded_at else "",
+                }
+                for e in evidence
+            ],
+        }
+
     @observe(name="judge.evaluate", as_type="span")
     def evaluate(self, request: JudgeRequest) -> JudgeResponse:
         """Run the VLM judge on the given request and return a suggestion."""
@@ -551,6 +610,47 @@ class JudgeAdapter:
         # Load OCR results from database if not provided in request
         if not request.ocr_results:
             request.ocr_results = self._load_ocr_from_db(request.case_id)
+
+        # Load case from database if not already loaded by caller
+        case_data = self._load_case_from_db(request.case_id)
+        if case_data:
+            request.explanation_text = case_data.get("explanation", {}).get("text", "") or request.explanation_text
+            request.system_events = case_data.get("events", []) or request.system_events
+            request.trip_planned_dropoff = case_data.get("trip", {}).get("planned_dropoff") or request.trip_planned_dropoff
+            request.trip_recorded_dropoff = case_data.get("trip", {}).get("recorded_dropoff") or request.trip_recorded_dropoff
+
+        # Load policy clauses via RAG retriever from database
+        try:
+            retriever = PolicyRetriever(settings=self.settings, data_dir=self.data_dir)
+            retriever_result = retriever.retrieve(case_data or {}, query=request.explanation_text, top_k=5)
+            request.retrieved_clauses = [
+                {
+                    "clause_id": c.clause_id,
+                    "policy_id": c.policy_id,
+                    "version": c.version,
+                    "text": c.text,
+                    "source_ref": c.source_ref,
+                    "score": c.score,
+                }
+                for c in retriever_result
+            ]
+            log_db_access(
+                trace,
+                table="policies",
+                operation="SELECT",
+                record_id=request.case_id,
+                details={"clause_count": len(retriever_result)},
+            )
+        except Exception as exc:
+            logger.warning("RAG retrieval failed for case %s: %s", request.case_id, exc)
+            log_tool_usage(
+                trace,
+                tool="rag.retrieve",
+                input={"case_id": request.case_id, "query": request.explanation_text},
+                output={"error": str(exc)},
+                status="error",
+                error=str(exc),
+            )
 
         if self._client is None:
             # No API key: return a conservative INSUFFICIENT_EVIDENCE suggestion.
