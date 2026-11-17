@@ -363,6 +363,29 @@ async def stream_chat_with_fallback(
 
         yielded_any = False
 
+        # Non-current observation: safe to hold open across `yield` (no OTel context detach issues).
+        generation = None
+        out_parts: list[str] = []
+        if get_client is not None:
+            try:
+                generation = get_client().start_observation(
+                    as_type="generation",
+                    name=f"{caller_label} ({provider})",
+                    model=model_name,
+                    input=messages,
+                    metadata={"caller": caller_label, "provider": provider, "attempt": p_idx + 1, "stream": True},
+                )
+            except Exception:
+                generation = None
+
+        def _end_gen(**kw: Any) -> None:
+            if generation is not None:
+                try:
+                    generation.update(output="".join(out_parts), **kw)
+                    generation.end()
+                except Exception:
+                    pass
+
         try:
             logger.debug("[%s] Bắt đầu stream provider: %s (model: %s)", caller_label, provider, model_name)
 
@@ -423,16 +446,23 @@ async def stream_chat_with_fallback(
 
             async with httpx.AsyncClient(timeout=timeout, verify=ssl_verify) as client:
                 async for token in _stream_response(client):
+                    out_parts.append(token)
                     yield token
 
             if yielded_any:
+                _end_gen()
                 if p_idx > 0:
                     logger.info("✅ [%s] Streaming fallback thành công sang %s (model: %s)", caller_label, provider, model_name)
                 return
 
             logger.warning("[%s] %s trả về 200 OK nhưng không sinh token nào", caller_label, provider)
+            _end_gen(level="WARNING", status_message="200 OK nhưng không sinh token nào")
 
-        except Exception as exc:
+        except BaseException as exc:
+            # BaseException so client disconnect (GeneratorExit/CancelledError) still closes the generation.
+            _end_gen(level="ERROR", status_message=f"{type(exc).__name__}: {exc}")
+            if not isinstance(exc, Exception):
+                raise
             last_error = exc
             next_provider = providers_to_try[p_idx + 1]["provider"] if p_idx + 1 < len(providers_to_try) else "Không còn (Hết danh sách)"
             err_details = f"{type(exc).__name__}: {exc}" if str(exc) else type(exc).__name__

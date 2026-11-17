@@ -103,6 +103,16 @@ class AnalysisORM(Base):
     case: Mapped["CaseORM"] = relationship(back_populates="analyses")
 
 
+class AnalysisResultORM(Base):
+    """Full advisory assessment JSON of the latest AI run for a case (what the reviewer screen shows)."""
+
+    __tablename__ = "analysis_results"
+
+    case_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    result_json: Mapped[str] = mapped_column(Text, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class ReviewORM(Base):
     __tablename__ = "reviews"
 

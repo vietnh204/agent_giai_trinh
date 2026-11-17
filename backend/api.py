@@ -59,6 +59,7 @@ from backend.config import Settings, get_settings
 from backend.db import ChatRepository, init_db, session_scope
 from backend.db.models import (
     AnalysisORM,
+    AnalysisResultORM,
     CaseORM,
     EvidenceORM,
     ExplanationORM,
@@ -258,11 +259,20 @@ def _seed_users() -> None:
     data_dir = _resolve_data_dir()
     try:
         drivers = {c["driver_ref"] for c in read_jsonl(data_dir / "cases.jsonl")}
-        reviewers = {g["annotator_ref"] for g in read_jsonl(data_dir / "gold_labels.jsonl") if g.get("annotator_ref")}
     except (OSError, FileNotFoundError, KeyError):
         return
-    accounts = [(ref, "DRIVER", f"Tài xế {ref}") for ref in sorted(drivers)]
-    accounts += [(ref, "REVIEWER", f"Chuyên viên {ref}") for ref in sorted(reviewers)]
+    try:
+        reviewers = {g["annotator_ref"] for g in read_jsonl(data_dir / "gold_labels.jsonl") if g.get("annotator_ref")}
+    except (OSError, FileNotFoundError, KeyError):
+        reviewers = set()
+    accounts = {ref: ("DRIVER", f"Tài xế {ref}") for ref in sorted(drivers)}
+    accounts.update({ref: ("REVIEWER", f"Chuyên viên {ref}") for ref in sorted(reviewers)})
+    try:  # optional users.jsonl: extra accounts and real display names (e.g. data/test)
+        for u in read_jsonl(data_dir / "users.jsonl"):
+            accounts[u["user_ref"]] = (u["role"], u["display_name"])
+    except (OSError, FileNotFoundError, KeyError):
+        pass
+    accounts = [(ref, role, name) for ref, (role, name) in accounts.items()]
     with session_scope() as session:
         existing = {u.user_ref: u for u in session.query(UserORM).all()}
         for ref, role, name in accounts:
@@ -386,7 +396,7 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
     judge_req = JudgeRequest(
         case_id=case_id,
         case_version=case.get("case_version", 1),
-        explanation_text=explanation_text,
+        explanation_text=explanation_text or "(Tài xế chưa nộp giải trình)",  # JudgeRequest rejects empty text
         explanation_evidence_ids=case.get("explanation", {}).get("evidence_ids", []),
         ocr_results=ocr_results,
         retrieved_clauses=retrieved_clauses,
@@ -489,6 +499,39 @@ async def get_chat_suggestions() -> dict[str, Any]:
     }
 
 
+def _chat_case_info(user: UserORM | None, request: ChatbotQueryRequest) -> dict[str, Any] | None:
+    """Facts about the case the driver is chatting about, so the bot can answer 'lỗi này là gì?'.
+
+    Only the driver's own case is used; anything else is dropped (and the case binding cleared).
+    """
+    if not request.case_id:
+        return None
+    target_id = "DEMO_C001" if request.case_id == "VIO-2026-001" else request.case_id
+    try:
+        if user is not None:
+            _check_case_access(user, target_id)
+        case = assembler.load_case(target_id)
+    except Exception:
+        request.case_id = None
+        return None
+    return {
+        "case_id": target_id,
+        "trip_id": case.get("trip_id"),
+        "thoi_gian_bat_dau_chuyen": case.get("trip", {}).get("started_at"),
+        "thoi_gian_ket_thuc_chuyen": case.get("trip", {}).get("ended_at"),
+        "flag_reason": case.get("flag_reason"),
+        "flag_source": case.get("flag_source"),
+        "thoi_diem_xay_ra_su_viec": case.get("occurred_at"),
+        "thoi_diem_he_thong_gan_co": case.get("flagged_at"),
+        "gps_availability": case.get("gps_availability"),
+        "status": _with_db_status([case])[0]["status"],
+        "driver_explanation": case.get("explanation", {}).get("text") or "(chưa nộp giải trình)",
+        "system_events": [
+            {"type": e.get("type"), "verification": e.get("verification")} for e in case.get("events", [])
+        ],
+    }
+
+
 @app.post("/api/chat/stream")
 async def chat_stream_endpoint(
     request: ChatbotQueryRequest,
@@ -499,9 +542,11 @@ async def chat_stream_endpoint(
     chat_rate_limiter.check(http_request, session_id=request.session_id)
     if user is not None and user.role == "DRIVER":
         request.driver_ref = user.user_ref
+    case_info = _chat_case_info(user, request)
+
     async def event_generator() -> AsyncGenerator[str, None]:
         try:
-            async for chunk in pipeline.answer_query_stream(request):
+            async for chunk in pipeline.answer_query_stream(request, case_info=case_info):
                 if chunk.type == ChatbotStreamChunkType.TOKEN:
                     payload = json.dumps(
                         {"type": "token", "token": chunk.token},
@@ -555,7 +600,7 @@ async def chat_endpoint(
     if user is not None and user.role == "DRIVER":
         request.driver_ref = user.user_ref
     try:
-        response = await pipeline.answer_query(request)
+        response = await pipeline.answer_query(request, case_info=_chat_case_info(user, request))
         return response
     except HTTPException:
         raise
@@ -566,10 +611,10 @@ async def chat_endpoint(
 
 @app.get("/api/chat/sessions/{session_id}/history", response_model=ChatSessionHistoryResponse)
 @app.get("/chatbot/sessions/{session_id}/history", response_model=ChatSessionHistoryResponse)
-async def get_session_history(session_id: str) -> ChatSessionHistoryResponse:
-    """Retrieve full conversation history for a given chat session."""
+async def get_session_history(session_id: str, user: UserORM = Depends(current_user)) -> ChatSessionHistoryResponse:
+    """Retrieve full conversation history for a given chat session (a driver only sees their own)."""
     sess = chat_repo.get_session(session_id)
-    if not sess:
+    if not sess or (user.role == "DRIVER" and sess.driver_ref != user.user_ref):
         raise HTTPException(status_code=404, detail=f"Session {session_id} not found")
     messages = chat_repo.get_session_messages(session_id, limit=100)
     chat_messages = [
@@ -590,8 +635,11 @@ async def get_session_history(session_id: str) -> ChatSessionHistoryResponse:
 
 @app.delete("/api/chat/sessions/{session_id}")
 @app.delete("/chatbot/sessions/{session_id}")
-async def delete_session(session_id: str) -> dict[str, str]:
-    """Delete a chat session and its complete message history."""
+async def delete_session(session_id: str, user: UserORM = Depends(current_user)) -> dict[str, str]:
+    """Delete a chat session and its complete message history (a driver only their own)."""
+    sess = chat_repo.get_session(session_id)
+    if sess and user.role == "DRIVER" and sess.driver_ref != user.user_ref:
+        raise HTTPException(status_code=404, detail=f"Session {session_id} not found")
     deleted = chat_repo.delete_session(session_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Session {session_id} not found")
@@ -599,8 +647,9 @@ async def delete_session(session_id: str) -> dict[str, str]:
 
 
 @app.get("/api/chat/drivers/{driver_ref}/sessions", response_model=list[dict[str, Any]])
-async def list_driver_sessions(driver_ref: str) -> list[dict[str, Any]]:
+async def list_driver_sessions(driver_ref: str, user: UserORM = Depends(current_user)) -> list[dict[str, Any]]:
     """List recent chat sessions for a specific driver."""
+    driver_ref = _scope_driver(user, driver_ref) or driver_ref
     return chat_repo.list_driver_sessions(driver_ref)
 
 
@@ -693,6 +742,7 @@ async def list_cases(
             "use_case_code": c.get("use_case_code", ""),
             "occurred_at": c.get("occurred_at", ""),
             "flagged_at": c.get("flagged_at", ""),
+            "submitted_at": expl.get("submitted_at", "") if expl else "",
             "flag_reason": flag_reason,
             "flag_source": c.get("flag_source", ""),
             "case_version": c.get("case_version", 1),
@@ -710,6 +760,9 @@ async def list_cases(
         }
         results.append(summary_item)
 
+    # Open cases first, resolved last; newest flag first within each group.
+    results.sort(key=lambda r: r["flagged_at"], reverse=True)
+    results.sort(key=lambda r: r["status"] == "REVIEW_COMPLETED")
     return {
         "cases": results[:limit],
         "total": len(results),
@@ -738,7 +791,7 @@ async def get_case_detail(
     except Exception as exc:
         raise HTTPException(status_code=404, detail=f"Case {case_id} not found: {exc}")
 
-    assessment = _run_ai_assessment(target_id) if assess else None
+    assessment = await asyncio.to_thread(_run_ai_assessment, target_id) if assess else None
     decision = _latest_decisions().get(target_id)
     case_public = {k: v for k, v in case.items() if k not in ["trip", "events", "explanation", "evidence", "policies", "gps_points"]}
     case_public["status"] = _with_db_status([case_public])[0]["status"]
@@ -806,22 +859,17 @@ async def record_reviewer_decision(
 @app.post("/api/cases/{case_id}/assess")
 async def assess_case_endpoint(
     case_id: str = PathParam(..., min_length=1),
+    retry: bool = False,
     user: UserORM = Depends(current_user),
 ) -> dict[str, Any]:
-    """Trigger on-demand AI assessment (OCR + Policy RAG + Deterministic Baseline + Judge)."""
+    """AI assessment status for a case: returns the cached result at once, or starts a background run.
+
+    ``status`` is RUNNING (poll again), SUCCEEDED (``assessment`` is set) or FAILED (POST with retry=true to rerun).
+    """
     target_id = "DEMO_C001" if case_id == "VIO-2026-001" else case_id
     _check_case_access(user, target_id)
-    try:
-        assessment = _run_ai_assessment(target_id)
-        _save_analysis(assessment)
-        return {
-            "case_id": case_id,
-            "status": "SUCCEEDED",
-            "assessment": assessment,
-        }
-    except Exception as exc:
-        logger.error("AI Assessment failed for %s: %s", case_id, exc, exc_info=True)
-        raise HTTPException(status_code=500, detail="Thẩm định AI thất bại, vui lòng thử lại sau.")
+    state = _ensure_assessment(target_id, force=retry)
+    return {"case_id": case_id, "status": state["status"], "assessment": state["assessment"]}
 
 
 EVIDENCE_TYPES = {
@@ -900,20 +948,101 @@ def _save_analysis(assessment: dict[str, Any]) -> None:
         logger.warning("Could not persist analysis: %s", exc)
 
 
-def _record_appeal_ticket(case_id: str, driver_ref: str, version: int, payload: Any, assessment: dict[str, Any]) -> None:
-    """Mirror an appeal into analyses / tickets / agent_suggestions. Bookkeeping must not fail the appeal."""
+def _create_appeal_ticket(case_id: str, driver_ref: str, version: int, payload: Any) -> str | None:
+    """Mirror an appeal into `tickets` right away. Bookkeeping must not fail the appeal."""
+    ticket_id = f"TKT_{case_id}_v{version}"
     try:
-        ticket_id = ticket_service.create_ticket(
-            case_id, driver_ref, payload.explanation, payload.evidence_ids, ticket_id=f"TKT_{case_id}_v{version}",
-        )
-        _save_analysis(assessment)
-        refs = sorted({r for k in ("facts", "unverified_claims") for i in assessment.get(k, []) for r in i.get("source_refs", [])})
-        ticket_service.save_agent_suggestion(
-            ticket_id, _SUGGESTED_FLAG.get(assessment.get("assessment"), "INSUFFICIENT_EVIDENCE"),
-            assessment.get("policy_refs", []), refs,
-        )
+        # Ticket có thể đã có sẵn (importer lúc khởi động đọc từ explanations.jsonl, hoặc client gửi lại sau timeout).
+        if ticket_service.get_ticket(ticket_id) is None:
+            ticket_service.create_ticket(case_id, driver_ref, payload.explanation, payload.evidence_ids, ticket_id=ticket_id)
+        return ticket_id
     except Exception as exc:
         logger.warning("Could not record ticket for %s: %s", case_id, exc)
+        return None
+
+
+def _save_ticket_suggestion(ticket_id: str, assessment: dict[str, Any]) -> None:
+    refs = sorted({r for k in ("facts", "unverified_claims") for i in assessment.get(k, []) for r in i.get("source_refs", [])})
+    ticket_service.save_agent_suggestion(
+        ticket_id, _SUGGESTED_FLAG.get(assessment.get("assessment"), "INSUFFICIENT_EVIDENCE"),
+        assessment.get("policy_refs", []), refs,
+    )
+
+
+# Thẩm định AI (OCR + VLM + judge) chạy nền; JSON kết quả lưu DB (analysis_results) để chuyên viên mở ra là có ngay.
+# _assessments chỉ là trạng thái đang chạy + bản cache trong bộ nhớ.
+_assessments: dict[str, dict[str, Any]] = {}
+_assess_lock = threading.Lock()
+_assess_gen = 0
+
+
+def _saved_assessment(case_id: str) -> dict[str, Any] | None:
+    try:
+        with session_scope() as session:
+            row = session.get(AnalysisResultORM, case_id)
+            return json.loads(row.result_json) if row else None
+    except Exception as exc:
+        logger.warning("Could not read saved assessment for %s: %s", case_id, exc)
+        return None
+
+
+def _store_assessment(case_id: str, assessment: dict[str, Any] | None) -> None:
+    """Upsert the full result JSON; ``None`` deletes it (a new appeal makes the old result stale)."""
+    try:
+        with session_scope() as session:
+            row = session.get(AnalysisResultORM, case_id)
+            if assessment is None:
+                if row:
+                    session.delete(row)
+            elif row:
+                row.result_json = json.dumps(assessment, ensure_ascii=False)
+                row.updated_at = datetime.now(timezone.utc)
+            else:
+                session.add(AnalysisResultORM(case_id=case_id, result_json=json.dumps(assessment, ensure_ascii=False)))
+    except Exception as exc:
+        logger.warning("Could not persist assessment for %s: %s", case_id, exc)
+
+
+def _assessment_job(case_id: str, gen: int, ticket_id: str | None) -> None:
+    result: dict[str, Any] = {"status": "FAILED", "assessment": None}
+    try:
+        assessment = _run_ai_assessment(case_id)
+        _save_analysis(assessment)
+        if ticket_id:
+            try:
+                _save_ticket_suggestion(ticket_id, assessment)
+            except Exception as exc:
+                logger.warning("Could not save agent suggestion for %s: %s", ticket_id, exc)
+        result = {"status": "SUCCEEDED", "assessment": assessment}
+    except Exception:
+        logger.error("Background AI assessment failed for %s", case_id, exc_info=True)
+    with _assess_lock:
+        if _assessments.get(case_id, {}).get("gen") == gen:  # bỏ kết quả cũ nếu đã có lần gửi mới hơn
+            _assessments[case_id] = {**result, "gen": gen}
+            if result["assessment"]:
+                _store_assessment(case_id, result["assessment"])
+
+
+def _ensure_assessment(case_id: str, ticket_id: str | None = None, force: bool = False) -> dict[str, Any]:
+    """Return the cached assessment state; start a background run when there is none, it failed, or force=True."""
+    global _assess_gen
+    with _assess_lock:
+        cur = _assessments.get(case_id)
+        if cur and not force:  # FAILED cũng giữ nguyên để client thấy lỗi; thử lại phải truyền force
+            return cur
+        if not cur and not force:
+            saved = _saved_assessment(case_id)  # kết quả của lần chạy nền trước (kể cả trước khi restart)
+            if saved:
+                _assessments[case_id] = {"status": "SUCCEEDED", "assessment": saved, "gen": 0}
+                return _assessments[case_id]
+        if force:
+            _store_assessment(case_id, None)  # giải trình mới: kết quả đã lưu không còn đúng
+        _assess_gen += 1
+        gen = _assess_gen
+        state = {"status": "RUNNING", "assessment": None, "gen": gen}
+        _assessments[case_id] = state
+    threading.Thread(target=_assessment_job, args=(case_id, gen, ticket_id), daemon=True).start()
+    return state
 
 
 def _record_ticket_review(case_id: str, reviewer_ref: str, decision: str, comment: str) -> None:
@@ -969,8 +1098,6 @@ async def submit_case_appeal(
             "evidence_ids": payload.evidence_ids,
         }, ensure_ascii=False) + "\n")
 
-    assessment = _run_ai_assessment(target_id)
-
     # Mirror into SQLite
     try:
         with session_scope() as session:
@@ -988,16 +1115,79 @@ async def submit_case_appeal(
     except Exception as exc:
         logger.warning("Could not persist explanation to DB: %s", exc)
 
-    _record_appeal_ticket(target_id, user.user_ref, version, payload, assessment)
+    ticket_id = _create_appeal_ticket(target_id, user.user_ref, version, payload)
+    _ensure_assessment(target_id, ticket_id, force=True)  # OCR + VLM + judge chạy nền, không chặn phản hồi
 
     return {
         "success": True,
         "case_id": case_id,
         "explanation_id": explanation_id,
         "status": "SUBMITTED",
-        "message": "Hồ sơ giải trình đã được tiếp nhận và thẩm định tự động bởi AI Manucian.",
-        "ai_assessment": assessment,
+        "message": "Hồ sơ giải trình đã được tiếp nhận. AI Manucian sẽ đối soát ở chế độ nền để chuyên viên thẩm định.",
     }
+
+
+class TestCaseSpec(BaseModel):
+    flag_reason: str = Field(min_length=1, max_length=500)
+    flag_source: str = Field(default="dispatch_desk", min_length=1, max_length=64)
+
+
+class TestCasesRequest(BaseModel):
+    driver_ref: str = Field(min_length=1)
+    cases: list[TestCaseSpec] = Field(min_length=1, max_length=10)
+    template_case_id: str = "DEMO_C001"
+
+
+@app.post("/api/test-cases", status_code=201)
+async def create_test_cases(payload: TestCasesRequest, user: UserORM = Depends(current_user)) -> dict[str, Any]:
+    """Reviewer creates test violations for a driver; every new case copies the template's trip, GPS and events (same coordinates)."""
+    _require_reviewer(user)
+    import csv
+
+    with session_scope() as session:
+        driver = session.query(UserORM).filter_by(user_ref=payload.driver_ref, role="DRIVER").first()
+    if driver is None:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy tài xế {payload.driver_ref}")
+
+    dd = assembler.data_dir
+    tpl_case = next((c for c in read_jsonl(dd / "cases.jsonl") if c["case_id"] == payload.template_case_id), None)
+    if tpl_case is None:
+        raise HTTPException(status_code=404, detail=f"Không tìm thấy case mẫu {payload.template_case_id}")
+    tpl_trip = next(t for t in read_jsonl(dd / "trips.jsonl") if t["trip_id"] == tpl_case["trip_id"])
+    tpl_events = [e for e in read_jsonl(dd / "events.jsonl") if e.get("trip_id") == tpl_case["trip_id"]]
+    with (dd / "gps.csv").open(encoding="utf-8", newline="") as stream:
+        gps_fields = csv.DictReader(stream).fieldnames
+        stream.seek(0)
+        tpl_gps = [r for r in csv.DictReader(stream) if r["trip_id"] == tpl_case["trip_id"]]
+
+    now = datetime.now(timezone.utc)
+    stamp = now.strftime("%y%m%d%H%M%S")
+    cases, trips, events, gps = [], [], [], []
+    for i, spec in enumerate(payload.cases, 1):
+        suffix = f"{stamp}{i:02d}"
+        case_id, trip_id = f"TEST_C{suffix}", f"TEST_T{suffix}"
+        cases.append({**tpl_case, "case_id": case_id, "trip_id": trip_id, "driver_ref": payload.driver_ref,
+                      "flag_reason": spec.flag_reason.strip(), "flag_source": spec.flag_source,
+                      "flagged_at": now.isoformat(), "status": "PENDING_REVIEW"})
+        trips.append({**tpl_trip, "trip_id": trip_id, "driver_ref": payload.driver_ref, "source_ref": f"test_trip:{trip_id}"})
+        events += [{**e, "event_id": f"TEST_EV{suffix}_{n}", "case_id": case_id, "trip_id": trip_id,
+                    "source_ref": f"test_event:{suffix}_{n}"} for n, e in enumerate(tpl_events, 1)]
+        gps += [{**r, "point_id": f"TG{suffix}_{n}", "trip_id": trip_id, "source_ref": f"test_gps:{suffix}_{n}"}
+                for n, r in enumerate(tpl_gps, 1)]
+
+    # shortcut: appends to the fixture files without a lock, fine for a single-process demo server.
+    for name, rows in (("cases.jsonl", cases), ("trips.jsonl", trips), ("events.jsonl", events)):
+        with open(dd / name, "a", encoding="utf-8") as f:
+            f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+    with (dd / "gps.csv").open("a", encoding="utf-8", newline="") as f:
+        csv.DictWriter(f, fieldnames=gps_fields).writerows(gps)
+
+    _seed_cases()
+    try:
+        import_synthetic_data(str(dd))
+    except Exception as exc:
+        logger.warning("Could not import test cases into DB: %s", exc)
+    return {"created": [c["case_id"] for c in cases], "driver_ref": payload.driver_ref}
 
 
 # Statuses where the driver still has to act (matches the "Cần giải trình" filter in the driver app).
@@ -1183,7 +1373,7 @@ async def start_analysis(
 ) -> dict[str, Any]:
     target_id = "DEMO_C001" if case_id == "VIO-2026-001" else case_id
     analysis_id = f"DEMO_A_{target_id}_v{expected_case_version}"
-    assessment = _run_ai_assessment(target_id)
+    assessment = await asyncio.to_thread(_run_ai_assessment, target_id)
     _save_analysis(assessment)
     _jobs[analysis_id] = {
         "status": "SUCCEEDED",

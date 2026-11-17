@@ -4,6 +4,7 @@ import React, { useState, useRef, useEffect } from "react";
 
 interface AiManucianViewProps {
   caseId: string;
+  userRef: string;
   onOpenAppealModal: (caseId: string) => void;
   onSelectCase: (caseId: string) => void;
   initialQuery?: string;
@@ -16,10 +17,21 @@ interface Message {
   isHtml?: boolean;
 }
 
+const GREETING: Message = {
+  id: "1",
+  sender: "ai",
+  isHtml: true,
+  text: `
+    <p>Chào Bác tài! Tôi là <strong>Trợ lý AI Manucian</strong> — chuyên tra cứu quy chế và hỗ trợ soạn giải trình cho các hồ sơ bị gắn cờ.</p>
+    <p class="mt-1.5">Bác tài có thể hỏi về quy định xử lý hoặc nhờ hướng dẫn chuẩn bị bằng chứng cho hồ sơ của mình.</p>
+  `,
+};
+
 const PROCESSING = ["AWAITING_EXPLANATION", "NEEDS_MORE_INFORMATION", "PENDING_REVIEW"];
 
 export default function AiManucianView({
   caseId,
+  userRef,
   onOpenAppealModal,
   onSelectCase,
   initialQuery,
@@ -30,9 +42,18 @@ export default function AiManucianView({
 
   // Khung chat cố định: khóa cuộn trang, chỉ danh sách tin nhắn được cuộn.
   useEffect(() => {
-    const prev = document.body.style.overflow;
+    const html = document.documentElement;
+    const prev = [document.body.style.overflow, html.style.overflow];
     document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = prev; };
+    html.style.overflow = "hidden";
+    // Trình duyệt vẫn tự cuộn trang khi focus ô nhập/đổi nội dung; đưa về đầu trang để khung không bị đẩy lên.
+    const pin = () => { if (window.scrollY) window.scrollTo(0, 0); };
+    window.addEventListener("scroll", pin);
+    pin();
+    return () => {
+      window.removeEventListener("scroll", pin);
+      [document.body.style.overflow, html.style.overflow] = prev;
+    };
   }, []);
 
   const openPicker = () => {
@@ -46,32 +67,52 @@ export default function AiManucianView({
 
   // Chưa chọn vi phạm: nút chuyển thành "Chọn vi phạm".
   const onFormClick = () => (caseId ? onOpenAppealModal(caseId) : openPicker());
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      sender: "ai",
-      isHtml: true,
-      text: `
-        <p>Chào Bác tài! Tôi là <strong>Trợ lý AI Manucian</strong> — chuyên tra cứu quy chế và hỗ trợ soạn giải trình cho các hồ sơ bị gắn cờ.</p>
-        <p class="mt-1.5">Bác tài có thể hỏi về quy định xử lý hoặc nhờ hướng dẫn chuẩn bị bằng chứng cho hồ sơ của mình.</p>
-      `,
-    },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([GREETING]);
 
   const [inputText, setInputText] = useState("");
   const [isTyping, setIsTyping] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [rateLimitError, setRateLimitError] = useState<string | null>(null);
-  const [sessionId] = useState(() => `sess_driver_${Date.now().toString(36)}`);
+  // Mỗi vi phạm là một phiên chat riêng (được backend lưu theo session_id), nên id cố định theo tài xế + hồ sơ.
+  const sessionId = `sess_${userRef}_${caseId || "general"}`;
+  const [historyReadyFor, setHistoryReadyFor] = useState("");
   const [quickChips, setQuickChips] = useState<string[]>([]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollBoxRef = useRef<HTMLDivElement>(null);
 
+  // Chỉ cuộn hộp tin nhắn; scrollIntoView sẽ cuộn cả trang làm khung chat nhảy vị trí.
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const box = scrollBoxRef.current;
+    box?.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
   }, [messages, isTyping, isLoading]);
 
   // Load dynamic suggestion chips from API
+  // Đổi vi phạm: về lại lời chào rồi nạp lịch sử đã lưu của phiên đó.
+  useEffect(() => {
+    let cancelled = false;
+    setMessages([GREETING]);
+    hasHistoryRef.current = false;
+    setRateLimitError(null);
+    fetch(`/api/chat/sessions/${sessionId}/history`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (cancelled || !d?.messages?.length) return;
+        hasHistoryRef.current = true;
+        const restored: Message[] = d.messages
+          .filter((m: { role: string }) => m.role === "user" || m.role === "assistant")
+          .map((m: { role: string; content: string }, i: number) => ({
+            id: `h${i}`,
+            sender: m.role === "user" ? "user" : "ai",
+            text: m.content,
+          }));
+        setMessages([GREETING, ...restored]);
+      })
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setHistoryReadyFor(sessionId); });
+    return () => { cancelled = true; };
+  }, [sessionId]);
+
   useEffect(() => {
     async function loadSuggestions() {
       try {
@@ -91,12 +132,14 @@ export default function AiManucianView({
 
   // Strict Mode runs mount effects twice; a ref (kept across that re-run) makes the auto-send fire once.
   const sentInitialQueryRef = useRef<string | null>(null);
+  const hasHistoryRef = useRef(false);
   useEffect(() => {
-    if (initialQuery && sentInitialQueryRef.current !== initialQuery) {
+    if (initialQuery && historyReadyFor === sessionId && sentInitialQueryRef.current !== initialQuery) {
       sentInitialQueryRef.current = initialQuery;
-      handleSend(initialQuery);
+      // Chỉ tự gửi câu mở đầu ở lần hỏi đầu tiên; phiên đã có lịch sử thì giữ nguyên.
+      if (!hasHistoryRef.current) handleSend(initialQuery);
     }
-  }, [initialQuery]);
+  }, [initialQuery, historyReadyFor, sessionId]);
 
   const handleSend = async (queryText: string) => {
     if (isLoading) return;
@@ -266,7 +309,7 @@ export default function AiManucianView({
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col h-[calc(100vh-8.5rem)] md:h-[calc(100vh-7.5rem)] overflow-hidden overscroll-none">
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col h-[calc(100dvh-9rem)] md:h-[calc(100dvh-7.5rem)] overflow-hidden overscroll-none">
       {/* Header Chat */}
       <div className="p-3.5 sm:p-4 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -295,23 +338,35 @@ export default function AiManucianView({
               )}
             </div>
             <p className="text-[11px] text-slate-500 mt-0.5">
-              Hệ tri thức quy chế GSM • Đối soát telematics hộp đen • Soạn thảo giải trình
+              {caseId ? `Đang trao đổi về hồ sơ #${caseId}` : "Hệ tri thức quy chế GSM • Đối soát telematics hộp đen • Soạn thảo giải trình"}
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onFormClick}
-          className="disabled:opacity-50 hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#00696e] font-bold text-xs border border-teal-200 transition-colors"
-        >
-          <span className="material-symbols-outlined text-[16px]">{caseId ? "edit_document" : "list_alt"}</span>
-          <span>{caseId ? "Mở biểu mẫu giải trình" : "Chọn vi phạm"}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {caseId && (
+            <button
+              type="button"
+              onClick={openPicker}
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border border-slate-200 transition-colors"
+            >
+              <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
+              <span className="hidden sm:inline">Chọn vi phạm khác</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onFormClick}
+            className="disabled:opacity-50 hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#00696e] font-bold text-xs border border-teal-200 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[16px]">{caseId ? "edit_document" : "list_alt"}</span>
+            <span>{caseId ? "Mở biểu mẫu giải trình" : "Chọn vi phạm"}</span>
+          </button>
+        </div>
       </div>
 
       {/* Message List */}
-      <div className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 space-y-4 bg-slate-50/40">
+      <div ref={scrollBoxRef} className="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5 space-y-4 bg-slate-50/40">
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -338,7 +393,13 @@ export default function AiManucianView({
               {msg.isHtml ? (
                 <div dangerouslySetInnerHTML={{ __html: msg.text }} />
               ) : (
-                <p className="whitespace-pre-wrap">{msg.text}</p>
+                <p className="whitespace-pre-wrap">
+                  {msg.sender === "ai"
+                    ? msg.text.split(/(\*\*[^*\n]+\*\*)/).map((part, i) =>
+                        part.startsWith("**") && part.endsWith("**") && part.length > 4 ? <strong key={i}>{part.slice(2, -2)}</strong> : part
+                      )
+                    : msg.text}
+                </p>
               )}
             </div>
           </div>
@@ -473,7 +534,7 @@ export default function AiManucianView({
       </div>
 
       {pickerOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setPickerOpen(false)}>
+        <div className="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4" onClick={() => setPickerOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label="Chọn vi phạm" onClick={(e) => e.stopPropagation()} className="w-full max-w-md max-h-[80vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden">
             <div className="p-4 border-b border-slate-200 flex items-center justify-between">
               <h3 className="font-extrabold text-slate-900">Chọn vi phạm cần giải trình</h3>

@@ -184,8 +184,23 @@ class TestChatbotMemory(unittest.IsolatedAsyncioTestCase):
 
     def test_api_session_endpoints(self) -> None:
         """Test GET /api/chat/sessions/{id}/history and DELETE /api/chat/sessions/{id}."""
-        from backend.api import app
+        from backend.api import app, settings
+        from backend.auth import hash_password, make_session_token
+        from backend.db import session_scope
+        from backend.db.models import UserORM
+
         client = TestClient(app)
+        # History is private to the driver who owns the session, so log in as that driver.
+        with session_scope() as s:
+            if not s.query(UserORM).filter_by(user_ref="DRV_TEST_99").first():
+                s.add(UserORM(user_ref="DRV_TEST_99", role="DRIVER", display_name="DRV_TEST_99", password_hash=hash_password("x")))
+
+        def _drop_user() -> None:
+            with session_scope() as s:
+                s.query(UserORM).filter_by(user_ref="DRV_TEST_99").delete()
+
+        self.addCleanup(_drop_user)
+        client.cookies.set(settings.session_cookie_name, make_session_token("DRV_TEST_99"))
 
         # 1. Create a session with 2 messages in repo
         self.chat_repo.get_or_create_session(self.test_session_id, driver_ref="DRV_TEST_99")

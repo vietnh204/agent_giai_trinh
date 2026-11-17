@@ -53,3 +53,4 @@ langfuse==3.3.5
 #   2. Thêm pytest sau khi cần viết test.
 #   3. Thêm python-jose[cryptography] + passlib[bcrypt] sau khi cần auth session.
 # ---------------------------------------------------------------------------
+ragas==0.4.3

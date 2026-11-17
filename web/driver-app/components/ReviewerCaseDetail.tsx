@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { formatDateTime, formatDuration } from "@/lib/types";
 import {
   cleanReason,
@@ -74,6 +74,46 @@ const QUICK_REPLIES = [
 const evidenceUrl = (caseId: string, evidenceId: string) => `/api/cases/${caseId}/evidence/${evidenceId}/file`;
 const sizeLabel = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
+// Ảnh bằng chứng: hiện vòng load khi đang tải, thông báo + thử lại khi lỗi. Phải nằm trong thẻ `relative`.
+function EvidenceImage({ src, alt, className }: { src: string; alt: string; className: string }) {
+  const [state, setState] = useState<"loading" | "ok" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    setState("loading");
+    setAttempt((n) => n + 1);
+  };
+  return (
+    <>
+      {state !== "ok" && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/80 text-white">
+          {state === "loading" ? (
+            <>
+              <div className="w-7 h-7 border-4 border-teal-400 border-t-transparent rounded-full animate-spin" role="status" aria-label="Đang tải ảnh"></div>
+              <p className="text-[11px] font-medium">Đang tải ảnh...</p>
+            </>
+          ) : (
+            <>
+              <span className="material-symbols-outlined text-[28px] text-amber-300">broken_image</span>
+              <p className="text-[11px] font-medium">Không tải được ảnh</p>
+              <button type="button" onClick={(e) => { e.stopPropagation(); retry(); }} className="px-2.5 py-1 rounded-md bg-white/15 hover:bg-white/25 text-[11px] font-bold">Thử lại</button>
+            </>
+          )}
+        </div>
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        key={attempt}
+        src={attempt ? `${src}?retry=${attempt}` : src}
+        alt={alt}
+        onLoad={() => setState("ok")}
+        onError={() => setState("error")}
+        className={className}
+        style={state === "ok" ? undefined : { opacity: 0 }}
+      />
+    </>
+  );
+}
+
 function Section({ icon, title, right, children }: { icon: string; title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-3">
@@ -125,16 +165,33 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
       .catch(() => setError("Không tải được hồ sơ. Vui lòng thử lại."));
   }, [caseId, reload]);
 
-  // The AI assessment can be slow (OCR + RAG + judge), so it loads after the case itself.
-  const loadAi = useCallback(() => {
+  // AI đối soát chạy nền từ lúc tài xế gửi giải trình: thường đã có sẵn kết quả, nếu chưa thì hỏi lại mỗi 2 giây.
+  const aliveRef = useRef(true);
+  const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loadAi = useCallback((retry = false) => {
+    if (pollRef.current) clearTimeout(pollRef.current);
     setAi(null);
     setAiError(false);
-    fetch(`/api/cases/${caseId}/assess`, { method: "POST" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
-      .then((d) => setAi(d.assessment ?? {}))
-      .catch(() => setAiError(true));
+    const poll = (retryNow: boolean) =>
+      fetch(`/api/cases/${caseId}/assess${retryNow ? "?retry=true" : ""}`, { method: "POST" })
+        .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+        .then((d) => {
+          if (!aliveRef.current) return;
+          if (d.status === "RUNNING") pollRef.current = setTimeout(() => poll(false), 2000);
+          else if (d.status === "SUCCEEDED") setAi(d.assessment ?? {});
+          else setAiError(true);
+        })
+        .catch(() => aliveRef.current && setAiError(true));
+    poll(retry);
   }, [caseId]);
-  useEffect(loadAi, [loadAi]);
+  useEffect(() => {
+    aliveRef.current = true;
+    loadAi();
+    return () => {
+      aliveRef.current = false;
+      if (pollRef.current) clearTimeout(pollRef.current);
+    };
+  }, [loadAi]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -339,8 +396,7 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                 {detail.evidence.map((ev) => (
                   <div key={ev.evidence_id} className="rounded-xl bg-surface-container-low border border-slate-200 overflow-hidden flex flex-col">
                     <button type="button" onClick={() => setPreview(ev)} className="relative h-40 bg-slate-900 overflow-hidden group" aria-label={`Xem ${ev.evidence_id}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={evidenceUrl(caseId, ev.evidence_id)} alt={`Bằng chứng ${ev.evidence_id}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                      <EvidenceImage src={evidenceUrl(caseId, ev.evidence_id)} alt={`Bằng chứng ${ev.evidence_id}`} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                     </button>
                     <div className="p-3 text-xs space-y-0.5">
                       <p className="font-bold text-on-surface font-mono">{ev.evidence_id}</p>
@@ -363,18 +419,23 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
           <section className="rounded-xl p-4 bg-secondary-container/25 border border-primary-container shadow-sm space-y-3">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-primary-container/40">
               <h3 className="flex items-center gap-2 font-bold text-on-primary-container"><span className="material-symbols-outlined text-primary">smart_toy</span>Đối soát tự động (bản nháp AI)</h3>
-              {outcome && <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${outcome.className}`}>{outcome.label}</span>}
             </div>
             {!ai && !aiError && (
               <div className="py-6 flex flex-col items-center gap-2"><div className="w-6 h-6 border-4 border-teal-600 border-t-transparent rounded-full animate-spin"></div><p className="text-xs text-slate-700">AI đang đối soát hồ sơ...</p></div>
             )}
             {aiError && (
               <p role="alert" className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg p-2.5">
-                Không chạy được đối soát tự động. Bạn vẫn có thể thẩm định thủ công. <button type="button" onClick={loadAi} className="font-bold underline">Thử lại</button>
+                Không chạy được đối soát tự động. Bạn vẫn có thể thẩm định thủ công. <button type="button" onClick={() => loadAi(true)} className="font-bold underline">Thử lại</button>
               </p>
             )}
             {ai && (
               <div className="space-y-2.5">
+                <div className="bg-white/95 p-3 rounded-lg border border-slate-300 space-y-1.5">
+                  <span className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[11px] font-bold">KẾT LUẬN TẠM THỜI</span>
+                  {outcome ? (
+                    <p className={`inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${outcome.className}`}>{outcome.label}</p>
+                  ) : <p className="text-xs text-slate-600">AI chưa đưa ra kết luận.</p>}
+                </div>
                 <div className="bg-white/95 p-3 rounded-lg border border-emerald-200 space-y-1.5">
                   <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">FACTS · Dữ liệu xác thực</span>
                   <RefList items={ai.facts} tone="text-slate-800" />
@@ -520,16 +581,15 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                 <button type="button" onClick={() => setPreview(null)} aria-label="Đóng" className="w-9 h-9 rounded-full bg-surface-container hover:bg-surface-container-high flex items-center justify-center"><span className="material-symbols-outlined text-[20px]">close</span></button>
               </div>
             </div>
-            <div className="bg-black flex items-center justify-center max-h-[75vh] overflow-auto p-2">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={evidenceUrl(caseId, preview.evidence_id)} alt={`Bằng chứng ${preview.evidence_id}`} className="max-h-[70vh] max-w-full object-contain rounded" />
+            <div className="relative bg-black flex items-center justify-center min-h-[200px] max-h-[75vh] overflow-auto p-2">
+              <EvidenceImage key={preview.evidence_id} src={evidenceUrl(caseId, preview.evidence_id)} alt={`Bằng chứng ${preview.evidence_id}`} className="max-h-[70vh] max-w-full object-contain rounded" />
             </div>
           </div>
         </div>
       )}
 
       {toast && (
-        <div role="status" className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold bg-primary">
+        <div role="status" className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-[60] flex items-center gap-2 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-semibold bg-primary">
           <span className="material-symbols-outlined text-[20px]">check_circle</span>{toast}
         </div>
       )}
