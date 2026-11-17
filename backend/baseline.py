@@ -45,7 +45,7 @@ def load_case(root, case_id, data_dir_name="synthetic"):
     if len(matches) != 1:
         raise ValueError("Unknown or duplicate DEMO case")
     case = dict(matches[0])
-    if not case_id.startswith("DEMO_C"):
+    if not case_id.startswith(("DEMO_C", "TEST_C")):  # TEST_C = reviewer-created test cases
         raise ValueError("Synthetic-only baseline")
     trips = [x for x in read_jsonl(data / "trips.jsonl") if x["trip_id"] == case["trip_id"]]
     if len(trips) != 1 or trips[0]["driver_ref"] != case["driver_ref"]:

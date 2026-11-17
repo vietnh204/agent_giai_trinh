@@ -42,7 +42,7 @@ class BaseLoader(ABC):
 
     @staticmethod
     def _require_case_id_prefix(case_id: str) -> None:
-        if not case_id.startswith("DEMO_C"):
+        if not case_id.startswith(("DEMO_C", "TEST_C")):  # TEST_C = reviewer-created test cases
             raise ValueError("Synthetic-only baseline: unknown case prefix")
 
 

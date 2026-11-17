@@ -17,6 +17,7 @@ uvicorn[standard]==0.32.1
 pydantic-settings==2.4.0
 python-dotenv==1.0.1
 python-multipart==0.0.9
+pypdfium2>=4.30  # render PDF evidence to image for OCR
 
 # --- Cơ sở dữ liệu (SQLite qua stdlib sqlite3, không cài thêm) --------------
 sqlalchemy==2.0.36
