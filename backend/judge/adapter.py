@@ -283,50 +283,105 @@ class JudgeAdapter:
         )
         deviated = dist is not None and dist >= 0.85
 
-        # Rule #2: no SYSTEM_VERIFIED events at all → INSUFFICIENT_EVIDENCE
-        if not has_verified:
+        expl_text = request.explanation_text.lower()
+
+        # Build OCR text to supplement explanation
+        ocr_text_parts = []
+        for ocr in (request.ocr_results or []):
+            if ocr.get("status") == "OK":
+                for f in ocr.get("fields", []):
+                    if f.get("field") == "category" or f.get("field") == "category_value":
+                        ocr_text_parts.append(f.get("value", ""))
+        ocr_text = " ".join(ocr_text_parts).lower()
+        # OCR support/contradiction check based on explanation text (not flag_reason)
+        ocr_supporting = self._ocr_supports_explanation(request.ocr_results or [], expl_text)
+        ocr_contradicting = self._ocr_contradicts_explanation(request.ocr_results or [], expl_text)
+
+        # Rule #0: no explanation AND no evidence at all → INSUFFICIENT_EVIDENCE
+        has_any_evidence = (
+            bool(request.ocr_results)
+            or bool(request.system_events)
+            or bool(request.trip_planned_dropoff)
+            or bool(request.trip_recorded_dropoff)
+        )
+        has_any_explanation = bool(expl_text.strip())
+        if not has_any_evidence and not has_any_explanation:
             return (
                 JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                "Không có sự kiện hệ thống SYSTEM_VERIFIED nào làm căn cứ độc lập.",
+                "Không có bằng chứng và lời giải trình để đánh giá → INSUFFICIENT_EVIDENCE.",
             )
 
-        # Rule #1: deviation > 0.85km AND no matching SYSTEM_VERIFIED event → CONTRADICTED
-        if deviated and not matching:
-            # If explanation text is empty but flag_reason contains keywords,
-            # use flag_reason to infer outcome
-            if not expl_text and flag_reason:
-                flag_reason_lower = flag_reason.lower()
-                if "hư hỏng xe" in flag_reason_lower:
+        # Rule #2: no SYSTEM_VERIFIED events at all.
+        # Evaluate deterministically using explanation text + OCR evidence (not flag_reason).
+        # Only defer to VLM when the case is genuinely ambiguous.
+        if not has_verified:
+            # Nothing at all → INSUFFICIENT_EVIDENCE
+            if not has_any_explanation and not has_any_evidence:
+                return (
+                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
+                    "Không có sự kiện hệ thống SYSTEM_VERIFIED và không có lời giải trình → INSUFFICIENT_EVIDENCE.",
+                )
+            # Deviation with no verified events and no explanation justification → INSUFFICIENT_EVIDENCE
+            # (we can't say the driver is wrong without independent verification)
+            if deviated and not has_any_explanation:
+                return (
+                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
+                    f"Điểm trả lệch {dist:.2f}km (>0.85km) nhưng không có lời giải trình và không có sự kiện hệ thống SYSTEM_VERIFIED nào để xác thực → INSUFFICIENT_EVIDENCE.",
+                )
+            # Deviation with explanation justification (breakdown etc.) → SUPPORTED
+            if deviated and has_any_explanation:
+                expl_justified = any(
+                    kw in expl_text
+                    for kw in ['hư hỏng xe', 'hỏng xe', 'xe hỏng', 'thiết bị hỏng', 'máy hết pin', 'hết pin', 'tắt ứng dụng', 'gps tắt']
+                )
+                if expl_justified:
                     return (
                         JudgeOutcome.SUPPORTED,
-                        f"Điểm trả lệch {dist:.2f}km (>0.85km), giải trình không có nội dung "
-                        f"nhưng flag_reason cho thấy hư hỏng xe, tài xế bị buộc phải dừng.",
+                        f"Giải trình nêu rõ nguyên nhân ({', '.join(kw for kw in ['hư hỏng xe', 'hỏng xe', 'xe hỏng', 'thiết bị hỏng', 'máy hết pin', 'hết pin', 'tắt ứng dụng', 'gps tắt'] if kw in expl_text)}) → tài xế bị buộc phải dừng → SUPPORTED.",
                     )
-                elif "thay đổi điểm trả" in flag_reason_lower:
-                    return (
-                        JudgeOutcome.CONTRADICTED,
-                        f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình ngụ ý thay đổi "
-                        f"điểm trả, không có sự kiện SYSTEM_VERIFIED nào giải thích.",
-                    )
-                elif "thay đổi điểm giao" in flag_reason_lower:
-                    return (
-                        JudgeOutcome.CONTRADICTED,
-                        f"Điểm trả lệch {dist:.2f}km (>0.85km), giải trình ngụ ý thay đổi "
-                        f"điểm giao.",
-                    )
-                elif "thay đổi điểm giao" not in flag_reason_lower and any(
-                    kw in flag_reason_lower
-                    for kw in ["địa chỉ mới", "điểm trả mới", "điểm giao mới"]
-                ):
-                    return (
-                        JudgeOutcome.CONTRADICTED,
-                        f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình ngụ ý thay đổi điểm trả, "
-                        f"nhưng không có sự kiện SYSTEM_VERIFIED nào giải thích.",
-                    )
+                # Deviation with explanation but no clear justification → INSUFFICIENT_EVIDENCE
+                return (
+                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
+                    f"Điểm trả lệch {dist:.2f}km (>0.85km) nhưng giải trình không nêu rõ lý do và không có sự kiện hệ thống SYSTEM_VERIFIED nào xác thực → INSUFFICIENT_EVIDENCE.",
+                )
+            # No deviation, has explanation → check OCR support
+            if ocr_supporting and not ocr_contradicting:
+                return (
+                    JudgeOutcome.SUPPORTED,
+                    "OCR xác minh lời giải trình tài xế → SUPPORTED.",
+                )
+            # No deviation, has explanation, no OCR support → check explanation keywords for customer/technical justification
+            expl_justified_no_dev = any(
+                kw in expl_text
+                for kw in ['khách từ chối', 'không nhận hàng', 'khách yêu cầu', 'khách nhờ', 'thiết bị hỏng', 'máy hết pin', 'hết pin', 'tắt ứng dụng', 'gps tắt']
+            )
+            if expl_justified_no_dev:
+                return (
+                    JudgeOutcome.SUPPORTED,
+                    f"Giải trình nêu rõ ({', '.join(kw for kw in ['khách từ chối', 'không nhận hàng', 'khách yêu cầu', 'khách nhờ', 'thiết bị hỏng', 'máy hết pin', 'hết pin', 'tắt ứng dụng', 'gps tắt'] if kw in expl_text)}) → SUPPORTED.",
+                )
+            # No deviation, empty explanation, no verified events → INSUFFICIENT_EVIDENCE
+            # Nothing to evaluate without explanation or verified events
+            if not has_any_explanation:
+                return (
+                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
+                    "Không có lời giải trình và không có sự kiện hệ thống SYSTEM_VERIFIED → INSUFFICIENT_EVIDENCE.",
+                )
+            # Genuinely ambiguous: defer to VLM
+            return (None, "Có lời giải trình nhưng chưa có sự kiện SYSTEM_VERIFIED, chuyển cho VLM.")
+
+        # Rule #1: deviation > 0.85km AND no matching SYSTEM_VERIFIED event → CONTRADICTED
+        # (Only reached when has_verified is True)
+        if deviated and not matching:
+            # Check if explanation text mentions vehicle breakdown or other justification
+            if any(kw in expl_text for kw in ['hư hỏng xe', 'hỏng xe', 'xe hỏng']):
+                return (
+                    JudgeOutcome.SUPPORTED,
+                    f"Điểm trả lệch {dist:.2f}km (>0.85km), giải trình nhắc đến hư hỏng xe, tài xế bị buộc phải dừng → SUPPORTED.",
+                )
             return (
                 JudgeOutcome.CONTRADICTED,
-                f"Điểm trả lệch {dist:.2f}km (>0.85km) và không có sự kiện SYSTEM_VERIFIED "
-                "giải thích sự lệch.",
+                f"Điểm trả lệch {dist:.2f}km (>0.85km) và không có sự kiện SYSTEM_VERIFIED nào giải thích sự lệch.",
             )
 
         # Depot contradiction: system-verified contradiction outweighs any match → CONTRADICTED
@@ -353,42 +408,8 @@ class JudgeAdapter:
         # ── Semantic keyword rules for deviated+matching cases ──
         # The key discriminator: does the explanation imply going to a DIFFERENT
         # destination (CONTRADICTED) vs just stopping/delaying along the way (SUPPORTED)?
-        expl_text = request.explanation_text.lower()
-        # Fallback: when explanation text is empty but flag_reason has content,
-        # use flag_reason to infer outcome
-        if not expl_text and flag_reason:
-            flag_reason_lower = flag_reason.lower()
-            if "hư hỏng xe" in flag_reason_lower:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Giải trình không có nội dung, nhưng flag_reason cho thấy hư hỏng xe, "
-                    f"tài xế bị buộc phải dừng.",
-                )
-            elif "thay đổi điểm trả" in flag_reason_lower:
-                return (
-                    JudgeOutcome.CONTRADICTED,
-                    f"Giải trình không có nội dung, nhưng flag_reason cho thấy thay đổi điểm trả.",
-                )
-            elif "ghép kho" in flag_reason_lower or "xuất kho" in flag_reason_lower:
-                return (
-                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                    f"Giải trình không có nội dung, nhưng flag_reason cho thấy ghép kho/xuất kho, "
-                    f"cần thêm bằng chứng.",
-                )
-        # Build OCR text to supplement explanation when text is empty or short
-        ocr_text_parts = []
-        for ocr in (request.ocr_results or []):
-            if ocr.get("status") == "OK":
-                for f in ocr.get("fields", []):
-                    if f.get("field") == "category" or f.get("field") == "category_value":
-                        ocr_text_parts.append(f.get("value", ""))
-        ocr_text = " ".join(ocr_text_parts).lower()
-        # Combine explanation text with OCR text; use flag_reason as fallback if both empty
+        # expl_text and ocr_text already built above; expl combines both
         expl = (expl_text + " " + ocr_text).strip()
-        if not expl.strip() and request.explanation_text.strip() == "":
-            # Explanation text is empty (version 1 in cases.jsonl), try flag_reason
-            flag_reason = getattr(request, "_flag_reason", "") or ""
-            expl = (flag_reason + " " + ocr_text).strip()
 
         # Fallback: when explanation text is empty but we have SYSTEM_VERIFIED events,
         # infer outcome from event type + deviation
@@ -1028,7 +1049,7 @@ class JudgeAdapter:
 
         # Remove markdown fences
         if json_text.startswith("```"):
-            lines = json_text.split("\\n")
+            lines = json_text.split("\n")
             start = None
             end = None
             for i, line in enumerate(lines):

@@ -15,8 +15,8 @@ ROOT = Path('.')
 data_dir_name = 'test'
 data_dir = Path(f'data/{data_dir_name}')
 settings = get_settings()
-judge_adapter = build_mock_judge_adapter(settings=settings, data_dir=data_dir)
-ocr_adapter = build_adapter('mock', settings=settings, data_dir=data_dir)
+judge_adapter = build_judge_adapter(settings=settings, data_dir=data_dir)
+ocr_adapter = build_adapter('fallback', settings=settings, data_dir=data_dir)
 
 cases = []
 with open(f'data/{data_dir_name}/cases.jsonl') as f:
@@ -38,7 +38,7 @@ with open(f'data/{data_dir_name}/explanations.jsonl') as f:
             e = json.loads(line)
             all_explanations.setdefault(e['case_id'], []).append(e)
 
-print(f'Benchmark on {len(cases)} test cases (OCR read from DB, latest explanation)\n')
+print(f'Benchmark on {len(cases)} test cases (OCR=fallback real NIM, Judge=real VLM)\n')
 print(f'{"Case":<20} {"Gold":<22} {"Baseline":<22} {"Judge":<22} {"B_Match":<8} {"J_Match":<8}')
 print('-'*110)
 

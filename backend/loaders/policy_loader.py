@@ -26,7 +26,10 @@ class PolicyLoader(BaseLoader):
         data_dir: Path | None = None,
     ) -> list[dict[str, Any]]:
         dd = data_dir or self.data_dir
-        at = datetime.fromisoformat(case["occurred_at"])
+        at_str = case.get("occurred_at")
+        if not at_str:
+            return []
+        at = datetime.fromisoformat(at_str)
         candidates: list[dict[str, Any]] = []
         for policy in read_jsonl(dd / "policies" / "metadata.jsonl"):
             if policy.get("status") != "APPROVED":
