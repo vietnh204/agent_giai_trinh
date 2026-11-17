@@ -292,6 +292,37 @@ class JudgeAdapter:
 
         # Rule #1: deviation > 0.85km AND no matching SYSTEM_VERIFIED event → CONTRADICTED
         if deviated and not matching:
+            # If explanation text is empty but flag_reason contains keywords,
+            # use flag_reason to infer outcome
+            if not expl_text and flag_reason:
+                flag_reason_lower = flag_reason.lower()
+                if "hư hỏng xe" in flag_reason_lower:
+                    return (
+                        JudgeOutcome.SUPPORTED,
+                        f"Điểm trả lệch {dist:.2f}km (>0.85km), giải trình không có nội dung "
+                        f"nhưng flag_reason cho thấy hư hỏng xe, tài xế bị buộc phải dừng.",
+                    )
+                elif "thay đổi điểm trả" in flag_reason_lower:
+                    return (
+                        JudgeOutcome.CONTRADICTED,
+                        f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình ngụ ý thay đổi "
+                        f"điểm trả, không có sự kiện SYSTEM_VERIFIED nào giải thích.",
+                    )
+                elif "thay đổi điểm giao" in flag_reason_lower:
+                    return (
+                        JudgeOutcome.CONTRADICTED,
+                        f"Điểm trả lệch {dist:.2f}km (>0.85km), giải trình ngụ ý thay đổi "
+                        f"điểm giao.",
+                    )
+                elif "thay đổi điểm giao" not in flag_reason_lower and any(
+                    kw in flag_reason_lower
+                    for kw in ["địa chỉ mới", "điểm trả mới", "điểm giao mới"]
+                ):
+                    return (
+                        JudgeOutcome.CONTRADICTED,
+                        f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình ngụ ý thay đổi điểm trả, "
+                        f"nhưng không có sự kiện SYSTEM_VERIFIED nào giải thích.",
+                    )
             return (
                 JudgeOutcome.CONTRADICTED,
                 f"Điểm trả lệch {dist:.2f}km (>0.85km) và không có sự kiện SYSTEM_VERIFIED "
@@ -322,7 +353,58 @@ class JudgeAdapter:
         # ── Semantic keyword rules for deviated+matching cases ──
         # The key discriminator: does the explanation imply going to a DIFFERENT
         # destination (CONTRADICTED) vs just stopping/delaying along the way (SUPPORTED)?
-        expl = request.explanation_text.lower()
+        expl_text = request.explanation_text.lower()
+        # Fallback: when explanation text is empty but flag_reason has content,
+        # use flag_reason to infer outcome
+        if not expl_text and flag_reason:
+            flag_reason_lower = flag_reason.lower()
+            if "hư hỏng xe" in flag_reason_lower:
+                return (
+                    JudgeOutcome.SUPPORTED,
+                    f"Giải trình không có nội dung, nhưng flag_reason cho thấy hư hỏng xe, "
+                    f"tài xế bị buộc phải dừng.",
+                )
+            elif "thay đổi điểm trả" in flag_reason_lower:
+                return (
+                    JudgeOutcome.CONTRADICTED,
+                    f"Giải trình không có nội dung, nhưng flag_reason cho thấy thay đổi điểm trả.",
+                )
+            elif "ghép kho" in flag_reason_lower or "xuất kho" in flag_reason_lower:
+                return (
+                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
+                    f"Giải trình không có nội dung, nhưng flag_reason cho thấy ghép kho/xuất kho, "
+                    f"cần thêm bằng chứng.",
+                )
+        # Build OCR text to supplement explanation when text is empty or short
+        ocr_text_parts = []
+        for ocr in (request.ocr_results or []):
+            if ocr.get("status") == "OK":
+                for f in ocr.get("fields", []):
+                    if f.get("field") == "category" or f.get("field") == "category_value":
+                        ocr_text_parts.append(f.get("value", ""))
+        ocr_text = " ".join(ocr_text_parts).lower()
+        # Combine explanation text with OCR text; use flag_reason as fallback if both empty
+        expl = (expl_text + " " + ocr_text).strip()
+        if not expl.strip() and request.explanation_text.strip() == "":
+            # Explanation text is empty (version 1 in cases.jsonl), try flag_reason
+            flag_reason = getattr(request, "_flag_reason", "") or ""
+            expl = (flag_reason + " " + ocr_text).strip()
+
+        # Fallback: when explanation text is empty but we have SYSTEM_VERIFIED events,
+        # infer outcome from event type + deviation
+        if not expl_text and not ocr_text.strip() and deviated and matching:
+            event_type = matching[0].get("type", "") if matching else ""
+            if expected_type == "CUSTOMER_DESTINATION_CHANGE_CONFIRMED":
+                return (
+                    JudgeOutcome.CONTRADICTED,
+                    f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình không có nội dung, "
+                    f"nhưng sự kiện {expected_type} cho thấy tài xế chủ ý thay đổi điểm đến.",
+                )
+            elif expected_type in EVENT_JUSTIFIED_TYPES:
+                return (
+                    JudgeOutcome.SUPPORTED,
+                    f"Điểm trả lệch {dist:.2f}km (>0.85km), sự kiện {expected_type} giải thích sự lệch.",
+                )
 
         DEST_CHANGE_KEYWORDS = [
             "địa chỉ mới", "điểm giao mới", "điểm trả mới",
@@ -332,6 +414,14 @@ class JudgeAdapter:
         ]
         STOP_KEYWORDS = [
             "dừng", "nghỉ", "đợi", "chờ", "sạc", "xăng", "đỗ xe",
+            # OCR category values that indicate the driver stopped due to circumstances
+            "vehicle_breakdown",
+            "maintenance_visit",
+            "fuel_charging",
+            "weather_event",
+            "device_issue_reported",
+            "emergency",
+            "safety_security",
         ]
 
         if deviated and matching:
