@@ -309,7 +309,9 @@ class JudgeAdapter:
 
     # ── Deterministic layer: registry-based scan, no rulings ─────────────
 
-    def _deterministic_outcome(self, request: JudgeRequest) -> tuple[str | None, str]:
+    def _deterministic_outcome(
+        self, request: JudgeRequest
+    ) -> tuple[JudgeOutcome | None, str, list[JudgeFact]]:
         """Apply deterministic scan via the registry.
 
         Per 20_case_vi_pham_ly_do_bang_can_quet.md: rules do NOT conclude
@@ -317,7 +319,7 @@ class JudgeAdapter:
         record_id, data_status, query_window) for the specialist.
 
         Returns:
-            (outcome_or_None, reason). Outcome is always INSUFFICIENT_EVIDENCE
+            (outcome_or_None, reason, facts). Outcome is always INSUFFICIENT_EVIDENCE
             (never SUPPORTED/CONTRADICTED) — the specialist decides. None means
             defer to VLM (ambiguous or human_review_required).
         """
@@ -341,15 +343,12 @@ class JudgeAdapter:
 
         # Turn scan results into JudgeFacts for the advisory suggestion.
         facts: list[JudgeFact] = []
-        missing: list[str] = []
         for r in results:
             refs = [f"{r.source_table}:{r.record_id}" if r.record_id else r.source_table]
             fact_text = (
                 f"[{r.data_status}] {r.table}.{r.field} → {r.note}"
             )
             facts.append(JudgeFact(text=fact_text, source_refs=refs))
-            if r.data_status in ("NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"):
-                missing.append(f"Không có dữ liệu {r.table} ({r.data_status})")
 
         # If the rule mandates human review, never conclude here.
         if rule.human_review_required:
