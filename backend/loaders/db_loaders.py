@@ -128,7 +128,7 @@ class DBEventLoader:
             "case_id": row.case_id,
             "trip_id": row.trip_id,
             "driver_ref": row.driver_ref,
-            "event_type": row.event_type,
+            "type": row.event_type,   # matches JSON event_loader "type" key
             "event_created_at": _iso(row.event_created_at),
             "event_received_at": _iso(row.event_received_at),
             "event_synced_at": _iso(row.event_synced_at),

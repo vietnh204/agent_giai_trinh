@@ -1,6 +1,6 @@
 """Import JSON fixture folder into the SQLAlchemy-managed SQLite database.
 
-Reads ``data/test/`` (or any folder with the same structure) and inserts all
+Reads ``data/synthetic_100/`` (or any folder with the same structure) and inserts all
 entities into the database so the backend API can run entirely through the DB.
 
 Usage::
@@ -9,7 +9,7 @@ Usage::
         scripts/load_test_data.py [data_dir]
 
 Arguments:
-    data_dir: Path to the fixture folder (default: data/test).
+    data_dir: Path to the fixture folder (default: data/synthetic_100).
 
 Idempotent: re-running will not duplicate existing rows.
 """
@@ -77,7 +77,7 @@ def _read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(fh))
 
 
-def load_data(data_dir: str = "data/test") -> dict[str, int]:
+def load_data(data_dir: str = "data/synthetic_100") -> dict[str, int]:
     """Import all fixture files from ``data_dir`` into the database.
 
     Args:
@@ -156,6 +156,9 @@ def load_data(data_dir: str = "data/test") -> dict[str, int]:
             counts["cases"] += 1
         session.flush()
 
+        # Build case_id -> driver_ref lookup for events/GPS that may lack driver_ref
+        case_driver_map = {c["case_id"]: c.get("driver_ref", "") for c in cases}
+
         # ── 3. Trips ──
         trips = _read_jsonl(data_path / "trips.jsonl")
         existing_trips = {t.trip_id for t in session.query(TripsORM).all()}
@@ -181,6 +184,9 @@ def load_data(data_dir: str = "data/test") -> dict[str, int]:
             counts["trips"] += 1
         session.flush()
 
+        # Build trip_id -> driver_ref lookup for GPS pings that lack driver_ref
+        trip_driver_map = {t["trip_id"]: t.get("driver_ref", "") for t in trips}
+
         # ── 4. Events (trip_event) ──
         events = _read_jsonl(data_path / "events.jsonl")
         existing_events = {e.event_id for e in session.query(TripEventORM).all()}
@@ -191,15 +197,15 @@ def load_data(data_dir: str = "data/test") -> dict[str, int]:
                 TripEventORM(
                     event_id=e["event_id"],
                     case_id=e.get("case_id"),
-                    driver_ref=e["driver_ref"],
+                    driver_ref=case_driver_map.get(e.get("case_id", ""), ""),
                     trip_id=e.get("trip_id"),
                     customer_ref=e.get("customer_ref"),
                     source=e.get("source"),
                     source_ref=e.get("source_ref"),
-                    event_type=e["event_type"],
+                    event_type=e.get("type") or e.get("event_type"),
                     actor=e["actor"],
                     verification=e.get("verification"),
-                    event_created_at=_parse_iso(e["event_created_at"]),
+                    event_created_at=_parse_iso(e.get("occurred_at") or e.get("event_created_at")),
                     event_received_at=_parse_iso(e.get("event_received_at")),
                     event_synced_at=_parse_iso(e.get("event_synced_at")),
                     lat=e.get("lat"),
@@ -275,13 +281,16 @@ def load_data(data_dir: str = "data/test") -> dict[str, int]:
         for g in gps_rows:
             # Use point_id as a lightweight dedup key if present
             point_id = g.get("point_id")
+            trip_id = g.get("trip_id") or None
+            driver_ref = trip_driver_map.get(trip_id, "") if trip_id else ""
+            created_at = _parse_iso(g.get("recorded_at") or g.get("created_at"))
             if point_id:
                 # Check if already exists by driver_ref + created_at + lat + lon
                 existing = (
                     session.query(DriverGpsPingORM)
                     .filter_by(
-                        driver_ref=g["driver_ref"],
-                        created_at=_parse_iso(g["created_at"]),
+                        driver_ref=driver_ref,
+                        created_at=created_at,
                         lat=float(g["lat"]),
                         lon=float(g["lon"]),
                     )
@@ -291,9 +300,9 @@ def load_data(data_dir: str = "data/test") -> dict[str, int]:
                     continue
             session.add(
                 DriverGpsPingORM(
-                    driver_ref=g["driver_ref"],
-                    trip_id=g.get("trip_id") or None,
-                    created_at=_parse_iso(g["created_at"]),
+                    driver_ref=driver_ref,
+                    trip_id=trip_id,
+                    created_at=created_at,
                     received_at=_parse_iso(g.get("received_at") or None),
                     lat=float(g["lat"]),
                     lon=float(g["lon"]),
@@ -365,7 +374,7 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    data_dir = sys.argv[1] if len(sys.argv) > 1 else "data/test"
+    data_dir = sys.argv[1] if len(sys.argv) > 1 else "data/synthetic_100"
     counts = load_data(data_dir)
     print(f"Import complete: {counts}")
 

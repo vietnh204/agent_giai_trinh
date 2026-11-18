@@ -573,7 +573,7 @@ class JudgeAdapter:
 
         # Load policy clauses via RAG retriever from database
         try:
-            retriever = PolicyRetriever(settings=self.settings, data_dir=self.data_dir)
+            retriever = PolicyRetriever(settings=self.settings, data_dir=self.data_dir, use_db=True)
             retriever_result = retriever.retrieve(case_data or {}, query=request.explanation_text, top_k=5)
             request.retrieved_clauses = [
                 {

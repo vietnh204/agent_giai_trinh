@@ -218,20 +218,22 @@ def _load_ocr_from_db(case_id: str) -> list[dict]:
 
 
 @observe(name="agent.assess_case_baseline", as_type="span")
-def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None, retrieved_clauses=None, case=None):
+def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None, retrieved_clauses=None, case=None, policies=None):
     if case is None:
         case = load_case(root, case_id, data_dir_name=data_dir_name)
 
-    # Load latest explanation version from explanations.jsonl
-    explanations_path = Path(data_dir_name) / "explanations.jsonl"
-    if explanations_path.exists() and not case.get("explanation", {}).get("text"):
-        with open(explanations_path, encoding="utf-8") as f:
-            for line in f:
-                if line.strip():
-                    exp = json.loads(line)
-                    if exp.get("case_id") == case_id:
-                        case["explanation"] = exp
-                        case["explanation_version"] = exp.get("version", case.get("explanation_version", 1))
+        # Load latest explanation version from explanations.jsonl
+        explanations_path = Path(data_dir_name) / "explanations.jsonl"
+        if explanations_path.exists() and not case.get("explanation", {}).get("text"):
+            with open(explanations_path, encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        exp = json.loads(line)
+                        if exp.get("case_id") == case_id:
+                            case["explanation"] = exp
+                            case["explanation_version"] = exp.get("version", case.get("explanation_version", 1))
+    # When ``case`` is passed in (e.g. loaded from SQLite via CaseAssembler),
+    # the explanation is already populated — do not reload from JSON.
 
     # Load OCR results from database if not provided
     if ocr_results is None:
@@ -241,7 +243,10 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     explanation_text = case.get("explanation", {}).get("text", "").strip()
     if not explanation_text:
         case["explanation"]["text"] = case.get("flag_reason", "")
-    policies = applicable_policies(root, case, case["explanation"]["text"], data_dir_name=data_dir_name)
+    # Use pre-loaded policies (from SQLite) when provided; otherwise fall back
+    # to the JSON-based applicable_policies.
+    if policies is None:
+        policies = applicable_policies(root, case, case["explanation"]["text"], data_dir_name=data_dir_name)
     trusted = [x for x in case["events"] if x["verification"] == "SYSTEM_VERIFIED"]
     label = "INSUFFICIENT_EVIDENCE"
     missing = []

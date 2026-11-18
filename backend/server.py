@@ -84,11 +84,14 @@ app = FastAPI(
 )
 
 repo = CaseRepository()
-assembler = CaseAssembler(data_dir=DATA_DIR)
-adapter = build_adapter("mock", settings=settings, data_dir=DATA_DIR)
-retriever = PolicyRetriever(settings=settings, data_dir=DATA_DIR)
+_data_dir = settings.data_dir
+if not _data_dir.is_absolute():
+    _data_dir = ROOT / _data_dir
+assembler = CaseAssembler(data_dir=_data_dir, use_db=True)
+adapter = build_adapter("mock", settings=settings, data_dir=_data_dir)
+retriever = PolicyRetriever(settings=settings, data_dir=_data_dir, use_db=True)
 chatbot_pipeline = ChatbotRAGPipeline(settings=settings)
-judge_adapter = build_judge_adapter(settings=settings, data_dir=DATA_DIR)
+judge_adapter = build_judge_adapter(settings=settings, data_dir=_data_dir)
 
 # In-memory analysis job status (backend-only demo; no external job queue).
 _jobs: dict[str, dict[str, Any]] = {}
@@ -442,6 +445,8 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
             data_dir_name=data_dir_name,
             ocr_results=ocr_results,
             retrieved_clauses=retrieved_clauses,
+            case=case,
+            policies=retrieved_clauses,
         )
         duration_ms = (time.time() - t0) * 1000
 

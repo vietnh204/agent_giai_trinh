@@ -212,7 +212,7 @@ _ocr_kind = settings.ocr_adapter.lower()
 if _ocr_kind == "auto":
     _ocr_kind = "fallback" if settings.nvidia_api_key else "mock"
 ocr_adapter = build_adapter(_ocr_kind, settings=settings, data_dir=data_dir_resolved)
-policy_retriever = PolicyRetriever(settings=settings, data_dir=data_dir_resolved)
+policy_retriever = PolicyRetriever(settings=settings, data_dir=data_dir_resolved, use_db=True)
 judge_adapter = build_judge_adapter(settings=settings, data_dir=data_dir_resolved)
 
 _jobs: dict[str, dict[str, Any]] = {}
@@ -416,12 +416,16 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
     ]
 
     # 3. Deterministic baseline assessment
+    # Pass the DB-loaded case and the DB-retrieved clauses so assess_case does
+    # not re-read case content or policies from JSON fixtures.
     baseline = assess_case(
         ROOT,
         case_id,
         data_dir_name=data_dir_name,
         ocr_results=ocr_results,
         retrieved_clauses=retrieved_clauses,
+        case=case,
+        policies=retrieved_clauses,
     )
 
     # 4. Optional VLM judge advisory

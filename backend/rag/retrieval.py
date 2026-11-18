@@ -30,14 +30,24 @@ class RetrievedClause:
 
 
 class PolicyRetriever:
-    """Retrieve and rerank policy clauses applicable to a case."""
+    """Retrieve and rerank policy clauses applicable to a case.
 
-    def __init__(self, settings=None, data_dir=None) -> None:
+    By default reads policies from JSON fixtures. Set ``use_db=True`` to read
+    from the SQLite ``policy_config`` table instead (used by the SQLite-only
+    assessment path).
+    """
+
+    def __init__(self, settings=None, data_dir=None, use_db: bool = False) -> None:
         from backend.config import get_settings
 
         self.settings = settings or get_settings()
         self.data_dir = data_dir or DATA_DIR
-        self.loader = PolicyLoader(data_dir=self.data_dir)
+        if use_db:
+            from backend.loaders.db_loaders import DBPolicyLoader
+
+            self.loader = DBPolicyLoader()
+        else:
+            self.loader = PolicyLoader(data_dir=self.data_dir)
         self.embedder = EmbeddingAdapter(settings=self.settings)
         self.reranker = RerankAdapter(settings=self.settings)
 
