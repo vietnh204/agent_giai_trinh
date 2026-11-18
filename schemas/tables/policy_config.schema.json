@@ -18,6 +18,14 @@
       "title": "Policy Id",
       "type": "string"
     },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
     "version": {
       "title": "Version",
       "type": "string"
@@ -28,6 +36,14 @@
     },
     "market": {
       "title": "Market",
+      "type": "string"
+    },
+    "clause_id": {
+      "title": "Clause Id",
+      "type": "string"
+    },
+    "section": {
+      "title": "Section",
       "type": "string"
     },
     "use_case_code": {
@@ -131,6 +147,58 @@
       ],
       "default": null,
       "title": "Promo Rules Json"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "document_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Document Ref"
+    },
+    "approved_by_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approved By Ref"
+    },
+    "source_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Ref"
+    },
+    "synthetic": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Synthetic"
     }
   },
   "required": [
