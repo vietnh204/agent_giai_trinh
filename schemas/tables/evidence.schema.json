@@ -1,0 +1,76 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `evidence`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "evidence_id": {
+      "title": "Evidence Id",
+      "type": "string"
+    },
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "uploader_role": {
+      "title": "Uploader Role",
+      "type": "string"
+    },
+    "mime_type": {
+      "title": "Mime Type",
+      "type": "string"
+    },
+    "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+    },
+    "sha256": {
+      "title": "Sha256",
+      "type": "string"
+    },
+    "storage_ref": {
+      "title": "Storage Ref",
+      "type": "string"
+    },
+    "uploaded_at": {
+      "format": "date-time",
+      "title": "Uploaded At",
+      "type": "string"
+    },
+    "claimed_captured_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Claimed Captured At"
+    }
+  },
+  "required": [
+    "evidence_id",
+    "case_id",
+    "uploader_role",
+    "mime_type",
+    "size_bytes",
+    "sha256",
+    "storage_ref",
+    "uploaded_at"
+  ],
+  "title": "EvidenceRow",
+  "type": "object"
+}

@@ -139,18 +139,67 @@ class MockJudgeAdapter:
             if expected_type and e.get("type") == expected_type
         ]
 
-        # OCR support check
-        ocr_supporting = self._ocr_supports(request.ocr_results or [], flag_reason)
-        ocr_contradicting = self._ocr_contradicts(request.ocr_results or [], flag_reason)
+        # OCR support check — based on explanation text, not flag_reason
+        ocr_supporting = self._ocr_supports(request.ocr_results or [], explanation_text)
+        ocr_contradicting = self._ocr_contradicts(request.ocr_results or [], explanation_text)
 
-        # ---- Rule application (priority order) ----
-        if deviated and not deviation_explained:
-            # Rule #1: deviation > 0.85km and no verified event explains → CONTRADICTED
-            outcome = JudgeOutcome.CONTRADICTED
+        # Rule #0: no explanation AND no evidence at all → INSUFFICIENT_EVIDENCE
+        has_any_evidence = (
+            bool(request.ocr_results)
+            or bool(request.system_events)
+            or bool(request.trip_planned_dropoff)
+            or bool(request.trip_recorded_dropoff)
+        )
+        has_any_explanation = bool(explanation_text.strip())
+        if not has_any_evidence and not has_any_explanation:
+            outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
             reason = (
-                f"Điểm trả thực tế lệch {dist:.2f}km so với kế hoạch (>0.85km) và "
-                "không có sự kiện hệ thống SYSTEM_VERIFIED nào giải thích sự lệch."
+                "Không có bằng chứng và lời giải trình để đánh giá → INSUFFICIENT_EVIDENCE."
             )
+
+        # Rule #2 / default: no SYSTEM_VERIFIED events at all.
+        # If there IS explanation text OR OCR evidence, evaluate based on
+        # explanation + OCR (not flag_reason). If nothing at all → INSUFFICIENT_EVIDENCE.
+        elif not has_verified_event:
+            if not has_any_explanation and not has_any_evidence:
+                outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
+                reason = "Không có sự kiện hệ thống SYSTEM_VERIFIED và không có lời giải trình."
+            elif deviated:
+                # With real deviation and no verified events, check if explanation
+                # text itself justifies it (vehicle breakdown etc.)
+                expl_lower = explanation_text.lower()
+                if "hư hỏng xe" in expl_lower or "hỏng xe" in expl_lower:
+                    outcome = JudgeOutcome.SUPPORTED
+                    reason = (
+                        "Giải trình nhắc đến hư hỏng xe, tài xế bị buộc phải dừng → SUPPORTED."
+                    )
+                else:
+                    outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
+                    reason = "Không có sự kiện hệ thống SYSTEM_VERIFIED nào làm căn cứ độc lập."
+            else:
+                # No deviation, has explanation → evaluate via OCR support
+                if ocr_supporting and not ocr_contradicting:
+                    outcome = JudgeOutcome.SUPPORTED
+                    reason = "OCR xác minh lời giải trình tài xế."
+                else:
+                    outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
+                    reason = "Không có sự kiện hệ thống SYSTEM_VERIFIED nào làm căn cứ độc lập."
+
+        # Rule #1: deviation > 0.85km and no verified event explains → CONTRADICTED
+        # Use explanation text (not flag_reason) to check if deviation is justified
+        elif deviated and not deviation_explained:
+            expl_lower = explanation_text.lower()
+            if "hư hỏng xe" in expl_lower or "hỏng xe" in expl_lower:
+                outcome = JudgeOutcome.SUPPORTED
+                reason = (
+                    f"Giải trình nhắc đến hư hỏng xe, tài xế bị buộc phải dừng → SUPPORTED."
+                )
+            else:
+                outcome = JudgeOutcome.CONTRADICTED
+                reason = (
+                    f"Điểm trả thực tế lệch {dist:.2f}km so với kế hoạch (>0.85km) và "
+                    "không có sự kiện hệ thống SYSTEM_VERIFIED nào giải thích sự lệch."
+                )
         elif deviated and deviation_explained:
             # Rule #4: deviation > 0.85km but verified event explains → SUPPORTED
             outcome = JudgeOutcome.SUPPORTED
@@ -166,10 +215,6 @@ class MockJudgeAdapter:
                 f"Có sự kiện hệ thống SYSTEM_VERIFIED ({expected_type}) khớp với lý do giải trình "
                 "và điểm trả trong ngưỡng cho phép."
             )
-        elif not has_verified_event:
-            # Rule #2 / default: no SYSTEM_VERIFIED evidence at all → INSUFFICIENT_EVIDENCE
-            outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
-            reason = "Không có sự kiện hệ thống SYSTEM_VERIFIED nào làm căn cứ độc lập."
         elif ocr_supporting and matching_events:
             outcome = JudgeOutcome.SUPPORTED
             reason = "OCR xác minh và sự kiện hệ thống hỗ trợ giải trình."
@@ -282,7 +327,7 @@ class MockJudgeAdapter:
         return 2 * r * math.asin(math.sqrt(a))
 
     @staticmethod
-    def _ocr_supports(ocr_results: list[dict], flag_reason: str) -> bool:
+    def _ocr_supports(ocr_results: list[dict], explanation_text: str) -> bool:
         EXPLANATION_TO_OCR_CATEGORY = {
             "vehicle_breakdown": ["hư hỏng", "xe hỏng", "sửa chữa", "cứu hộ", "động cơ"],
             "maintenance_visit": ["bảo trì", "xưởng", "lịch định kỳ"],
@@ -303,7 +348,7 @@ class MockJudgeAdapter:
         }
         expected_keywords = []
         for key, keywords in EXPLANATION_TO_OCR_CATEGORY.items():
-            if key in flag_reason:
+            if key in explanation_text:
                 expected_keywords = keywords
                 break
         for ocr in ocr_results:
@@ -319,7 +364,7 @@ class MockJudgeAdapter:
         return False
 
     @staticmethod
-    def _ocr_contradicts(ocr_results: list[dict], flag_reason: str) -> bool:
+    def _ocr_contradicts(ocr_results: list[dict], explanation_text: str) -> bool:
         EXPLANATION_TO_OCR_CATEGORY = {
             "vehicle_breakdown": ["hư hỏng", "xe hỏng", "sửa chữa", "cứu hộ", "động cơ"],
             "maintenance_visit": ["bảo trì", "xưởng", "lịch định kỳ"],
@@ -340,7 +385,7 @@ class MockJudgeAdapter:
         }
         expected_keywords = []
         for key, keywords in EXPLANATION_TO_OCR_CATEGORY.items():
-            if key in flag_reason:
+            if key in explanation_text:
                 expected_keywords = keywords
                 break
         for ocr in ocr_results:

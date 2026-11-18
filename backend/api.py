@@ -349,6 +349,20 @@ def _latest_decisions() -> dict[str, dict[str, Any]]:
         }
 
 
+def _pdf_first_page_png(pdf_path: Path) -> Path | None:
+    """Render page 1 of a PDF to a cached PNG so the image OCR/VLM adapters can read it."""
+    png = pdf_path.with_suffix(".page1.png")
+    if png.exists():
+        return png
+    try:
+        import pypdfium2
+        pypdfium2.PdfDocument(str(pdf_path))[0].render(scale=2).to_pil().convert("RGB").save(png)
+        return png
+    except Exception as exc:
+        logger.warning("Could not render PDF %s: %s", pdf_path.name, exc)
+        return None
+
+
 def _run_ai_assessment(case_id: str) -> dict[str, Any]:
     """Execute the full AI assessment pipeline on a case."""
     data_dir_name = settings.data_dir.name
@@ -363,10 +377,28 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
     evidence_image_paths = []
     for ev in case.get("evidence", []):
         file_path = Path(ev.get("file_path", ""))
-        if file_path.exists() and str(ev.get("mime_type", "")).startswith("image/"):  # PDFs are attached for the reviewer only
+        if file_path.exists() and ev.get("mime_type") == "application/pdf":
+            file_path = _pdf_first_page_png(file_path) or file_path  # shortcut: only page 1 is read
+        if file_path.exists() and file_path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
             ocr_res = ocr_adapter.extract(ev.get("evidence_id", ""), file_path)
-            ocr_results.append(ocr_res.to_dict())
+            ocr_dict = ocr_res.to_dict()
+            ocr_results.append(ocr_dict)
             evidence_image_paths.append(str(file_path))
+            try:  # lưu OCR chỉ để tra cứu sau; lỗi ghi DB không được làm hỏng thẩm định
+                if not case_repo.get_ocr_result(ocr_res.evidence_id):  # chạy lại không nhân đôi dòng
+                    case_repo.create_ocr_result(
+                        {
+                            "evidence_id": ocr_res.evidence_id,
+                            "case_id": case_id,
+                            "status": ocr_res.status,
+                            "fields_json": json.dumps(ocr_dict.get("fields", []), ensure_ascii=False),
+                            "quality_flags_json": json.dumps(ocr_dict.get("quality_flags", []), ensure_ascii=False),
+                            "error_message": ocr_res.error_message,
+                            "source_ref": ocr_res.source_ref,
+                        }
+                    )
+            except Exception:
+                logger.warning("Không lưu được OCR của %s", ocr_res.evidence_id, exc_info=True)
 
     # 2. Retrieve policy clauses via RAG
     explanation_text = case.get("explanation", {}).get("text", "")
@@ -405,6 +437,7 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
         trip_planned_dropoff=case.get("trip", {}).get("planned_dropoff"),
         trip_recorded_dropoff=case.get("trip", {}).get("recorded_dropoff"),
     )
+    judge_req._flag_reason = case.get("flag_reason", "")
     judge_resp = judge_adapter.evaluate(judge_req)
 
     if judge_resp.suggestion and judge_resp.suggestion.suggested_outcome:
@@ -1150,7 +1183,10 @@ async def create_test_cases(payload: TestCasesRequest, user: UserORM = Depends(c
         raise HTTPException(status_code=404, detail=f"Không tìm thấy tài xế {payload.driver_ref}")
 
     dd = assembler.data_dir
-    tpl_case = next((c for c in read_jsonl(dd / "cases.jsonl") if c["case_id"] == payload.template_case_id), None)
+    all_cases = read_jsonl(dd / "cases.jsonl")
+    # Another DATA_DIR (e.g. data/test) may not contain the default template: use its first non-generated case.
+    tpl_case = next((c for c in all_cases if c["case_id"] == payload.template_case_id), None) or next(
+        (c for c in all_cases if not c["case_id"].startswith("TEST_")), None)
     if tpl_case is None:
         raise HTTPException(status_code=404, detail=f"Không tìm thấy case mẫu {payload.template_case_id}")
     tpl_trip = next(t for t in read_jsonl(dd / "trips.jsonl") if t["trip_id"] == tpl_case["trip_id"])
@@ -1162,13 +1198,20 @@ async def create_test_cases(payload: TestCasesRequest, user: UserORM = Depends(c
 
     now = datetime.now(timezone.utc)
     stamp = now.strftime("%y%m%d%H%M%S")
-    cases, trips, events, gps = [], [], [], []
+    # The loader needs an explanation row per case: seed from the template's latest one (no evidence, other-case evidence is rejected).
+    tpl_exp = max((e for e in read_jsonl(dd / "explanations.jsonl") if e["case_id"] == tpl_case["case_id"]),
+                  key=lambda e: e["version"], default=None)
+    if tpl_exp is None:
+        raise HTTPException(status_code=404, detail=f"Case mẫu {tpl_case['case_id']} chưa có giải trình để sao chép")
+    cases, trips, events, gps, exps = [], [], [], [], []
     for i, spec in enumerate(payload.cases, 1):
         suffix = f"{stamp}{i:02d}"
         case_id, trip_id = f"TEST_C{suffix}", f"TEST_T{suffix}"
         cases.append({**tpl_case, "case_id": case_id, "trip_id": trip_id, "driver_ref": payload.driver_ref,
                       "flag_reason": spec.flag_reason.strip(), "flag_source": spec.flag_source,
                       "flagged_at": now.isoformat(), "status": "PENDING_REVIEW"})
+        exps.append({**tpl_exp, "case_id": case_id, "explanation_id": f"TEST_EXP{suffix}",
+                     "version": cases[-1]["explanation_version"], "evidence_ids": []})
         trips.append({**tpl_trip, "trip_id": trip_id, "driver_ref": payload.driver_ref, "source_ref": f"test_trip:{trip_id}"})
         events += [{**e, "event_id": f"TEST_EV{suffix}_{n}", "case_id": case_id, "trip_id": trip_id,
                     "source_ref": f"test_event:{suffix}_{n}"} for n, e in enumerate(tpl_events, 1)]
@@ -1176,7 +1219,7 @@ async def create_test_cases(payload: TestCasesRequest, user: UserORM = Depends(c
                 for n, r in enumerate(tpl_gps, 1)]
 
     # shortcut: appends to the fixture files without a lock, fine for a single-process demo server.
-    for name, rows in (("cases.jsonl", cases), ("trips.jsonl", trips), ("events.jsonl", events)):
+    for name, rows in (("cases.jsonl", cases), ("trips.jsonl", trips), ("events.jsonl", events), ("explanations.jsonl", exps)):
         with open(dd / name, "a", encoding="utf-8") as f:
             f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
     with (dd / "gps.csv").open("a", encoding="utf-8", newline="") as f:

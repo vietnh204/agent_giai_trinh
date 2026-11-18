@@ -1,0 +1,156 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `cases`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "trip_id": {
+      "title": "Trip Id",
+      "type": "string"
+    },
+    "driver_ref": {
+      "title": "Driver Ref",
+      "type": "string"
+    },
+    "tenant_id": {
+      "title": "Tenant Id",
+      "type": "string"
+    },
+    "market": {
+      "title": "Market",
+      "type": "string"
+    },
+    "use_case_code": {
+      "title": "Use Case Code",
+      "type": "string"
+    },
+    "occurred_at": {
+      "format": "date-time",
+      "title": "Occurred At",
+      "type": "string"
+    },
+    "flagged_at": {
+      "format": "date-time",
+      "title": "Flagged At",
+      "type": "string"
+    },
+    "flag_reason": {
+      "title": "Flag Reason",
+      "type": "string"
+    },
+    "flag_source": {
+      "title": "Flag Source",
+      "type": "string"
+    },
+    "case_version": {
+      "title": "Case Version",
+      "type": "integer"
+    },
+    "explanation_version": {
+      "title": "Explanation Version",
+      "type": "integer"
+    },
+    "gps_availability": {
+      "title": "Gps Availability",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "violation_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Violation Type"
+    },
+    "violation_from": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Violation From"
+    },
+    "violation_to": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Violation To"
+    },
+    "order_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Order Id"
+    },
+    "account_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Account Id"
+    }
+  },
+  "required": [
+    "case_id",
+    "trip_id",
+    "driver_ref",
+    "tenant_id",
+    "market",
+    "use_case_code",
+    "occurred_at",
+    "flagged_at",
+    "flag_reason",
+    "flag_source",
+    "case_version",
+    "explanation_version",
+    "gps_availability",
+    "status"
+  ],
+  "title": "CasesRow",
+  "type": "object"
+}

@@ -25,6 +25,7 @@ from typing import Any
 from backend.db import session_scope
 from backend.db.models import (
     CaseORM,
+    CaseTripORM,
     EvidenceORM,
     ExplanationORM,
     TicketORM,
@@ -104,8 +105,14 @@ def import_synthetic_data(data_dir: str = "data/synthetic") -> dict[str, int]:
                     explanation_version=c.get("explanation_version", 1),
                     gps_availability=c["gps_availability"],
                     status=c.get("status", "AWAITING_EXPLANATION"),
+                    violation_type=c.get("violation_type"),
+                    violation_from=_parse_iso(c.get("violation_from") or c["occurred_at"]),
+                    violation_to=_parse_iso(c.get("violation_to") or c["flagged_at"]),
+                    order_id=c.get("order_id"),
+                    account_id=c.get("account_id"),
                 )
             )
+            session.add(CaseTripORM(case_id=c["case_id"], trip_id=c["trip_id"], order_id=c.get("order_id")))
             counts["cases"] += 1
         session.flush()
 

@@ -92,6 +92,62 @@ def init_db() -> None:
     """Create all tables (call at app startup)."""
     import backend.db.models  # noqa: F401 — register models
     Base.metadata.create_all(bind=get_engine())
+    _add_missing_keys()
+
+
+# create_all không thêm cột/index vào bảng đã có (vd. data/test.db), nên bổ sung các khóa nối ở đây. Idempotent.
+# shortcut: migration thủ công, chạy mỗi lần khởi động, giả định 1 tiến trình + SQLite; chuyển sang Alembic khi chạy nhiều worker hoặc đổi Postgres.
+# Tên bảng/cột lấy từ hằng số bên dưới (không phải input người dùng) nên nối chuỗi SQL được.
+_KEY_COLUMNS = {
+    "cases": {"violation_type": "VARCHAR(64)", "violation_from": "DATETIME", "violation_to": "DATETIME",
+              "order_id": "VARCHAR(64)", "account_id": "VARCHAR(64)"},
+    "explanations": {"reason_code": "VARCHAR(64)"},
+    # bảng phụ tra theo driver_ref hoặc device_id + cửa sổ thời gian
+    "driver_gps_ping": {"device_id": "TEXT"},
+    "driver_status_log": {"device_id": "TEXT"},
+    "communication_log": {"device_id": "TEXT"},
+}
+_KEY_INDEXES = [  # (tên, bảng, cột)
+    ("ix_cases_driver_ref", "cases", "driver_ref"), ("ix_cases_trip_id", "cases", "trip_id"),
+    ("ix_cases_order_id", "cases", "order_id"), ("ix_cases_account_id", "cases", "account_id"),
+    ("ix_explanations_case_id", "explanations", "case_id"),
+    ("ix_gps_device_time", "driver_gps_ping", "device_id, created_at"),
+    ("ix_status_device_time", "driver_status_log", "device_id, from_time"),
+    ("ix_comm_device_time", "communication_log", "device_id, started_at"),
+    ("ix_comm_order", "communication_log", "order_id"),
+    ("ix_appevt_device_time", "app_event_log", "device_id, client_time"),
+    ("ix_sec_device_time", "account_security_log", "device_id, event_time"),
+    ("ix_offer_trip", "trip_offer", "trip_id"),
+    ("ix_repair_driver_time", "depot_repair_order", "driver_ref, check_in"),
+    ("ix_link_account", "account_link", "account_id"),
+]
+
+
+def _add_missing_keys() -> None:
+    from sqlalchemy import inspect, text
+
+    engine = get_engine()
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, cols in _KEY_COLUMNS.items():
+            if not insp.has_table(table):
+                continue
+            have = {c["name"] for c in insp.get_columns(table)}
+            for name, ddl in cols.items():
+                if name not in have:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+        for name, table, cols in _KEY_INDEXES:
+            if insp.has_table(table):
+                conn.execute(text(f"CREATE INDEX IF NOT EXISTS {name} ON {table} ({cols})"))
+        # Chỉ cho ca đã có trong DB cũ: importer bỏ qua ca tồn tại nên không tự tạo case_trips cho chúng.
+        # Ca mới do data_importer tạo trực tiếp. Mỗi ca ít nhất một dòng case_trips; cửa sổ mặc định = occurred_at..flagged_at
+        conn.execute(text(
+            "INSERT INTO case_trips (case_id, trip_id, order_id) "
+            "SELECT case_id, trip_id, order_id FROM cases c "
+            "WHERE NOT EXISTS (SELECT 1 FROM case_trips t WHERE t.case_id = c.case_id)"))
+        conn.execute(text(
+            "UPDATE cases SET violation_from = COALESCE(violation_from, occurred_at), "
+            "violation_to = COALESCE(violation_to, flagged_at) WHERE violation_from IS NULL OR violation_to IS NULL"))
 
 
 from backend.db.repository import CaseRepository, ChatRepository

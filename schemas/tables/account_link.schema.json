@@ -1,0 +1,148 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `account_link`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "account_id": {
+      "title": "Account Id",
+      "type": "string"
+    },
+    "related_account_id": {
+      "title": "Related Account Id",
+      "type": "string"
+    },
+    "link_type": {
+      "description": "DEVICE, IP, PAYMENT, DECLARED_RELATION, BUSINESS",
+      "title": "Link Type",
+      "type": "string"
+    },
+    "link_strength": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Link Strength"
+    },
+    "first_seen": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "First Seen"
+    },
+    "last_seen": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Seen"
+    },
+    "shared_device_ids_json": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Shared Device Ids Json"
+    },
+    "shared_ip_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Shared Ip Count"
+    },
+    "shared_instrument_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Shared Instrument Count"
+    },
+    "trips_together_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trips Together Count"
+    },
+    "trips_together_30d": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trips Together 30D"
+    },
+    "merchant_orders_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Merchant Orders Count"
+    }
+  },
+  "required": [
+    "account_id",
+    "related_account_id",
+    "link_type"
+  ],
+  "title": "AccountLinkRow",
+  "type": "object"
+}
