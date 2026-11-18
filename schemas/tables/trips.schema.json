@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TripsRow",
+  "type": "object",
+  "properties": {
+    "id": {
+      "anyOf": [
+        { "type": "integer" },
+        { "type": "null" }
+      ],
+      "default": null
+    },
+    "trip_id": {
+      "title": "Trip Id",
+      "type": "string"
+    },
+    "driver_ref": {
+      "title": "Driver Ref",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "ended_at": {
+      "anyOf": [
+        { "format": "date-time", "type": "string" },
+        { "type": "null" }
+      ],
+      "default": null,
+      "title": "Ended At"
+    },
+    "planned_dropoff_lat": {
+      "anyOf": [
+        { "type": "number" },
+        { "type": "null" }
+      ],
+      "default": null,
+      "title": "Planned Dropoff Lat"
+    },
+    "planned_dropoff_lon": {
+      "anyOf": [
+        { "type": "number" },
+        { "type": "null" }
+      ],
+      "default": null,
+      "title": "Planned Dropoff Lon"
+    },
+    "recorded_dropoff_lat": {
+      "anyOf": [
+        { "type": "number" },
+        { "type": "null" }
+      ],
+      "default": null,
+      "title": "Recorded Dropoff Lat"
+    },
+    "recorded_dropoff_lon": {
+      "anyOf": [
+        { "type": "number" },
+        { "type": "null" }
+      ],
+      "default": null,
+      "title": "Recorded Dropoff Lon"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "source_ref": {
+      "title": "Source Ref",
+      "type": "string"
+    }
+  },
+  "required": [
+    "trip_id",
+    "driver_ref",
+    "started_at",
+    "status",
+    "source_ref"
+  ],
+  "additionalProperties": false
+}

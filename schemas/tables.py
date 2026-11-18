@@ -380,6 +380,7 @@ class ExplanationsRow(BaseModel):
     submitted_at: datetime = Field(...)
     text: str = Field(...)
     reason_code: str | None = Field(None)
+    evidence_ids: list[str] | None = Field(None, description='danh sách mã bằng chứng liên kết')
 
 
 class MapContextRow(BaseModel):
@@ -445,10 +446,19 @@ class PolicyConfigRow(BaseModel):
 
     id: int | None = Field(None)
     policy_id: str = Field(...)
+    status: str = Field(...)
+    title: str = Field(...)
     version: str = Field(...)
     tenant_id: str = Field(...)
     market: str = Field(...)
     use_case_code: str | None = Field(None)
+    clause_id: str = Field(...)
+    section: str = Field(...)
+    text: str = Field(...)
+    document_ref: str | None = Field(None)
+    approved_by_ref: str | None = Field(None)
+    source_ref: str | None = Field(None)
+    synthetic: bool | None = Field(None)
     effective_from: datetime = Field(...)
     effective_to: datetime | None = Field(None)
     rule_summary: str | None = Field(None)
@@ -545,12 +555,15 @@ class TripEventRow(BaseModel):
 
     id: int | None = Field(None)
     event_id: str = Field(...)
+    case_id: str | None = Field(None, description='case_id của vụ giải trình liên quan')
     driver_ref: str = Field(...)
     trip_id: str | None = Field(None)
     customer_ref: str | None = Field(None, description='đã ẩn danh/băm')
+    source: str | None = Field(None, description='nguồn hệ thống tạo sự kiện')
+    source_ref: str | None = Field(None, description='tham chiếu nguồn gốc')
     event_type: str = Field(..., description='CANCEL, PICKUP, STOP, COMPLETE, ROUTE_CHANGE...')
     actor: Literal['DRIVER', 'CUSTOMER', 'SYSTEM'] = Field(...)
-    verification: Literal['SYSTEM_VERIFIED', 'DRIVER_ASSERTED'] | None = Field(None)
+    verification: Literal['SYSTEM_VERIFIED', 'DRIVER_ASSERTED', 'UNVERIFIED'] | None = Field(None)
     event_created_at: datetime = Field(..., description='lúc bấm trên thiết bị')
     event_received_at: datetime | None = Field(None, description='server nhận')
     event_synced_at: datetime | None = Field(None, description='đồng bộ')
@@ -652,6 +665,24 @@ class TripRouteRow(BaseModel):
     deviation_metrics_json: str | None = Field(None, description='tính sẵn: chênh lệch quãng đường, thời gian, đoạn đi vòng')
 
 
+class TripsRow(BaseModel):
+    """Dòng của bảng `trips`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = Field(None)
+    trip_id: str = Field(...)
+    driver_ref: str = Field(...)
+    started_at: datetime = Field(...)
+    ended_at: datetime | None = Field(None)
+    planned_dropoff_lat: float | None = Field(None)
+    planned_dropoff_lon: float | None = Field(None)
+    recorded_dropoff_lat: float | None = Field(None)
+    recorded_dropoff_lon: float | None = Field(None)
+    status: str = Field(...)
+    source_ref: str = Field(...)
+
+
 class UsersRow(BaseModel):
     """Dòng của bảng `users`."""
 
@@ -724,6 +755,7 @@ __all__ = [
     "TripMediaRow",
     "TripOfferRow",
     "TripRouteRow",
+    "TripsRow",
     "UsersRow",
     "VehicleRegistryRow",
 ]
