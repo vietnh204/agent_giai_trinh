@@ -1,0 +1,55 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `reviewer_decisions`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "reviewer_ref": {
+      "title": "Reviewer Ref",
+      "type": "string"
+    },
+    "decision": {
+      "title": "Decision",
+      "type": "string"
+    },
+    "comment": {
+      "title": "Comment",
+      "type": "string"
+    },
+    "decided_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Decided At"
+    }
+  },
+  "required": [
+    "case_id",
+    "reviewer_ref",
+    "decision",
+    "comment"
+  ],
+  "title": "ReviewerDecisionsRow",
+  "type": "object"
+}

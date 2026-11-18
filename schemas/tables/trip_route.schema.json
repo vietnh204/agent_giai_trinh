@@ -1,0 +1,106 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `trip_route`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "trip_id": {
+      "title": "Trip Id",
+      "type": "string"
+    },
+    "driver_ref": {
+      "title": "Driver Ref",
+      "type": "string"
+    },
+    "actual_polyline": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actual Polyline"
+    },
+    "actual_distance_m": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actual Distance M"
+    },
+    "actual_duration_sec": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actual Duration Sec"
+    },
+    "alternative_routes_json": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "nhiều tuyến hợp lý: quãng đường, thời gian, đặc điểm",
+      "title": "Alternative Routes Json"
+    },
+    "eta_series_json": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Eta Series Json"
+    },
+    "deviation_metrics_json": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "tính sẵn: chênh lệch quãng đường, thời gian, đoạn đi vòng",
+      "title": "Deviation Metrics Json"
+    }
+  },
+  "required": [
+    "trip_id",
+    "driver_ref"
+  ],
+  "title": "TripRouteRow",
+  "type": "object"
+}

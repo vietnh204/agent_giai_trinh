@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     Float,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -37,6 +38,12 @@ class CaseORM(Base):
     explanation_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     gps_availability: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
+    # Khóa nối xuống bảng phụ (nullable: ca cũ chưa có). Nhiều chuyến/đơn của một ca nằm ở case_trips.
+    violation_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    violation_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    violation_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    order_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # -> delivery_order.order_id
+    account_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # -> account_link.account_id
 
     explanations: Mapped[list["ExplanationORM"]] = relationship(
         back_populates="case", cascade="all, delete-orphan"
@@ -64,7 +71,7 @@ class ExplanationORM(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
-
+    reason_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     case: Mapped["CaseORM"] = relationship(back_populates="explanations")
 
 
@@ -164,6 +171,17 @@ class TicketORM(Base):
 
 
 
+class CaseTripORM(Base):
+    """Bảng nối case -> chuyến/đơn: một ca hành vi lặp lại (hủy chọn lọc, timeout, bot...) trải trên nhiều chuyến."""
+    __tablename__ = "case_trips"
+    __table_args__ = (UniqueConstraint("case_id", "trip_id", "order_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False, index=True)
+    trip_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    order_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+
+
 class EvidenceOcrORM(Base):
     """OCR extraction result for an evidence file — saved after OCR runs.
 
@@ -240,6 +258,7 @@ __all__ = [
     "ExplanationORM",
     "EvidenceORM",
     "EvidenceOcrORM",
+    "CaseTripORM",
     "AnalysisORM",
     "ReviewORM",
     "ReviewerDecisionORM",

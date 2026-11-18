@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `analysis_results`.",
+  "properties": {
+    "case_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Case Id"
+    },
+    "result_json": {
+      "title": "Result Json",
+      "type": "string"
+    },
+    "updated_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Updated At"
+    }
+  },
+  "required": [
+    "result_json"
+  ],
+  "title": "AnalysisResultsRow",
+  "type": "object"
+}

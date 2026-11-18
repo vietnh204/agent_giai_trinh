@@ -1,0 +1,166 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `payment_transaction`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "txn_id": {
+      "title": "Txn Id",
+      "type": "string"
+    },
+    "driver_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Driver Ref"
+    },
+    "txn_type": {
+      "description": "PAYMENT, WALLET, CASH, REFUND, BONUS, PROMO",
+      "title": "Txn Type",
+      "type": "string"
+    },
+    "amount": {
+      "title": "Amount",
+      "type": "number"
+    },
+    "currency": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Currency"
+    },
+    "status": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Status"
+    },
+    "method": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "đã băm",
+      "title": "Method"
+    },
+    "instrument_hash": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Instrument Hash"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "ref_trip_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ref Trip Id"
+    },
+    "counterpart_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "đã ẩn danh",
+      "title": "Counterpart Ref"
+    },
+    "refund_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Refund Reason"
+    },
+    "promo_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Promo Id"
+    },
+    "gateway_error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Gateway Error Code"
+    }
+  },
+  "required": [
+    "txn_id",
+    "txn_type",
+    "amount",
+    "created_at"
+  ],
+  "title": "PaymentTransactionRow",
+  "type": "object"
+}

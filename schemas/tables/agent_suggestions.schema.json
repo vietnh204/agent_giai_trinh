@@ -1,0 +1,72 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `agent_suggestions`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "suggestion_id": {
+      "title": "Suggestion Id",
+      "type": "string"
+    },
+    "ticket_id": {
+      "title": "Ticket Id",
+      "type": "string"
+    },
+    "policy_refs": {
+      "title": "Policy Refs",
+      "type": "string"
+    },
+    "suggested_flag": {
+      "title": "Suggested Flag",
+      "type": "string"
+    },
+    "confidence": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confidence"
+    },
+    "source_refs": {
+      "title": "Source Refs",
+      "type": "string"
+    },
+    "created_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created At"
+    }
+  },
+  "required": [
+    "suggestion_id",
+    "ticket_id",
+    "policy_refs",
+    "suggested_flag",
+    "source_refs"
+  ],
+  "title": "AgentSuggestionsRow",
+  "type": "object"
+}

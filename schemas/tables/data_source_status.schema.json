@@ -1,0 +1,76 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `data_source_status`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "source_table": {
+      "title": "Source Table",
+      "type": "string"
+    },
+    "driver_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "NULL = áp dụng cho cả nguồn",
+      "title": "Driver Ref"
+    },
+    "from_time": {
+      "format": "date-time",
+      "title": "From Time",
+      "type": "string"
+    },
+    "to_time": {
+      "format": "date-time",
+      "title": "To Time",
+      "type": "string"
+    },
+    "data_status": {
+      "enum": [
+        "FOUND",
+        "NO_EVENT",
+        "NOT_COLLECTED",
+        "EXPIRED",
+        "SOURCE_ERROR"
+      ],
+      "title": "Data Status",
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    }
+  },
+  "required": [
+    "source_table",
+    "from_time",
+    "to_time",
+    "data_status"
+  ],
+  "title": "DataSourceStatusRow",
+  "type": "object"
+}

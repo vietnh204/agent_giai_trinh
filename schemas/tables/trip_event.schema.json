@@ -1,0 +1,298 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `trip_event`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "event_id": {
+      "title": "Event Id",
+      "type": "string"
+    },
+    "driver_ref": {
+      "title": "Driver Ref",
+      "type": "string"
+    },
+    "trip_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trip Id"
+    },
+    "customer_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "đã ẩn danh/băm",
+      "title": "Customer Ref"
+    },
+    "event_type": {
+      "description": "CANCEL, PICKUP, STOP, COMPLETE, ROUTE_CHANGE...",
+      "title": "Event Type",
+      "type": "string"
+    },
+    "actor": {
+      "enum": [
+        "DRIVER",
+        "CUSTOMER",
+        "SYSTEM"
+      ],
+      "title": "Actor",
+      "type": "string"
+    },
+    "verification": {
+      "anyOf": [
+        {
+          "enum": [
+            "SYSTEM_VERIFIED",
+            "DRIVER_ASSERTED"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Verification"
+    },
+    "event_created_at": {
+      "description": "lúc bấm trên thiết bị",
+      "format": "date-time",
+      "title": "Event Created At",
+      "type": "string"
+    },
+    "event_received_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "server nhận",
+      "title": "Event Received At"
+    },
+    "event_synced_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "đồng bộ",
+      "title": "Event Synced At"
+    },
+    "lat": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lat"
+    },
+    "lon": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Lon"
+    },
+    "cancel_by": {
+      "anyOf": [
+        {
+          "enum": [
+            "DRIVER",
+            "CUSTOMER",
+            "SYSTEM"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cancel By"
+    },
+    "cancel_reason_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cancel Reason Code"
+    },
+    "pickup_lat": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pickup Lat"
+    },
+    "pickup_lon": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pickup Lon"
+    },
+    "pickup_address": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pickup Address"
+    },
+    "dropoff_lat": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dropoff Lat"
+    },
+    "dropoff_lon": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dropoff Lon"
+    },
+    "dropoff_address": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dropoff Address"
+    },
+    "service_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Service Type"
+    },
+    "wait_started_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Wait Started At"
+    },
+    "wait_duration_sec": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Wait Duration Sec"
+    },
+    "rating": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rating"
+    }
+  },
+  "required": [
+    "event_id",
+    "driver_ref",
+    "event_type",
+    "actor",
+    "event_created_at"
+  ],
+  "title": "TripEventRow",
+  "type": "object"
+}
