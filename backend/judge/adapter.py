@@ -40,6 +40,13 @@ from schemas.judge import (
     JudgeUnverifiedClaim,
 )
 
+from backend.judge.scan_registry import (
+    SCAN_REGISTRY,
+    ScanResult,
+    execute_scan_rule,
+    get_scan_plan,
+)
+
 logger = logging.getLogger(__name__)
 
 # Prompt template for the VLM judge. The model must return strict JSON.
@@ -254,289 +261,119 @@ class JudgeAdapter:
                         return True
         return False
 
-    def _deterministic_outcome(self, request: JudgeRequest) -> tuple[str | None, str]:
-        """Apply deterministic rules (Rules #1-#3).
+    # ── Reason-code classification (flag_reason → stable code) ────────────
 
-        Returns (outcome_or_None, reason). If outcome is None, the case is
-        ambiguous and should be deferred to the VLM.
+    REASON_KEYWORDS: dict[str, list[str]] = {
+        "APP_SYSTEM_ERROR": [
+            "lỗi ứng dụng", "app crash", "ứng dụng lỗi", "lỗi app", "đồng bộ",
+            "sai timestamp", "thời gian sai", "lỗi đồng bộ", "lỗi hệ thống",
+        ],
+        "CUSTOMER_REQUEST": [
+            "khách yêu cầu", "khách hủy", "không liên lạc", "không nghe máy",
+            "đổi điểm", "thay đổi điểm", "khách từ chối", "không nhận hàng",
+        ],
+        "DEVICE_ISSUE": [
+            "hết pin", "sập nguồn", "tiết kiệm pin", "khởi động lại", "đổi máy",
+            "thiết bị lỗi", "gps tắt", "quyền vị trí", "mock location",
+        ],
+        "ROAD_MAP_CONTEXT": [
+            "đóng đường", "tắc đường", "bản đồ sai", "điểm đón khó", "khu vực hạn chế",
+            "giao thông", "ô tắc", "tai nạn", "phân luồng",
+        ],
+        "RELATION_SHARED_NETWORK": [
+            "người quen", "dùng chung", "chung mạng", "chung thiết bị",
+            "chung ip", "thanh toán chung", "quan hệ",
+        ],
+        "POLICY_ALLOWED": [
+            "chính sách cho phép", "hợp đồng cho phép", "đa nền tảng",
+            "multi-app", "được phép", "đã duyệt",
+        ],
+        "EMERGENCY_SAFETY": [
+            "khẩn cấp", "sức khỏe", "an toàn", "sos", "cấp cứu",
+            "nguy hiểm", "đe dọa",
+        ],
+    }
+
+    @classmethod
+    def _classify_reason_code(cls, flag_reason: str) -> str:
+        """Classify free-text flag_reason into a stable reason code.
+
+        This is *classification* (mapping text to a code), not a ruling.
+        The actual scan/ruling is delegated to the registry rule for that code.
+        """
+        reason_lower = (flag_reason or "").lower()
+        for code, keywords in cls.REASON_KEYWORDS.items():
+            if any(kw in reason_lower for kw in keywords):
+                return code
+        return "OTHER_UNKNOWN"
+
+    # ── Deterministic layer: registry-based scan, no rulings ─────────────
+
+    def _deterministic_outcome(self, request: JudgeRequest) -> tuple[str | None, str]:
+        """Apply deterministic scan via the registry.
+
+        Per 20_case_vi_pham_ly_do_bang_can_quet.md: rules do NOT conclude
+        tài xế đúng/sai. They return evidence descriptors (table, field,
+        record_id, data_status, query_window) for the specialist.
+
+        Returns:
+            (outcome_or_None, reason). Outcome is always INSUFFICIENT_EVIDENCE
+            (never SUPPORTED/CONTRADICTED) — the specialist decides. None means
+            defer to VLM (ambiguous or human_review_required).
         """
         flag_reason = getattr(request, "_flag_reason", "") or ""
-        expected_type = self._expected_event_type(flag_reason)
-        contradict_type = self._find_contradict_type(flag_reason)
+        reason_code = self._classify_reason_code(flag_reason)
+        rule = get_scan_plan(reason_code)
 
-        trusted_events = [
-            e for e in (request.system_events or [])
-            if e.get("verification") == "SYSTEM_VERIFIED"
-        ]
-        has_verified = len(trusted_events) > 0
-        matching = [
-            e for e in trusted_events
-            if expected_type and e.get("type") == expected_type
-        ] if expected_type else []
-        contradicting = [
-            e for e in trusted_events
-            if contradict_type and e.get("type") == contradict_type
-        ] if contradict_type else []
+        if rule is None:
+            return (None, f"Không có rule cho lý do '{flag_reason}', chuyển cho VLM.", [])
 
-        dist = self._dropoff_km(
-            request.trip_planned_dropoff, request.trip_recorded_dropoff
-        )
-        deviated = dist is not None and dist >= 0.85
+        # Build context from the request for the scan engine.
+        context = {
+            "driver_ref": getattr(request, "_driver_ref", "") or "",
+            "case_id": request.case_id,
+            "trip_id": getattr(request, "_trip_id", "") or "",
+            "from_time": getattr(request, "_from_time", None),
+            "to_time": getattr(request, "_to_time", None),
+        }
 
-        expl_text = request.explanation_text.lower()
+        results = execute_scan_rule(rule, context)
 
-        # Build OCR text to supplement explanation
-        ocr_text_parts = []
-        for ocr in (request.ocr_results or []):
-            if ocr.get("status") == "OK":
-                for f in ocr.get("fields", []):
-                    if f.get("field") == "category" or f.get("field") == "category_value":
-                        ocr_text_parts.append(f.get("value", ""))
-        ocr_text = " ".join(ocr_text_parts).lower()
-        # OCR support/contradiction check based on explanation text (not flag_reason)
-        ocr_supporting = self._ocr_supports_explanation(request.ocr_results or [], expl_text)
-        ocr_contradicting = self._ocr_contradicts_explanation(request.ocr_results or [], expl_text)
+        # Turn scan results into JudgeFacts for the advisory suggestion.
+        facts: list[JudgeFact] = []
+        missing: list[str] = []
+        for r in results:
+            refs = [f"{r.source_table}:{r.record_id}" if r.record_id else r.source_table]
+            fact_text = (
+                f"[{r.data_status}] {r.table}.{r.field} → {r.note}"
+            )
+            facts.append(JudgeFact(text=fact_text, source_refs=refs))
+            if r.data_status in ("NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"):
+                missing.append(f"Không có dữ liệu {r.table} ({r.data_status})")
 
-        # Rule #0: no explanation AND no evidence at all → INSUFFICIENT_EVIDENCE
-        has_any_evidence = (
-            bool(request.ocr_results)
-            or bool(request.system_events)
-            or bool(request.trip_planned_dropoff)
-            or bool(request.trip_recorded_dropoff)
-        )
-        has_any_explanation = bool(expl_text.strip())
-        if not has_any_evidence and not has_any_explanation:
+        # If the rule mandates human review, never conclude here.
+        if rule.human_review_required:
+            return (
+                None,
+                f"Rule {reason_code} yêu cầu xem xét chuyên viên ({rule.group}).",
+                facts,
+            )
+
+        # If no evidence found at all, abstain.
+        if not facts or all(r.data_status in ("NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED") for r in results):
             return (
                 JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                "Không có bằng chứng và lời giải trình để đánh giá → INSUFFICIENT_EVIDENCE.",
+                "Không có bằng chứng hệ thống xác minh từ các bảng quét → INSUFFICIENT_EVIDENCE.",
+                facts,
             )
 
-        # Rule #2: no SYSTEM_VERIFIED events at all.
-        # Evaluate deterministically using explanation text + OCR evidence (not flag_reason).
-        # Only defer to VLM when the case is genuinely ambiguous.
-        if not has_verified:
-            # Nothing at all → INSUFFICIENT_EVIDENCE
-            if not has_any_explanation and not has_any_evidence:
-                return (
-                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                    "Không có sự kiện hệ thống SYSTEM_VERIFIED và không có lời giải trình → INSUFFICIENT_EVIDENCE.",
-                )
-            # Deviation with no verified events and no explanation justification → INSUFFICIENT_EVIDENCE
-            # (we can't say the driver is wrong without independent verification)
-            if deviated and not has_any_explanation:
-                return (
-                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km) nhưng không có lời giải trình và không có sự kiện hệ thống SYSTEM_VERIFIED nào để xác thực → INSUFFICIENT_EVIDENCE.",
-                )
-            # Deviation with explanation justification (breakdown etc.) → SUPPORTED
-            if deviated and has_any_explanation:
-                expl_justified = any(
-                    kw in expl_text
-                    for kw in ['hư hỏng xe', 'hỏng xe', 'xe hỏng', 'thiết bị hỏng', 'máy hết pin', 'hết pin', 'tắt ứng dụng', 'gps tắt']
-                )
-                if expl_justified:
-                    return (
-                        JudgeOutcome.SUPPORTED,
-                        f"Giải trình nêu rõ nguyên nhân ({', '.join(kw for kw in ['hư hỏng xe', 'hỏng xe', 'xe hỏng', 'thiết bị hỏng', 'máy hết pin', 'hết pin', 'tắt ứng dụng', 'gps tắt'] if kw in expl_text)}) → tài xế bị buộc phải dừng → SUPPORTED.",
-                    )
-                # Deviation with explanation but no clear justification → INSUFFICIENT_EVIDENCE
-                return (
-                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km) nhưng giải trình không nêu rõ lý do và không có sự kiện hệ thống SYSTEM_VERIFIED nào xác thực → INSUFFICIENT_EVIDENCE.",
-                )
-            # No deviation, has explanation → check OCR support
-            if ocr_supporting and not ocr_contradicting:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    "OCR xác minh lời giải trình tài xế → SUPPORTED.",
-                )
-            # No deviation, has explanation, no OCR support → check explanation keywords for customer/technical justification
-            expl_justified_no_dev = any(
-                kw in expl_text
-                for kw in ['khách từ chối', 'không nhận hàng', 'khách yêu cầu', 'khách nhờ', 'thiết bị hỏng', 'máy hết pin', 'hết pin', 'tắt ứng dụng', 'gps tắt']
-            )
-            if expl_justified_no_dev:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Giải trình nêu rõ ({', '.join(kw for kw in ['khách từ chối', 'không nhận hàng', 'khách yêu cầu', 'khách nhờ', 'thiết bị hỏng', 'máy hết pin', 'hết pin', 'tắt ứng dụng', 'gps tắt'] if kw in expl_text)}) → SUPPORTED.",
-                )
-            # No deviation, empty explanation, no verified events → INSUFFICIENT_EVIDENCE
-            # Nothing to evaluate without explanation or verified events
-            if not has_any_explanation:
-                return (
-                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                    "Không có lời giải trình và không có sự kiện hệ thống SYSTEM_VERIFIED → INSUFFICIENT_EVIDENCE.",
-                )
-            # Genuinely ambiguous: defer to VLM
-            return (None, "Có lời giải trình nhưng chưa có sự kiện SYSTEM_VERIFIED, chuyển cho VLM.")
-
-        # Rule #1: deviation > 0.85km AND no matching SYSTEM_VERIFIED event → CONTRADICTED
-        # (Only reached when has_verified is True)
-        if deviated and not matching:
-            # Check if explanation text mentions vehicle breakdown or other justification
-            if any(kw in expl_text for kw in ['hư hỏng xe', 'hỏng xe', 'xe hỏng']):
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km), giải trình nhắc đến hư hỏng xe, tài xế bị buộc phải dừng → SUPPORTED.",
-                )
-            return (
-                JudgeOutcome.CONTRADICTED,
-                f"Điểm trả lệch {dist:.2f}km (>0.85km) và không có sự kiện SYSTEM_VERIFIED nào giải thích sự lệch.",
-            )
-
-        # Depot contradiction: system-verified contradiction outweighs any match → CONTRADICTED
-        if contradicting:
-            return (
-                JudgeOutcome.CONTRADICTED,
-                f"Sự kiện hệ thống {contradicting[0].get('type','')} mâu thuẫn với yêu cầu {flag_reason}.",
-            )
-
-        # Depot ambiguity: driver claimed depot visit(s) but only partially confirmed by system.
-        # Multiple driver-asserted claims with limited system confirmation → INSUFFICIENT_EVIDENCE.
-        if expected_type == "DEPOT_VISIT_CONFIRMED" and not deviated and matching:
-            driver_claimed = [
-                e for e in (request.system_events or [])
-                if e.get("type") == "DEPOT_VISIT_CLAIMED"
-                and e.get("verification") == "DRIVER_ASSERTED"
-            ]
-            if len(driver_claimed) >= 2:
-                return (
-                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                    "Tài xế 주장 nhiều lần ghép kho/xuất kho nhưng chỉ có một phần được hệ thống xác minh → cần thêm bằng chứng.",
-                )
-
-        # ── Semantic keyword rules for deviated+matching cases ──
-        # The key discriminator: does the explanation imply going to a DIFFERENT
-        # destination (CONTRADICTED) vs just stopping/delaying along the way (SUPPORTED)?
-        # expl_text and ocr_text already built above; expl combines both
-        expl = (expl_text + " " + ocr_text).strip()
-
-        # Fallback: when explanation text is empty but we have SYSTEM_VERIFIED events,
-        # infer outcome from event type + deviation
-        if not expl_text and not ocr_text.strip() and deviated and matching:
-            event_type = matching[0].get("type", "") if matching else ""
-            if expected_type == "CUSTOMER_DESTINATION_CHANGE_CONFIRMED":
-                return (
-                    JudgeOutcome.CONTRADICTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình không có nội dung, "
-                    f"nhưng sự kiện {expected_type} cho thấy tài xế chủ ý thay đổi điểm đến.",
-                )
-            elif expected_type in EVENT_JUSTIFIED_TYPES:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km), sự kiện {expected_type} giải thích sự lệch.",
-                )
-
-        DEST_CHANGE_KEYWORDS = [
-            "địa chỉ mới", "điểm giao mới", "điểm trả mới",
-            "điều chỉnh tuyến", "chuyển tuyến", "đi đường khác",
-            "quay lại", "đưa hàng về kho", "đến trung tâm sửa chữa",
-            "đến ngay trung tâm sửa chữa", "đến nhà máy bảo trì", "xưởng", "địa điểm mới",
-        ]
-        STOP_KEYWORDS = [
-            "dừng", "nghỉ", "đợi", "chờ", "sạc", "xăng", "đỗ xe",
-            # OCR category values that indicate the driver stopped due to circumstances
-            "vehicle_breakdown",
-            "maintenance_visit",
-            "fuel_charging",
-            "weather_event",
-            "device_issue_reported",
-            "emergency",
-            "safety_security",
-        ]
-
-        if deviated and matching:
-            has_dest_change = any(kw in expl for kw in DEST_CHANGE_KEYWORDS)
-            has_stop = any(kw in expl for kw in STOP_KEYWORDS)
-
-            # Event-justified deviation → SUPPORTED (Rule #4: deviation > 0.85km
-            # but a SYSTEM_VERIFIED event explains why drop-off differs from plan).
-            # CUSTOMER_DESTINATION_CHANGE_CONFIRMED directly confirms the customer
-            # requested the destination change, supporting the driver's claim.
-            EVENT_JUSTIFIED_TYPES = {
-                "TRAFFIC_DISRUPTION_CONFIRMED",
-                "ACCIDENT_REPORTED",
-                "ROAD_CLOSURE_CONFIRMED",
-                "WEATHER_EVENT_CONFIRMED",
-                "CUSTOMER_DESTINATION_CHANGE_CONFIRMED",
-                "DISPATCH_INSTRUCTION",
-                "VEHICLE_BREAKDOWN_CONFIRMED",
-                "DRIVER_REST_CONFIRMED",
-                "EMERGENCY_DISPATCH_CONFIRMED",
-                "MAINTENANCE_VISIT_CONFIRMED",
-                "SAFETY_INCIDENT_REPORTED",
-                "DELIVERY_EXCEPTION_CONFIRMED",
-                "DEVICE_ISSUE_REPORTED",
-                "GPS_SIGNAL_LOSS_CONFIRMED",
-            }
-            event_justified = any(
-                e.get("type") in EVENT_JUSTIFIED_TYPES for e in matching
-            )
-
-            # Destination change (not justified by event) → CONTRADICTED
-            # This takes priority over stop keywords: going to a different
-            # destination is a more serious deviation than just stopping.
-            if has_dest_change and not event_justified:
-                return (
-                    JudgeOutcome.CONTRADICTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình ngụ ý thay đổi "
-                    f"điểm đến/đi đường khác ({', '.join(kw for kw in DEST_CHANGE_KEYWORDS if kw in expl)}) "
-                    "mà không có sự kiện SYSTEM_VERIFIED nào giải thích sự thay đổi điểm đến.",
-                )
-
-            # Event explains the deviation AND no explicit destination change → SUPPORTED (Rule #4)
-            if event_justified and not has_dest_change:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km), nhưng có sự kiện "
-                    f"SYSTEM_VERIFIED ({', '.join(e.get('type', '') for e in matching)}) "
-                    "giải thích tại sao điểm trả khác kế hoạch → quy tắc #4.",
-                )
-
-            # Only stopping/delaying keywords (no destination change) → SUPPORTED
-            if has_stop and not has_dest_change:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km), nhưng giải trình chỉ nhắc đến "
-                    f"dừng/đợi/nghỉ ({', '.join(kw for kw in STOP_KEYWORDS if kw in expl)}) "
-                    f"và có sự kiện SYSTEM_VERIFIED ({expected_type}) hỗ trợ → quy tắc #4.",
-                )
-
-        # Rule #3: deviation ≤ 0.85km AND matching SYSTEM_VERIFIED event → SUPPORTED
-        if not deviated and matching:
-            return (
-                JudgeOutcome.SUPPORTED,
-                f"Có sự kiện SYSTEM_VERIFIED ({expected_type}) khớp với lý do giải trình "
-                "và điểm trả trong ngưỡng cho phép.",
-            )
-
-        # OCR cross-check: if OCR strongly contradicts the driver's explanation
-        # and no SYSTEM_VERIFIED event supports it, lean toward CONTRADICTED.
-        ocr_contradicts = self._ocr_contradicts_explanation(
-            request.ocr_results or [], expl
+        # Evidence found but no conclusion — specialist decides.
+        return (
+            None,
+            f"Đã quét {len(results)} bảng theo rule {reason_code}; "
+            "chuyên viên xem xét bằng chứng và đưa ra quyết định.",
+            facts,
         )
-        ocr_supports = self._ocr_supports_explanation(
-            request.ocr_results or [], expl
-        )
-
-        if deviated and matching and not event_justified and not has_dest_change:
-            # Deviated + matching event but no clear stop/dest change keywords.
-            # Use OCR to break the tie.
-            if ocr_contradicts and not ocr_supports:
-                return (
-                    JudgeOutcome.CONTRADICTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km) và OCR bằng chứng "
-                    "mâu thuẫn với lời giải trình tài xế.",
-                )
-            if ocr_supports and not ocr_contradicts:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km) và OCR bằng chứng "
-                    "hỗ trợ lời giải trình tài xế.",
-                )
-
-        # Ambiguous: defer to VLM.
-        return (None, "Không xác định được theo quy tắc deterministic, chuyển cho VLM.")
 
 
     def _b64_image(self, file_path: Path) -> str:
@@ -729,6 +566,11 @@ class JudgeAdapter:
             request.system_events = case_data.get("events", []) or request.system_events
             request.trip_planned_dropoff = case_data.get("trip", {}).get("planned_dropoff") or request.trip_planned_dropoff
             request.trip_recorded_dropoff = case_data.get("trip", {}).get("recorded_dropoff") or request.trip_recorded_dropoff
+            # Context for registry-based scan (table/field to scan per reason code)
+            request._driver_ref = case_data.get("driver_ref", "")
+            request._trip_id = case_data.get("trip_id", "")
+            request._from_time = case_data.get("occurred_at")
+            request._to_time = case_data.get("flagged_at")
 
         # Load policy clauses via RAG retriever from database
         try:
@@ -809,30 +651,12 @@ class JudgeAdapter:
             )
 
         # ── Step 1: deterministic rules for clear-cut cases ──────────
-        det_outcome, det_reason = self._deterministic_outcome(request)
+        det_outcome, det_reason, det_facts = self._deterministic_outcome(request)
 
         if det_outcome is not None:
             # Deterministic rule gave a clear answer — use it, still build
             # structured outputs but skip the (unreliable in batch) VLM call.
-            trusted_events = [
-                e for e in (request.system_events or [])
-                if e.get("verification") == "SYSTEM_VERIFIED"
-            ]
-            dist = self._dropoff_km(
-                request.trip_planned_dropoff, request.trip_recorded_dropoff
-            )
-            facts = []
-            for e in trusted_events:
-                facts.append(JudgeFact(
-                    text=f"Sự kiện hệ thống: {e.get('type', '')}",
-                    source_refs=[e.get("source_ref", f"event:{request.case_id}")],
-                ))
-            if dist is not None:
-                facts.append(JudgeFact(
-                    text=f"Khoảng cách điểm trả thực tế so với kế hoạch: {dist:.2f}km"
-                    f" ({'ngoài ngưỡng 0.85km' if dist >= 0.85 else 'trong ngưỡng 0.85km'}).",
-                    source_refs=[f"trip:{request.case_id}"],
-                ))
+            facts = list(det_facts)
 
             image_observations = []
             for ocr in (request.ocr_results or []):

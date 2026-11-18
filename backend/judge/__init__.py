@@ -14,6 +14,14 @@ from __future__ import annotations
 
 from backend.judge.adapter import JudgeAdapter, build_judge_adapter
 from backend.judge.converter import suggestion_to_assessment
+from backend.judge.scan_registry import (
+    SCAN_REGISTRY,
+    ScanResult,
+    ScanRule,
+    ScanTarget,
+    execute_scan_rule,
+    get_scan_plan,
+)
 from schemas.judge import (
     JudgeConflict,
     JudgeFact,
@@ -30,6 +38,12 @@ __all__ = [
     "JudgeAdapter",
     "build_judge_adapter",
     "suggestion_to_assessment",
+    "SCAN_REGISTRY",
+    "ScanResult",
+    "ScanRule",
+    "ScanTarget",
+    "execute_scan_rule",
+    "get_scan_plan",
     "JudgeConflict",
     "JudgeFact",
     "JudgeImageObservation",
