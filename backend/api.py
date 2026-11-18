@@ -69,7 +69,7 @@ from backend.db.models import (
     UserORM,
 )
 from backend.db.repository import CaseRepository
-from backend.db import ticket_service
+from backend.db import ticket_service, workflow
 from backend.db.data_importer import import_synthetic_data
 from backend.judge import build_judge_adapter, suggestion_to_assessment
 from backend.loaders import CaseAssembler
@@ -870,6 +870,9 @@ async def get_evidence_file(
 class ReviewerDecisionRequest(BaseModel):
     decision: Literal["APPROVE", "REQUEST_MORE_INFO", "CONFIRM_VIOLATION"]
     comment: str = Field(..., min_length=10, max_length=2000)
+    # Chỉ dùng với REQUEST_MORE_INFO: tài xế thấy cụ thể cần bổ sung gì và hạn nộp.
+    requested_items: list[str] = Field(default_factory=list, max_length=10)
+    due_at: datetime | None = None
 
 
 @app.post("/api/cases/{case_id}/decision")
@@ -881,16 +884,50 @@ async def record_reviewer_decision(
     """Record the reviewer's call. It only sets the case status; no penalty is applied automatically."""
     _require_reviewer(user)
     _case_or_404(case_id)
-    with session_scope() as session:
-        session.add(ReviewerDecisionORM(
-            case_id=case_id,
-            reviewer_ref=user.user_ref,
-            decision=payload.decision,
-            comment=payload.comment.strip(),
-        ))
-        session.query(CaseORM).filter_by(case_id=case_id).update({"status": DECISION_STATUS[payload.decision]})
+    detail = {}
+    if payload.decision == "REQUEST_MORE_INFO":
+        detail = {"requested_items": [i.strip() for i in payload.requested_items if i.strip()],
+                  "due_at": payload.due_at.isoformat() if payload.due_at else None}
+    try:
+        with session_scope() as session:
+            case_row = session.query(CaseORM).filter_by(case_id=case_id).one()
+            workflow.transition(session, case_row, DECISION_STATUS[payload.decision], user.user_ref,
+                                note=payload.decision, detail={**detail, "comment": payload.comment.strip()})
+            session.add(ReviewerDecisionORM(
+                case_id=case_id,
+                reviewer_ref=user.user_ref,
+                decision=payload.decision,
+                comment=payload.comment.strip(),
+            ))
+    except workflow.InvalidTransition as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     _record_ticket_review(case_id, user.user_ref, payload.decision, payload.comment.strip())
     return {"case_id": case_id, "decision": payload.decision, "status": DECISION_STATUS[payload.decision]}
+
+
+@app.get("/api/cases/{case_id}/history")
+async def case_history(
+    case_id: str = PathParam(..., min_length=1),
+    user: UserORM = Depends(current_user),
+) -> dict[str, Any]:
+    """Lịch sử trạng thái (case_events) và các phiên bản giải trình của hồ sơ; tài xế chỉ xem hồ sơ của mình."""
+    target_id = "DEMO_C001" if case_id == "VIO-2026-001" else case_id
+    _check_case_access(user, target_id)
+    with session_scope() as session:
+        events = session.query(workflow.CaseEventORM).filter_by(case_id=target_id).order_by(workflow.CaseEventORM.id).all()
+        versions = session.query(ExplanationORM).filter_by(case_id=target_id).order_by(ExplanationORM.version).all()
+        return {
+            "case_id": target_id,
+            "events": [
+                {"from": e.from_status, "to": e.to_status, "actor": e.actor_ref, "note": e.note,
+                 "detail": json.loads(e.detail or "{}"), "at": e.at.isoformat()}
+                for e in events
+            ],
+            "explanations": [
+                {"explanation_id": x.explanation_id, "version": x.version, "text": x.text, "submitted_at": x.submitted_at.isoformat()}
+                for x in versions
+            ],
+        }
 
 
 @app.post("/api/cases/{case_id}/assess")
@@ -913,10 +950,14 @@ EVIDENCE_TYPES = {
     "image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp", "application/pdf": ".pdf",
 }
 EVIDENCE_MAX_BYTES = 10 * 1024 * 1024
+EVIDENCE_MAX_FILES = 5
+_MAGIC = {"image/png": b"\x89PNG", "image/jpeg": b"\xff\xd8\xff", "image/webp": b"RIFF", "application/pdf": b"%PDF"}
+_evidence_lock = threading.Lock()  # shortcut: chỉ an toàn trong 1 process; nhiều worker thì dùng unique constraint DB
 
 
 @app.post("/api/cases/{case_id}/evidence", status_code=201)
 async def upload_case_evidence(
+    response: Response,
     case_id: str = PathParam(..., min_length=1),
     file: UploadFile = File(...),
     user: UserORM = Depends(current_user),
@@ -930,17 +971,35 @@ async def upload_case_evidence(
     ext = EVIDENCE_TYPES.get(file.content_type or "")
     if ext is None:
         raise HTTPException(status_code=415, detail="Chỉ hỗ trợ ảnh PNG/JPG/WEBP hoặc PDF")
-    data = await file.read(EVIDENCE_MAX_BYTES + 1)
-    if len(data) > EVIDENCE_MAX_BYTES:
-        raise HTTPException(status_code=413, detail="Tệp vượt quá 10 MB")
+    chunks, total = [], 0
+    while chunk := await file.read(256 * 1024):  # dừng đọc ngay khi vượt giới hạn, không nạp cả tệp lớn vào RAM
+        total += len(chunk)
+        if total > EVIDENCE_MAX_BYTES:
+            raise HTTPException(status_code=413, detail="Tệp vượt quá 10 MB")
+        chunks.append(chunk)
+    data = b"".join(chunks)
+    if not data.startswith(_MAGIC[file.content_type]) :
+        raise HTTPException(status_code=415, detail="Nội dung tệp không khớp định dạng khai báo")
+    sha = hashlib.sha256(data).hexdigest()
+    with _evidence_lock:
+        # Gửi lại sau timeout/mất mạng: cùng hồ sơ + cùng nội dung → trả bản đã lưu, không tạo bản ghi mới.
+        ev_dir = assembler.evidence_loader.evidence_dir
+        for old in read_jsonl(ev_dir / "manifest.jsonl") if (ev_dir / "manifest.jsonl").exists() else []:
+            if old.get("case_id") == target_id and old.get("sha256") == sha:
+                response.status_code = 200
+                return old
+        return _store_evidence(target_id, user, file.content_type, ext, data, sha)
+
+
+def _store_evidence(target_id: str, user: UserORM, mime: str, ext: str, data: bytes, sha: str) -> dict[str, Any]:
     evidence_id = f"EV_{uuid.uuid4().hex[:12]}"
     item = {
         "evidence_id": evidence_id,
         "case_id": target_id,
         "uploader_role": user.role,
-        "mime_type": file.content_type,
+        "mime_type": mime,
         "size_bytes": len(data),
-        "sha256": hashlib.sha256(data).hexdigest(),
+        "sha256": sha,
         "storage_ref": f"{evidence_id}{ext}",
         "uploaded_at": datetime.now(timezone.utc).isoformat(),
         "claimed_captured_at": None,
@@ -1122,8 +1181,18 @@ async def submit_case_appeal(
 
     # Append a NEW explanation version to explanations.jsonl first, so OCR + judge assess what the driver just sent.
     # shortcut: no file lock, fine for a single-process demo server; use the DB when this goes multi-worker.
-    versions = [e["version"] for e in read_jsonl(assembler.data_dir / "explanations.jsonl") if e["case_id"] == target_id]
-    version = max(versions, default=0) + 1
+    case_status = _case_or_404(target_id).status
+    if case_status == "REVIEW_COMPLETED":
+        raise HTTPException(status_code=409, detail="Hồ sơ đã hoàn thành, không thể nộp thêm giải trình")
+    mine =[e for e in read_jsonl(assembler.data_dir / "explanations.jsonl") if e["case_id"] == target_id]
+    last = max(mine, key=lambda e: e["version"], default=None)
+    if case_status == "SUBMITTED" and last and last["text"] == payload.explanation and sorted(last.get("evidence_ids", [])) == sorted(payload.evidence_ids):
+        # Bấm nộp lại / client retry sau timeout: trả kết quả lần nộp trước, không tạo version mới.
+        return {
+            "success": True, "case_id": case_id, "explanation_id": last["explanation_id"], "status": "SUBMITTED",
+            "duplicate": True, "message": "Giải trình này đã được tiếp nhận trước đó.",
+        }
+    version = max((e["version"] for e in mine), default=0) + 1
     explanation_id = f"EXP_{uuid.uuid4().hex[:10]}"
     with open(assembler.data_dir / "explanations.jsonl", "a", encoding="utf-8") as f:
         f.write(json.dumps({
@@ -1140,7 +1209,8 @@ async def submit_case_appeal(
         with session_scope() as session:
             case_orm = session.query(CaseORM).filter_by(case_id=target_id).first()
             if case_orm:
-                case_orm.status = "SUBMITTED"
+                workflow.transition(session, case_orm, "SUBMITTED", user.user_ref, note="APPEAL", detail={"version": version})
+                case_orm.explanation_version = version
                 exp = ExplanationORM(
                     explanation_id=explanation_id,
                     case_id=target_id,
@@ -1254,46 +1324,37 @@ async def get_appeal_history(
     limit: int = 50,
     user: UserORM = Depends(current_user),
 ) -> dict[str, Any]:
-    """Adjudicated (REVIEW_COMPLETED) cases with their gold-label verdict from synthetic_100."""
+    """Cases finished by a reviewer (REVIEW_COMPLETED) with the reviewer's own verdict."""
     driver_ref = _scope_driver(user, driver_ref)
-    data_dir = _resolve_data_dir()
-    try:
-        cases = read_jsonl(data_dir / "cases.jsonl")
-    except Exception as exc:
-        logger.error("Could not read cases: %s", exc)
-        raise HTTPException(status_code=500, detail="Không đọc được dữ liệu hồ sơ")
-    cases = _with_db_status(cases)
-    gold_map = _gold_label_map(data_dir)
-
-    completed_cases = [
-        c for c in cases
-        if c.get("status") == "REVIEW_COMPLETED" and (not driver_ref or c.get("driver_ref") == driver_ref)
-    ]
-
+    # Lịch sử đọc thẳng từ reviewer_decisions (dòng mới nhất mỗi hồ sơ) nối với bảng cases.
+    decisions = _latest_decisions()
+    with session_scope() as session:
+        q = session.query(CaseORM).filter(CaseORM.case_id.in_(list(decisions)))
+        if driver_ref:
+            q = q.filter(CaseORM.driver_ref == driver_ref)
+        rows = {c.case_id: c for c in q.all()}
+    final = sorted(
+        (
+            (cid, d) for cid, d in decisions.items()
+            if cid in rows and d["decision"] in ("APPROVE", "CONFIRM_VIOLATION")
+        ),
+        key=lambda x: x[1]["decided_at"] or "",
+        reverse=True,
+    )[:limit]
     history_items: list[dict[str, Any]] = []
-    for c in completed_cases[:limit]:
-        gold = gold_map.get(c["case_id"], {})
-        verdict = gold.get("label", "INSUFFICIENT_EVIDENCE")
-        reasons = gold.get("reasons", [])
+    for cid, real in final:
+        c = rows[cid]
+        ok = real["decision"] == "APPROVE"
         history_items.append({
-            "case_id": c["case_id"],
-            "trip_id": c.get("trip_id", ""),
-            "driver_ref": c.get("driver_ref", ""),
-            "occurred_at": c.get("occurred_at", ""),
-            "flagged_at": c.get("flagged_at", ""),
-            "flag_reason": c.get("flag_reason", ""),
-            "verdict": verdict,
-            "verdict_label": {
-                "SUPPORTED": "Chấp thuận giải trình",
-                "INSUFFICIENT_EVIDENCE": "Yêu cầu bổ sung tài liệu",
-            }.get(verdict, "Từ chối giải trình"),
-            "decision": reasons[0] if reasons else "Chưa có kết luận thẩm định cho hồ sơ này.",
-            "stepper": [
-                {"name": "Gửi hồ sơ", "completed": True},
-                {"name": "AI đối soát", "completed": True},
-                {"name": "Chuyên viên duyệt", "completed": True},
-                {"name": "Chấp thuận", "completed": verdict == "SUPPORTED"},
-            ],
+            "case_id": cid,
+            "trip_id": c.trip_id,
+            "driver_ref": c.driver_ref,
+            "occurred_at": c.occurred_at.isoformat(),
+            "flagged_at": c.flagged_at.isoformat(),
+            "flag_reason": c.flag_reason,
+            "verdict": "SUPPORTED" if ok else "CONTRADICTED",
+            "verdict_label": "Không vi phạm" if ok else "Có vi phạm",
+            "decision": real.get("comment") or "Chuyên viên không để lại ý kiến.",
         })
 
     approved_count = sum(1 for item in history_items if item["verdict"] == "SUPPORTED")
@@ -1321,7 +1382,6 @@ async def get_driver_overview(
         logger.error("Could not read cases/trips: %s", exc)
         raise HTTPException(status_code=500, detail="Không đọc được dữ liệu hồ sơ")
     cases = _with_db_status(cases)
-    gold_map = _gold_label_map(data_dir)
 
     daily: dict[str, dict[str, Any]] = {}
 
@@ -1340,9 +1400,12 @@ async def get_driver_overview(
     for c in cases:
         _day(c["occurred_at"])["cases"] += 1
 
-    completed = [c for c in cases if c.get("status") == "REVIEW_COMPLETED"]
+    # Cùng tiêu chí với /api/history: chỉ tính hồ sơ có kết luận thật của chuyên viên.
+    decisions = _latest_decisions()
+    final = lambda c: (decisions.get(c["case_id"]) or {}).get("decision")  # noqa: E731
+    completed = [c for c in cases if c.get("status") == "REVIEW_COMPLETED" and final(c) in ("APPROVE", "CONFIRM_VIOLATION")]
     action_cases = [c for c in cases if c.get("status") in ACTION_STATUSES]
-    approved_count = sum(1 for c in completed if gold_map.get(c["case_id"], {}).get("label") == "SUPPORTED")
+    approved_count = sum(1 for c in completed if final(c) == "APPROVE")
     top = action_cases[0] if action_cases else None
 
     return {

@@ -34,6 +34,9 @@ class CitationRef(BaseModel):
     title: str | None = Field(default=None, description="Policy title")
     text: str = Field(..., description="Clause excerpt / quotation")
     source_ref: str = Field(..., description="Format: policy:{policy_id}:{version}:{clause_id}")
+    version: str | None = Field(default=None, description="Policy version the clause belongs to")
+    effective_from: str | None = Field(default=None, description="Clause effective-from (ISO)")
+    effective_to: str | None = Field(default=None, description="Clause effective-to (ISO), null = open-ended")
     score: float = Field(default=0.0, ge=0.0, description="Reranker relevance score")
 
 

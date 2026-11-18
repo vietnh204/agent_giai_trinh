@@ -17,9 +17,6 @@
 | Người quen đặt chuyến thật để ủng hộ | `account_link`, `trip_event`, `trip_route`, `payment_transaction` |
 | Khách quen thường xuyên đặt cùng tài xế vì tin tưởng | `account_link`, `trip_event`, `support_case` |
 | Các chuyến ngắn phát sinh do đặc thù khu vực như khu công nghiệp, khu dân cư, bến xe hoặc ngõ hẹp | `trip_route`, `map_context` |
-| Tài xế và khách dùng chung mạng tại gia đình, ký túc xá, quán hoặc điểm công cộng | `account_security_log`, `device_info`, `account_link` |
-| Số chuyến tăng do nhu cầu thật trong thời gian có khuyến mãi | `policy_config`, `payment_transaction`, `trip_event` |
-| Chuyến bị ghi nhận bất thường do lỗi trạng thái hoặc lỗi đồng bộ ứng dụng | `app_event_log`, `trip_event` |
 
 > **Lưu ý đối chiếu:** Trùng IP, quen biết hoặc nhiều chuyến ngắn chỉ là tín hiệu rủi ro. Bằng chứng mâu thuẫn mạnh hơn là không có di chuyển thực, tài khoản dùng chung thiết bị, dòng tiền quay lại tài xế, hoặc các chuyến chỉ vừa đủ đạt mốc thưởng.
 
@@ -34,9 +31,10 @@
 | :--- | :--- |
 | Khách yêu cầu hủy hoặc thay đổi điểm đón, điểm đến | `trip_event`, `communication_log` |
 | Điểm đón sai, không vào được hoặc thuộc khu vực hạn chế | `trip_event`, `driver_gps_ping`, `map_context` |
+| Điểm đón quá xa so với vị trí hiện tại của tài xế | `trip_offer`, `driver_gps_ping`, `policy_config` |
 | Khách không xuất hiện sau thời gian chờ quy định | `driver_gps_ping`, `trip_event`, `communication_log`, `policy_config` |
 | Xe gặp sự cố sau khi nhận chuyến | `depot_repair_order`, `support_case` |
-| Ứng dụng hiển thị sai giá, sai điểm đến hoặc sai loại dịch vụ | `trip_offer`, `trip_fare`, `app_event_log` |
+| Xe sắp hết pin hoặc nhiên liệu, không đủ để chạy hết chuyến | `trip_offer`, `driver_gps_ping`, `map_context` |
 | Chuyến được nhận nhầm do ứng dụng lag hoặc thao tác bị ghi nhận hai lần | `app_event_log`, `trip_offer` |
 | Tài xế gặp sự cố sức khỏe hoặc tình huống an toàn đột xuất | `support_case`, `driver_status_log` |
 
@@ -57,7 +55,6 @@
 | Điểm đón bị chặn, cấm dừng hoặc không thể tiếp cận | `driver_gps_ping`, `map_context` |
 | Tắc đường, tai nạn hoặc phân luồng khiến thời gian đến tăng mạnh | `map_context`, `trip_route`, `driver_gps_ping` |
 | Tài xế đã đến gần điểm đón nhưng GPS hoặc geofence ghi nhận lệch | `driver_gps_ping`, `map_context` |
-| Khách hủy ngay trước hoặc ngay khi tài xế đến | `trip_event`, `driver_gps_ping`, `trip_route` |
 
 > **Lưu ý đối chiếu:** Việc GPS đứng yên trong thời gian ngắn hoặc không có bản ghi cuộc gọi chưa đủ chứng minh tài xế ép khách hủy. Cần xem toàn bộ chuỗi di chuyển, liên lạc và sự kiện hủy.
 
@@ -71,11 +68,9 @@
 | Lý do tài xế đưa ra | Bảng cần quét |
 | :--- | :--- |
 | Điện thoại hết pin hoặc sập nguồn giữa chuyến | `device_info`, `driver_status_log`, `driver_gps_ping` |
-| Chế độ tiết kiệm pin hoặc hệ điều hành tự đóng ứng dụng chạy nền | `device_info`, `driver_gps_ping` |
 | Đi qua hầm, khu vực sóng yếu hoặc mất kết nối mạng | `map_context`, `driver_gps_ping`, `app_event_log` |
 | Ứng dụng bị crash, văng hoặc mất phiên đăng nhập | `app_event_log`, `driver_status_log`, `account_security_log` |
 | Vô tình vuốt đóng ứng dụng hoặc tắt quyền vị trí | `device_info`, `app_event_log` |
-| Sự cố nền tảng hoặc lỗi đồng bộ khiến ping không được ghi nhận | `app_event_log`, `driver_gps_ping` |
 | Đổi hoặc khởi động lại thiết bị giữa chuyến | `device_info`, `account_security_log`, `trip_event` |
 
 > **Lưu ý đối chiếu:** Ping thưa hoặc mất không chứng minh tài xế cố ý tắt. Cần xem thời điểm quyền vị trí thay đổi, dữ liệu gửi bù sau khi có mạng, sự cố nền tảng cùng thời điểm, vùng GPS kém trên tuyến và mức lặp lại giữa nhiều chuyến. Khoảng trống dữ liệu trùng đoạn khách khiếu nại chỉ là tín hiệu để chuyên viên xem xét, không phải kết luận.
@@ -91,11 +86,7 @@
 | :--- | :--- |
 | GPS trôi khi đi qua hầm, tầng hầm hoặc khu nhà cao tầng | `driver_gps_ping`, `map_context` |
 | Thiết bị cũ hoặc model thiết bị có chất lượng GPS kém | `device_info`, `driver_gps_ping` |
-| Thiết bị vừa khởi động lại nên GPS chưa ổn định | `device_info`, `driver_gps_ping` |
-| Chế độ tiết kiệm pin hoặc quyền chạy nền làm giảm tần suất lấy vị trí | `device_info`, `driver_status_log` |
-| Phiên bản hệ điều hành hoặc ứng dụng có sự cố vị trí đã được ghi nhận | `app_event_log` |
 | Mạng yếu khiến ping được gửi muộn hoặc gửi theo lô | `app_event_log`, `driver_gps_ping` (`created_at`, `received_at`) |
-| Dịch vụ định vị của thiết bị tự chuyển giữa GPS, Wi-Fi và trạm phát sóng | `driver_gps_ping`, `device_info` |
 
 * **Bảng bổ sung cần quét khi xác minh tín hiệu can thiệp:** `device_info`.
 
@@ -113,9 +104,7 @@
 | Tài xế đổi hoặc mất điện thoại | `device_info`, `account_security_log` |
 | Xác thực khuôn mặt lỗi do ánh sáng, góc chụp, khẩu trang hoặc chất lượng camera | `account_security_log` |
 | Tài khoản thuộc mô hình đội xe hoặc chia ca đã được nền tảng phê duyệt | `vehicle_registry`, `driver_status_log`, `policy_config` |
-| Tài khoản bị chiếm quyền hoặc đăng nhập trái phép | `account_security_log` |
 | Ảnh hồ sơ cũ khiến nhận dạng sai sau khi ngoại hình thay đổi | `account_security_log`, `vehicle_registry` |
-| Khách nhận nhầm tài xế do nhiều xe hoặc tài xế đứng cùng điểm đón | `driver_gps_ping`, `trip_event`, `support_case` |
 
 > **Lưu ý đối chiếu:** Lý do “người thân chạy hộ lúc tài xế ốm” giải thích hoàn cảnh nhưng không phủ nhận việc người khác sử dụng tài khoản. Nếu nền tảng không có cơ chế tài xế thay thế được phê duyệt, trường hợp này phải chuyển chuyên viên.
 
@@ -133,8 +122,6 @@
 | Khách yêu cầu ghé điểm phụ nhưng không cập nhật chuyến trên ứng dụng | `communication_log`, `trip_event`, `driver_gps_ping`, `trip_route` |
 | Bản đồ sai, thiếu đường hoặc chưa cập nhật quy định giao thông | `map_context`, `trip_route`, `app_event_log` |
 | Phân luồng, thi công hoặc có chốt chặn tạm thời | `map_context` |
-| Tránh trạm thu phí theo yêu cầu của khách | `trip_fare`, `trip_route`, `communication_log` |
-| Loại phương tiện không được phép đi theo tuyến gợi ý | `vehicle_registry`, `map_context` |
 
 > **Lưu ý đối chiếu:** Không nên so sánh với duy nhất một tuyến gợi ý. Cần xét các tuyến hợp lý theo thời điểm, loại xe, giao thông, đường cấm và yêu cầu của khách, đồng thời tính tác động thực tế tới cước và thời gian.
 
@@ -149,10 +136,7 @@
 | :--- | :--- |
 | Hai bên hiểu nhầm trong giao tiếp | `communication_log`, `support_case` |
 | Sự việc là xung đột hai chiều, khách cũng có hành vi đe dọa hoặc xúc phạm | `support_case` |
-| Tài xế phản ứng để bảo đảm an toàn trước hành vi nguy hiểm | `support_case`, `driver_gps_ping`, `trip_media` |
-| Khiếu nại không đúng chuyến hoặc nhầm tài xế | `trip_event`, `vehicle_registry`, `support_case` |
 | Có ghi âm, video hoặc dashcam cung cấp ngữ cảnh khác | `trip_media`, `support_case` |
-| Nội dung tin nhắn bị hiểu sai do lỗi dịch, viết tắt hoặc thiếu ngữ cảnh | `communication_log`, `support_case` |
 
 > **Lưu ý đối chiếu:** Áp lực, mệt mỏi hoặc làm việc nhiều giờ có thể là tình tiết để chuyên viên xem xét, nhưng không phủ nhận hành vi. Không được tự động bác khiếu nại dựa trên lịch sử khiếu nại của khách. Các vụ quấy rối, đe dọa hoặc phân biệt đối xử phải chuyển chuyên viên.
 
@@ -168,7 +152,6 @@
 | :--- | :--- |
 | Tốc độ được tính sai do GPS nhảy hoặc ping thưa | `driver_gps_ping`, `device_info` |
 | Giới hạn tốc độ đã thay đổi nhưng bản đồ chưa cập nhật | `map_context` |
-| Tình huống khẩn cấp như đưa khách đi cấp cứu hoặc tránh nguy hiểm trực tiếp | `support_case`, `driver_gps_ping` |
 | Khách khai báo sai số người hoặc phát sinh thêm hành khách tại điểm đón | `trip_event`, `communication_log`, `support_case` |
 | Sự kiện phanh gấp hoặc đánh lái là để tránh va chạm | `map_context`, `trip_media` |
 | Hồ sơ kiểm định hoặc bảo hiểm đã gia hạn nhưng hệ thống chưa đồng bộ | `vehicle_registry`, `app_event_log` |
@@ -204,12 +187,10 @@
 | Lý do tài xế đưa ra | Bảng cần quét |
 | :--- | :--- |
 | Hết ca và đang về nhà, đi ăn hoặc nghỉ | `driver_status_log`, `driver_gps_ping`, `map_context` |
-| Di chuyển phục vụ công việc hoặc nhu cầu cá nhân | `driver_gps_ping`, `trip_event`, `driver_status_log` |
+| Xe đi sạc pin hoặc đổ nhiên liệu | `driver_gps_ping`, `map_context`, `driver_status_log` |
 | Ứng dụng crash hoặc mất phiên khiến tài khoản bị chuyển offline | `app_event_log`, `account_security_log`, `driver_status_log` |
-| Ứng dụng chỉ chạy nền hoặc telemetry được gửi bù sau khi có mạng | `driver_status_log`, `driver_gps_ping`, `app_event_log` |
 | Xe đi sửa, bảo dưỡng hoặc kiểm định | `depot_repair_order`, `vehicle_registry`, `driver_gps_ping` |
 | Người khác di chuyển phương tiện khi tài xế không làm việc | `vehicle_registry`, `driver_status_log`, `support_case` |
-| Tài xế sử dụng nền tảng khác trong trường hợp hợp đồng cho phép | `policy_config`, `driver_status_log` |
 
 > **Lưu ý đối chiếu:** Tài xế di chuyển khi offline không mặc nhiên là vi phạm. Case chỉ nên được dùng như tín hiệu điều tra và phải kết hợp với chính sách, hợp đồng và bằng chứng khác.
 
@@ -222,9 +203,7 @@
 
 | Lý do tài xế đưa ra | Bảng cần quét |
 | :--- | :--- |
-| Hợp đồng hoặc chính sách tại thời điểm đó không cấm sử dụng nhiều nền tảng | `policy_config` |
 | Chuyến được nhận nhầm do độ trễ mạng hoặc ứng dụng | `app_event_log`, `trip_offer` |
-| Tài xế đang hoàn thành một hoạt động đã được chính sách cho phép | `driver_status_log`, `trip_event`, `policy_config`, `support_case` |
 | Thiết bị hết pin, khởi động lại hoặc mất kết nối sau khi nhận chuyến | `device_info`, `account_security_log` |
 | Khách yêu cầu hủy hoặc thực hiện giao dịch qua kênh hỗ trợ khác | `communication_log`, `trip_event`, `support_case` |
 | Tài xế gặp tình huống an toàn hoặc sự cố phương tiện đột xuất | `support_case`, `depot_repair_order` |
@@ -241,11 +220,11 @@
 | Lý do tài xế đưa ra | Bảng cần quét |
 | :--- | :--- |
 | Nghỉ ngắn để ăn, vệ sinh hoặc xử lý việc cá nhân | `driver_status_log`, `driver_gps_ping` |
+| Đang sạc pin hoặc đổ nhiên liệu cho xe | `driver_gps_ping`, `map_context`, `driver_status_log` |
 | Khu vực ít nhu cầu nên không nhận được offer | `trip_offer` |
 | Đang ở hàng đợi hợp lệ tại sân bay, bến xe hoặc điểm đón tập trung | `driver_status_log`, `map_context`, `trip_offer` |
 | Đang chờ khách hoặc chờ đơn đã nhận | `trip_event`, `delivery_order`, `driver_gps_ping` |
 | Quên tắt trạng thái online | `app_event_log`, `driver_status_log`, `trip_offer` |
-| Ứng dụng không tự chuyển offline sau khi mất tương tác | `app_event_log`, `policy_config` |
 
 > **Lưu ý đối chiếu:** Không kết luận chỉ vì GPS đứng yên. Cần kiểm tra tài xế có nhận offer hay không, offer có được hiển thị không, có đang ở khu vực chờ hợp lệ không và thời gian online có tạo ra lợi ích cụ thể hay không.
 
@@ -259,15 +238,12 @@
 | Lý do tài xế đưa ra | Bảng cần quét |
 | :--- | :--- |
 | Tài xế thao tác nhanh theo thói quen | `trip_offer` |
-| Tài xế sử dụng tính năng trợ năng hợp lệ nhưng không tự động bấm nhận | `device_info`, `app_event_log`, `policy_config` |
 | Tính năng auto-accept do chính nền tảng cung cấp và được bật hợp lệ | `policy_config`, `app_event_log` |
-| Offer hiển thị sớm trên thiết bị nhưng thời gian server được ghi nhận muộn hoặc sai | `trip_offer`, `app_event_log` |
-| Có người hỗ trợ thao tác trên thiết bị trong mô hình đội xe được cho phép | `vehicle_registry`, `driver_status_log`, `device_info`, `policy_config` |
-| Sự kiện nhận chuyến bị ghi trùng hoặc sai timestamp | `trip_offer`, `app_event_log` |
+| Cài ứng dụng hỗ trợ (tự nhận chuyến, chia màn hình, trợ năng) mà không biết là bị cấm | `device_info`, `policy_config` |
 
 * **Bảng bổ sung cần quét:** `device_info`.
 
-> **Lưu ý đối chiếu:** Không kết luận từ một lần nhận nhanh. Cần đánh giá phân phối của nhiều sự kiện, độ biến thiên thời gian phản hồi và trạng thái thiết bị. Tính năng trợ năng tự động bấm nhận vẫn có thể vi phạm nếu chính sách cấm automation.
+> **Lưu ý đối chiếu:** Không kết luận từ một lần nhận nhanh. Cần đánh giá phân phối của nhiều sự kiện, độ biến thiên thời gian phản hồi và trạng thái thiết bị. Tính năng trợ năng tự động bấm nhận vẫn có thể vi phạm nếu chính sách cấm automation. Lý do “không biết bị cấm” không phủ nhận hành vi; cần kiểm tra tài xế đã được thông báo và đã xác nhận quy định chưa (`acknowledged_at`, `notification_read_at` trong `policy_config`).
 
 ---
 
@@ -283,7 +259,6 @@
 | Tài xế chờ ở cổng, đầu ngõ hoặc vị trí gần nhất có thể tiếp cận | `map_context`, `driver_gps_ping`, `communication_log` |
 | Tài xế bấm nhầm do thao tác vội | `app_event_log` |
 | Mất mạng nên sự kiện được tạo trên thiết bị nhưng đồng bộ lên server muộn | `app_event_log` |
-| Ứng dụng lag hoặc gửi lặp sự kiện | `app_event_log` |
 | Khách xuống sớm hơn điểm đích đã ghim | `driver_gps_ping`, `trip_route`, `trip_event`, `communication_log` |
 
 > **Lưu ý đối chiếu:** Phải phân biệt rõ `event_created_at`, `event_received_at` và `event_synced_at`. Server nhận sự kiện muộn không đồng nghĩa tài xế bấm sai thời điểm.
@@ -300,9 +275,6 @@
 | Xe chính đang sửa hoặc bảo dưỡng | `depot_repair_order`, `vehicle_registry` |
 | Tài xế đã gửi yêu cầu đổi xe nhưng hệ thống chưa hoàn tất cập nhật | `vehicle_registry` |
 | Xe thay thế đã được phê duyệt tạm thời | `vehicle_registry` |
-| Tài xế thuê xe thay thế theo chương trình được nền tảng chấp thuận | `vehicle_registry` |
-| Khách nhìn nhầm xe trong khu vực có nhiều phương tiện giống nhau | `support_case`, `driver_gps_ping`, `trip_event`, `trip_media` |
-| Hồ sơ xe đã được duyệt nhưng dữ liệu hiển thị cho khách chưa đồng bộ | `vehicle_registry`, `app_event_log` |
 
 > **Lưu ý đối chiếu:** Lý do “xe chính đang sửa”, “xe của người thân” hoặc “đang chờ duyệt” không tự động làm phương tiện thay thế hợp lệ. Cần có phê duyệt tạm thời hoặc quy định cho phép tại thời điểm thực hiện chuyến.
 
@@ -318,10 +290,7 @@
 | Xe thực sự bị bẩn hoặc hư hỏng trong chuyến | `trip_media`, `support_case` |
 | Tài xế đã vệ sinh hoặc sửa chữa tại cơ sở ngoài hệ thống | `vehicle_registry`, `support_case`, `trip_media` |
 | Khách chưa trả hoặc trả thiếu tiền mặt | `payment_transaction`, `trip_fare`, `support_case` |
-| Ảnh giống nhau do chụp cùng một vị trí hoặc hệ thống tải lại ảnh cũ | `trip_media`, `app_event_log` |
-| Tài xế chọn nhầm khách hoặc nhầm chuyến khi gửi yêu cầu | `trip_event`, `support_case` |
 | Cổng thanh toán hoặc ứng dụng ghi nhận sai trạng thái | `payment_transaction`, `app_event_log` |
-| Có sự cố an toàn thực tế | `support_case`, `trip_media` |
 
 > **Lưu ý đối chiếu:** Tỷ lệ khiếu nại cao không tự động chứng minh gian dối. Nên dùng `hash` và `perceptual hash` để phát hiện ảnh tái sử dụng, đồng thời kiểm tra thời điểm tải, metadata và liên kết với đúng chuyến. Nếu cơ sở ngoài hệ thống không xác minh được, trả kết quả *“cần xác minh thủ công”*.
 
@@ -336,11 +305,8 @@
 | :--- | :--- |
 | Đang điều khiển phương tiện nên không thể thao tác an toàn | `driver_gps_ping`, `trip_offer`, `driver_status_log` |
 | Thiết bị không nhận được thông báo | `trip_offer` (`sent`, `delivered`, `displayed`), `device_info`, `app_event_log` |
-| Offer được gửi nhưng ứng dụng không hiển thị | `trip_offer`, `app_event_log` |
 | Mạng yếu hoặc mất kết nối | `app_event_log`, `driver_status_log`, `trip_offer` |
-| Ứng dụng ở background, hệ điều hành chặn thông báo hoặc tiết kiệm pin | `driver_status_log`, `device_info` |
 | Tài xế đang xử lý chuyến hoặc nhiệm vụ khác | `trip_event`, `delivery_order`, `driver_status_log`, `trip_offer` |
-| Offer bị thu hồi hoặc hết hạn sớm hơn thời gian hiển thị | `trip_offer`, `app_event_log` |
 
 > **Lưu ý đối chiếu:** Cờ `notification_sent = true` chưa chứng minh tài xế đã nhìn thấy offer. Cần kiểm tra trạng thái gửi, nhận, hiển thị, heartbeat và thời lượng offer thực tế.
 
@@ -355,11 +321,7 @@
 | :--- | :--- |
 | Các bên có quan hệ thật nhưng giao dịch vẫn có hoạt động và thanh toán hợp lệ | `account_link`, `trip_event`, `payment_transaction` |
 | Tài xế hoạt động cố định trong khu vực nên thường gặp cùng khách hoặc quán | `delivery_order` |
-| Hệ thống phân phối thường xuyên tài xế cho cùng quán do vị trí và thời gian hoạt động | `trip_offer`, `account_link`, `driver_gps_ping` |
-| Khuyến mãi tạo ra hành vi giống nhau giữa nhiều người dùng hợp lệ | `policy_config`, `payment_transaction` |
 | Hoàn tiền hợp lệ do quán giao thiếu, sai hoặc hủy đơn | `payment_transaction`, `delivery_order` |
-| Các tài khoản dùng chung mạng tại gia đình, quán hoặc khu công cộng | `account_security_log`, `device_info` |
-| Dòng tiền trùng do sử dụng phương thức thanh toán của hộ gia đình hoặc doanh nghiệp | `payment_transaction`, `account_link` |
 
 > **Lưu ý đối chiếu:** Quen biết không loại trừ khả năng thông đồng, nhưng cũng không phải bằng chứng vi phạm. Cần kết hợp đồ thị liên kết với dòng tiền, hành trình thực tế, chuỗi hoàn tiền, khuyến mãi và bằng chứng hoàn thành dịch vụ.
 
@@ -375,9 +337,7 @@
 | Liên hệ để trả lại tài sản khách bỏ quên | `support_case`, `communication_log`, `trip_event` |
 | Khách chủ động liên hệ lại trước | `communication_log`, `support_case` |
 | Chuyến hoặc giao dịch chưa hoàn tất, cần xác nhận điểm đón, điểm trả hoặc thanh toán | `trip_event`, `delivery_order`, `communication_log` |
-| Cuộc gọi được thực hiện trong thời hạn masked call và đúng mục đích chuyến đi | `communication_log`, `policy_config`, `trip_event` |
 | Hai bên đã quen biết trước chuyến đi | `account_link`, `support_case` |
-| Hệ thống chuyển tiếp hoặc hiển thị lại cuộc gọi cũ khiến khách hiểu nhầm thời điểm liên hệ | `communication_log`, `app_event_log` |
 
 > **Lưu ý đối chiếu:** Việc khách chủ động liên hệ không cho phép tài xế tiếp tục liên hệ nhiều lần hoặc dùng thông tin cho mục đích khác. Nền tảng thường chỉ có thể xác minh đầy đủ các kênh liên lạc do mình quản lý. Các vụ quấy rối, đe dọa hoặc sử dụng dữ liệu sai mục đích phải chuyển chuyên viên.
 
@@ -588,25 +548,25 @@
 
 ## Mã lý do (Reason codes) cho rule-based
 
-> **Cách gom nhóm:** 20 case ở trên có tổng cộng **131 lý do** (mỗi case 6-7 lý do). Các lý do giống nhau giữa nhiều case được gom thành 10 nhóm, mỗi nhóm một mã. Rule viết theo **mã lý do**, không viết theo case; case chỉ truyền tham số (`driver_id`, `trip_id`/`order_id`, cửa sổ thời gian). Cách gom là phân loại thủ công, cần rà lại khi ánh xạ sang schema và chính sách thực tế.
+> **Cách gom nhóm:** Sau khi rà soát và chỉ giữ các lý do tài xế thực sự hay đưa ra, 20 case ở trên còn **91 lý do** (mỗi case 3-8 lý do). Các lý do giống nhau giữa nhiều case được gom thành 10 nhóm, mỗi nhóm một mã. Rule viết theo **mã lý do**, không viết theo case; case chỉ truyền tham số (`driver_id`, `trip_id`/`order_id`, cửa sổ thời gian). Cách gom là phân loại thủ công, cần rà lại khi ánh xạ sang schema và chính sách thực tế.
 
 | # | Mã lý do | Nhóm | Số lý do | Số case | Bảng quét | Rule kiểm tra |
 | :-: | :--- | :--- | :-: | :-: | :--- | :--- |
-| 1 | `APP_SYSTEM_ERROR` | Lỗi app, hệ thống, đồng bộ, sai timestamp | 21 | 15 | `app_event_log`, `trip_offer`, `trip_event` | **Hỗ trợ:** có incident hoặc lỗi API trùng cửa sổ thời gian và phạm vi ảnh hưởng gồm tài xế này; hoặc `created_at` khác xa `received_at`/`synced_at`. **Mâu thuẫn:** không có sự cố; offer đã `displayed`. |
-| 2 | `CUSTOMER_REQUEST` | Khách yêu cầu, đổi điểm, hủy, không liên lạc được | 21 | 10 | `communication_log`, `trip_event`, `support_case` | **Hỗ trợ:** có chat hoặc cuộc gọi trước sự kiện; `trip_event` ghi đổi điểm hoặc `cancel_by` là khách. **Mâu thuẫn:** không có liên lạc; chính tài xế đề nghị hủy. |
-| 3 | `DEVICE_ISSUE` | Thiết bị: hết pin, tiết kiệm pin, khởi động lại, đổi máy | 11 | 5 | `device_info`, `driver_status_log`, `driver_gps_ping` | **Hỗ trợ:** pin tụt sát 0 trước khoảng trống GPS; `last_boot_at` sau khoảng trống; có đổi thiết bị. **Mâu thuẫn:** pin còn cao; quyền vị trí bị tắt thủ công. |
-| 4 | `VEHICLE_FLEET` | Xe sửa, xe thay thế, mô hình đội xe | 11 | 7 | `vehicle_registry`, `depot_repair_order` | **Hỗ trợ:** phiếu sửa hoặc phê duyệt tạm thời có trước sự kiện; GPS gần xưởng. **Mâu thuẫn:** phiếu tạo sau sự kiện (ghi bù); không có phê duyệt; xưởng không tồn tại. |
-| 5 | `ROAD_MAP_CONTEXT` | Đường cấm, tắc, bản đồ sai, điểm đón khó vào | 10 | 7 | `map_context`, `driver_gps_ping`, `trip_route` | **Hỗ trợ:** `map_context` có cấm đường, sự cố hoặc giao thông nặng, hiệu lực và vị trí khớp lộ trình. **Mâu thuẫn:** có tuyến thay thế hợp lý; không có hạn chế nào. |
-| 6 | `RELATION_SHARED_NETWORK` | Quen biết thật, dùng chung mạng hoặc thanh toán | 9 | 3 | `account_link`, `account_security_log`, `device_info`, `payment_transaction` | Chỉ là bối cảnh, không chứng minh gì. Trả về mức liên kết, số chuyến chung, dòng tiền quay lại; **luôn chuyển chuyên viên**. |
-| 7 | `POLICY_ALLOWED` | Chính sách, hợp đồng, khuyến mãi cho phép | 8 | 6 | `policy_config` | **Hỗ trợ:** chính sách có hiệu lực tại thời điểm sự kiện (`effective_from/to`) và cho phép hành vi (`allow_multi_app`, `contract_type`). **Mâu thuẫn:** chính sách cấm hoặc chưa hiệu lực. |
-| 8 | `EMERGENCY_SAFETY` | Khẩn cấp, sức khỏe, an toàn | 6 | 5 | `support_case`, `driver_gps_ping`, `trip_media` | Chỉ ghi nhận có hay không hồ sơ SOS, sự cố hoặc bằng chứng gần thời điểm đó. Không phủ nhận hành vi; **luôn chuyển chuyên viên**. |
-| 9 | `MISIDENTIFICATION` | Nhầm lẫn, hiểu nhầm (nhầm xe, nhầm chuyến, dịch sai) | 6 | 4 | `trip_event`, `vehicle_registry`, `support_case`, `trip_media`, `communication_log` | **Hỗ trợ:** khiếu nại gắn sai `trip_id`; biển số, màu xe không khớp hồ sơ. **Mâu thuẫn:** dữ liệu chuyến khớp với khiếu nại. |
-| 10 | `DRIVER_BUSY_OFF_DUTY` | Đang bận, nghỉ ngắn, hết ca | 6 | 3 | `driver_status_log`, `driver_gps_ping`, `trip_event`, `delivery_order` | **Hỗ trợ:** `status` và `status_source` khớp lời khai (hết ca, đang chờ khách hoặc đơn); GPS phù hợp. **Mâu thuẫn:** đang online, có offer hiển thị mà không phản hồi. |
+| 1 | `CUSTOMER_REQUEST` | Khách yêu cầu, đổi điểm, hủy, không liên lạc được, không xuất hiện, nhận hộ | 18 | 8 | `communication_log`, `trip_event`, `support_case`, `delivery_order` | **Hỗ trợ:** có chat hoặc cuộc gọi trước sự kiện; `trip_event` ghi đổi điểm hoặc `cancel_by` là khách. **Mâu thuẫn:** không có liên lạc; chính tài xế đề nghị hủy. |
+| 2 | `ROAD_MAP_CONTEXT` | Đường cấm, tắc, phân luồng, bản đồ sai, điểm đón khó vào | 10 | 7 | `map_context`, `driver_gps_ping`, `trip_route` | **Hỗ trợ:** `map_context` có cấm đường, sự cố hoặc giao thông nặng, hiệu lực và vị trí khớp lộ trình. **Mâu thuẫn:** có tuyến thay thế hợp lý; không có hạn chế nào. |
+| 3 | `VEHICLE_FLEET` | Xe sửa, xe sự cố, xe sắp hết pin hoặc nhiên liệu, xe thay thế, kiểm định, mô hình đội xe | 10 | 6 | `vehicle_registry`, `depot_repair_order`, `driver_gps_ping`, `map_context` | **Hỗ trợ:** phiếu sửa hoặc phê duyệt tạm thời có trước sự kiện; GPS gần xưởng; với lý do hết pin hoặc nhiên liệu, GPS sau sự kiện đi thẳng tới trạm sạc hoặc cây xăng (POI trong `map_context`). **Mâu thuẫn:** phiếu tạo sau sự kiện (ghi bù); không có phê duyệt; xưởng không tồn tại; sau khi hủy tài xế vẫn tiếp tục nhận chuyến khác. |
+| 4 | `DRIVER_BUSY_OFF_DUTY` | Đang lái, đang bận chuyến khác, nghỉ ngắn, hết ca, đi sạc hoặc đổ nhiên liệu, chờ hợp lệ, ít khách | 9 | 3 | `driver_status_log`, `driver_gps_ping`, `trip_event`, `delivery_order`, `trip_offer`, `map_context` | **Hỗ trợ:** `status` và `status_source` khớp lời khai (hết ca, đang chờ khách hoặc đơn, đang ở hàng đợi); GPS dừng tại vị trí phù hợp (trạm sạc, cây xăng, quán ăn, khu chờ); không có offer được hiển thị. **Mâu thuẫn:** đang online, có offer hiển thị mà không phản hồi; GPS không có điểm dừng tương ứng. |
+| 5 | `APP_SYSTEM_ERROR` | Lỗi app: crash, lag, nhận nhầm, không đồng bộ, không nhận thông báo, cổng thanh toán | 8 | 8 | `app_event_log`, `trip_offer`, `trip_event`, `payment_transaction` | **Hỗ trợ:** có incident hoặc lỗi API trùng cửa sổ thời gian và phạm vi ảnh hưởng gồm tài xế này; hoặc `created_at` khác xa `received_at`/`synced_at`. **Mâu thuẫn:** không có sự cố; offer đã `displayed`. |
+| 6 | `DEVICE_ISSUE` | Thiết bị: hết pin, khởi động lại, đổi máy, máy cũ | 5 | 4 | `device_info`, `driver_status_log`, `driver_gps_ping` | **Hỗ trợ:** pin tụt sát 0 trước khoảng trống GPS; `last_boot_at` sau khoảng trống; có đổi thiết bị. **Mâu thuẫn:** pin còn cao; quyền vị trí bị tắt thủ công. |
+| 7 | `RELATION_SHARED_NETWORK` | Quen biết thật, khách quen, hoạt động cố định một khu vực | 5 | 3 | `account_link`, `account_security_log`, `device_info`, `payment_transaction` | Chỉ là bối cảnh, không chứng minh gì. Trả về mức liên kết, số chuyến chung, dòng tiền quay lại; **luôn chuyển chuyên viên**. |
+| 8 | `GPS_INACCURATE` | GPS lệch, trôi hoặc nhảy tại điểm đón, điểm trả hoặc khi tính tốc độ | 4 | 4 | `driver_gps_ping`, `map_context`, `device_info` | **Hỗ trợ:** `accuracy_m` lớn hoặc `provider` không phải GPS tại thời điểm sự kiện; vị trí nằm trong `gps_quality_zone`; tọa độ nhảy rồi quay lại chuỗi bình thường. **Mâu thuẫn:** `accuracy_m` tốt, chuỗi ping liên tục và nhất quán ở vị trí bị nghi; có `is_mock_flag`. |
+| 9 | `DRIVER_ACTION` | Thao tác của tài xế: bấm nhầm, vô tình tắt app, quên tắt online, thao tác nhanh | 4 | 4 | `app_event_log`, `trip_offer`, `driver_status_log` | **Hỗ trợ:** thao tác đơn lẻ và được sửa ngay sau đó; không lặp lại nhiều lần trong 30 ngày. **Mâu thuẫn:** cùng loại thao tác lặp lại thường xuyên; với lý do thao tác nhanh, `response_time_ms` quá ngắn và quá đồng đều qua nhiều offer. |
+| 10 | `EMERGENCY_SAFETY` | Khẩn cấp, sức khỏe, an toàn, tránh va chạm | 3 | 3 | `support_case`, `driver_gps_ping`, `trip_media` | Chỉ ghi nhận có hay không hồ sơ SOS, sự cố hoặc bằng chứng gần thời điểm đó. Không phủ nhận hành vi; **luôn chuyển chuyên viên**. |
 
-Ngoài 10 mã trên, thêm `OTHER_UNKNOWN` cho lý do chưa phân loại được. Các nhóm nhỏ (GPS sai, mạng yếu, thao tác nhầm hoặc quên, xác thực khuôn mặt; tổng 15 lý do) để làm sau và tạm chuyển chuyên viên.
+Ngoài 10 mã trên, thêm `OTHER_UNKNOWN` cho lý do chưa phân loại được. Các nhóm nhỏ chưa có mã riêng (mạng yếu: 3, xác thực khuôn mặt: 2, tranh chấp hoặc bằng chứng với khách: 2, lỗi từ quán: 2, phí hoặc bồi thường: 2, tính năng hoặc chính sách nền tảng như auto-accept và ứng dụng hỗ trợ: 2, hiểu nhầm trong giao tiếp: 1, điểm đón quá xa: 1; tổng 15 lý do) để làm sau và tạm chuyển chuyên viên.
 
 
 * Một lời giải trình có thể gồm nhiều mã; chạy rule từng mã và trả kết quả riêng cho từng mã.
 * Bước phân loại lời giải trình thành mã do LLM thực hiện, với danh sách mã cố định kèm ví dụ cho từng mã. Bước kiểm tra bằng dữ liệu do rule thuần thực hiện.
 * Rule không kết luận tài xế đúng hay sai. Mỗi kết quả trả về kèm `record_id`, `source_table`, `query_window` và `data_status` để chuyên viên truy ngược và quyết định.
-* Thứ tự triển khai MVP đề xuất: `APP_SYSTEM_ERROR`, `CUSTOMER_REQUEST`, `DEVICE_ISSUE`, `ROAD_MAP_CONTEXT`. Các mã còn lại có thể trả `HUMAN_REVIEW` trong giai đoạn đầu.
+* Thứ tự triển khai MVP đề xuất: `CUSTOMER_REQUEST`, `ROAD_MAP_CONTEXT`, `VEHICLE_FLEET`, `APP_SYSTEM_ERROR` (4 mã này phủ 46/91 lý do). Các mã còn lại có thể trả `HUMAN_REVIEW` trong giai đoạn đầu.

@@ -6,6 +6,7 @@ so other-tenant / expired clauses never surface as evidence.
 from __future__ import annotations
 
 import time
+from datetime import datetime
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,8 @@ class RetrievedClause:
     text: str
     source_ref: str
     score: float | None = None
+    effective_from: str | None = None
+    effective_to: str | None = None
 
 
 class PolicyRetriever:
@@ -56,6 +59,8 @@ class PolicyRetriever:
         case: dict,
         query: str | None = None,
         top_k: int | None = None,
+        as_of: datetime | None = None,
+        policy_version: str | None = None,
     ) -> list[RetrievedClause]:
         """Return applicable clauses, optionally reranked by relevance to ``query``."""
         trace = trace_workflow(
@@ -83,7 +88,7 @@ class PolicyRetriever:
 
         t0 = time.time()
         policies = self.loader.load_applicable(
-            case, query=query or "", data_dir=self.data_dir
+            case, query=query or "", data_dir=self.data_dir, as_of=as_of, policy_version=policy_version
         )
         duration_ms = (time.time() - t0) * 1000
 
@@ -133,6 +138,8 @@ class PolicyRetriever:
                     text=p.get("text", ""),
                     source_ref=p.get("source_ref", ""),
                     score=None,
+                    effective_from=p.get("effective_from"),
+                    effective_to=p.get("effective_to"),
                 )
             )
 

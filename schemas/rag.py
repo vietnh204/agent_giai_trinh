@@ -44,6 +44,7 @@ class RetrievalFilter(BaseModel):
     use_case_code: str
     target_time: datetime | None = None
     status: str = "APPROVED"
+    policy_version: str | None = None  # ghim một version; None = version mới nhất đang hiệu lực của từng policy
 
 
 class ScoredChunk(BaseModel):

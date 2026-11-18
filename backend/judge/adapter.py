@@ -21,7 +21,7 @@ from typing import Any
 
 from backend.config import get_settings
 from backend.db import session_scope
-from backend.db.models import CaseORM, EvidenceOcrORM, ExplanationORM
+from backend.db.models import CaseORM, EvidenceOcrORM, EvidenceORM, ExplanationORM
 from backend.loaders import CaseAssembler
 from backend.ocr import OCRResult
 from backend.rag import PolicyRetriever
@@ -284,9 +284,19 @@ class JudgeAdapter:
             "người quen", "dùng chung", "chung mạng", "chung thiết bị",
             "chung ip", "thanh toán chung", "quan hệ",
         ],
-        "POLICY_ALLOWED": [
-            "chính sách cho phép", "hợp đồng cho phép", "đa nền tảng",
-            "multi-app", "được phép", "đã duyệt",
+        "VEHICLE_FLEET": [
+            "xe hỏng", "hư hỏng xe", "sửa xe", "bảo dưỡng", "sự cố xe", "hết nhiên liệu",
+            "hết xăng", "xe thay thế", "kiểm định", "đội xe",
+        ],
+        "DRIVER_BUSY_OFF_DUTY": [
+            "hết ca", "nghỉ ngắn", "đang bận", "đi sạc", "đổ xăng", "đổ nhiên liệu",
+            "hàng đợi", "ít khách",
+        ],
+        "GPS_INACCURATE": [
+            "gps lệch", "gps trôi", "gps nhảy", "tọa độ nhảy", "sai vị trí gps", "tốc độ sai",
+        ],
+        "DRIVER_ACTION": [
+            "bấm nhầm", "vô tình tắt", "quên tắt", "thao tác nhanh", "vuốt đóng",
         ],
         "EMERGENCY_SAFETY": [
             "khẩn cấp", "sức khỏe", "an toàn", "sos", "cấp cứu",

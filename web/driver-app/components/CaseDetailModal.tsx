@@ -47,6 +47,29 @@ export const VERIFICATION: Record<string, { label: string; className: string }> 
   UNVERIFIED: { label: "Chưa xác minh", className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 
+export const EVENT_TYPE: Record<string, string> = {
+  ACCIDENT_REPORTED: "Báo cáo tai nạn",
+  CUSTOMER_DENIED_DESTINATION_CHANGE: "Khách hàng phủ nhận đổi điểm đến",
+  CUSTOMER_DESTINATION_CHANGE_CONFIRMED: "Khách hàng xác nhận đổi điểm đến",
+  DELIVERY_EXCEPTION_CONFIRMED: "Xác nhận ngoại lệ giao hàng",
+  DEPOT_VISIT_CLAIMED: "Tài xế khai ghé kho",
+  DEPOT_VISIT_CONFIRMED: "Xác nhận ghé kho",
+  DEPOT_VISIT_NOT_DETECTED: "Không ghi nhận ghé kho",
+  DEVICE_ISSUE_REPORTED: "Báo lỗi thiết bị",
+  DISPATCH_INSTRUCTION: "Chỉ thị điều phối",
+  DRIVER_REST_CONFIRMED: "Xác nhận tài xế nghỉ",
+  EMERGENCY_DISPATCH_CONFIRMED: "Xác nhận điều phối khẩn cấp",
+  FUEL_PURCHASE_CONFIRMED: "Xác nhận đổ nhiên liệu",
+  GPS_SIGNAL_LOSS_CONFIRMED: "Xác nhận mất tín hiệu GPS",
+  MAINTENANCE_VISIT_CONFIRMED: "Xác nhận vào xưởng bảo trì",
+  ROAD_CLOSURE_CONFIRMED: "Xác nhận đường bị cấm/đóng",
+  SAFETY_INCIDENT_REPORTED: "Báo cáo sự cố an toàn",
+  TRAFFIC_DISRUPTION_CONFIRMED: "Xác nhận sự cố giao thông",
+  VEHICLE_BREAKDOWN_CONFIRMED: "Xác nhận xe hỏng",
+  WAREHOUSE_OPERATION_CONFIRMED: "Xác nhận thao tác tại kho",
+  WEATHER_EVENT_CONFIRMED: "Xác nhận thời tiết xấu",
+};
+
 export const distanceKm = (a: LatLon, b: LatLon) => {
   const rad = Math.PI / 180;
   const h =
@@ -268,7 +291,7 @@ export default function CaseDetailModal({ caseId, statusBadge, status, evidenceN
                       return (
                         <li key={e.event_id} className="flex flex-wrap items-center gap-2 text-xs rounded-lg border border-slate-100 px-3 py-1.5">
                           <span className="font-mono text-slate-600">{formatDateTime(e.occurred_at)}</span>
-                          <span className="font-bold text-slate-800">{e.type}</span>
+                          <span className="font-bold text-slate-800" title={e.type}>{EVENT_TYPE[e.type] ?? e.type}</span>
                           <span className="text-slate-600">· {e.source}</span>
                           <span className={`ml-auto px-2 py-0.5 rounded-full border font-semibold ${v.className}`}>{v.label}</span>
                         </li>

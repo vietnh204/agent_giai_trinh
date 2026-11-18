@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { formatDate } from "@/lib/types";
 
 interface HistoryItem {
@@ -12,7 +12,6 @@ interface HistoryItem {
   verdict: string;
   verdict_label: string;
   decision: string;
-  stepper: Array<{ name: string; completed: boolean }>;
 }
 
 export default function HistoryView() {
@@ -134,39 +133,8 @@ export default function HistoryView() {
               </div>
             </div>
 
-            {/* Stepper Workflow */}
-            <div className="py-2 overflow-x-auto">
-              <div className="flex items-center justify-between text-xs font-semibold text-slate-600 min-w-[500px]">
-                {item.stepper.map((step, idx) => (
-                  <React.Fragment key={idx}>
-                    <div
-                      className={`flex items-center gap-1.5 ${
-                        step.completed ? "text-emerald-700" : "text-slate-400"
-                      }`}
-                    >
-                      <span
-                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
-                          step.completed ? "bg-emerald-600 text-white" : "bg-slate-200 text-slate-500"
-                        }`}
-                      >
-                        {step.completed ? "✓" : idx + 1}
-                      </span>
-                      <span>{step.name}</span>
-                    </div>
-                    {idx < item.stepper.length - 1 && (
-                      <div
-                        className={`flex-1 h-0.5 mx-2 ${
-                          step.completed ? "bg-emerald-400" : "bg-slate-200"
-                        }`}
-                      ></div>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-            </div>
-
             <div className="p-3 bg-slate-50 rounded-xl text-xs space-y-1 border border-slate-100">
-              <span className="font-bold text-slate-800">Quyết định của Hội đồng Thẩm duyệt:</span>
+              <span className="font-bold text-slate-800">Kết luận cuối cùng của chuyên viên thẩm định:</span>
               <p className="text-slate-600 leading-relaxed">{item.decision}</p>
             </div>
           </div>

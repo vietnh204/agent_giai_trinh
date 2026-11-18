@@ -195,7 +195,8 @@ class ChatbotGenerator:
 
             clause_id = meta.get("clause_id", "N/A")
             policy_id = meta.get("policy_id", "N/A")
-            source_ref = chunk.source_ref or f"policy:{policy_id}:{clause_id}"
+            version = meta.get("version")
+            source_ref = chunk.source_ref or f"policy:{policy_id}:{version or 'unknown'}:{clause_id}"
 
             citation = CitationRef(
                 policy_id=policy_id,
@@ -204,6 +205,9 @@ class ChatbotGenerator:
                 title=meta.get("title", ""),
                 text=chunk.text,
                 source_ref=source_ref,
+                version=version,
+                effective_from=meta.get("effective_from"),
+                effective_to=meta.get("effective_to"),
                 score=round(score, 4),
             )
             citations.append(citation)

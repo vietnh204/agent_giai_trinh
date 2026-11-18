@@ -1,194 +1,186 @@
 {
-  "data_dir": "synthetic",
-  "ocr_kind": "mock",
+  "data_dir": "test",
+  "ocr_kind": "fallback",
   "engine": "baseline",
   "metrics": {
-    "n": 15,
-    "accuracy": 1.0,
-    "macro_precision": 1.0,
-    "macro_recall": 1.0,
-    "macro_f1": 1.0,
-    "weighted_f1": 1.0,
-    "macro_mcc": 1.0,
+    "n": 14,
+    "accuracy": 0.9286,
+    "macro_precision": 0.6389,
+    "macro_recall": 0.6667,
+    "macro_f1": 0.6522,
+    "weighted_f1": 0.8944,
+    "macro_mcc": 0.5939,
     "confusion_matrix": {
       "SUPPORTED": {
-        "SUPPORTED": 5,
+        "SUPPORTED": 2,
         "CONTRADICTED": 0,
         "INSUFFICIENT_EVIDENCE": 0
       },
       "CONTRADICTED": {
         "SUPPORTED": 0,
-        "CONTRADICTED": 5,
-        "INSUFFICIENT_EVIDENCE": 0
+        "CONTRADICTED": 0,
+        "INSUFFICIENT_EVIDENCE": 1
       },
       "INSUFFICIENT_EVIDENCE": {
         "SUPPORTED": 0,
         "CONTRADICTED": 0,
-        "INSUFFICIENT_EVIDENCE": 5
+        "INSUFFICIENT_EVIDENCE": 11
       }
     },
     "per_class": {
       "SUPPORTED": {
-        "tp": 5,
+        "tp": 2,
         "fp": 0,
         "fn": 0,
-        "tn": 10,
+        "tn": 12,
         "precision": 1.0,
         "recall": 1.0,
         "f1": 1.0,
-        "support": 5
+        "support": 2
       },
       "CONTRADICTED": {
-        "tp": 5,
+        "tp": 0,
         "fp": 0,
-        "fn": 0,
-        "tn": 10,
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1": 1.0,
-        "support": 5
+        "fn": 1,
+        "tn": 13,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 1
       },
       "INSUFFICIENT_EVIDENCE": {
-        "tp": 5,
-        "fp": 0,
+        "tp": 11,
+        "fp": 1,
         "fn": 0,
-        "tn": 10,
-        "precision": 1.0,
+        "tn": 2,
+        "precision": 0.9167,
         "recall": 1.0,
-        "f1": 1.0,
-        "support": 5
+        "f1": 0.9565,
+        "support": 11
       }
     },
     "case_details": [
       {
-        "case_id": "DEMO_C001",
+        "case_id": "DEMO_C101",
         "true_label": "INSUFFICIENT_EVIDENCE",
         "pred_label": "INSUFFICIENT_EVIDENCE",
         "match": true,
         "ocr_items": 0,
-        "retrieved_clauses": 3
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C002",
-        "true_label": "SUPPORTED",
-        "pred_label": "SUPPORTED",
-        "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
-      },
-      {
-        "case_id": "DEMO_C003",
-        "true_label": "CONTRADICTED",
-        "pred_label": "CONTRADICTED",
-        "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
-      },
-      {
-        "case_id": "DEMO_C004",
+        "case_id": "DEMO_C102",
         "true_label": "INSUFFICIENT_EVIDENCE",
         "pred_label": "INSUFFICIENT_EVIDENCE",
         "match": true,
         "ocr_items": 0,
-        "retrieved_clauses": 3
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C005",
+        "case_id": "DEMO_C103",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C104",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C105",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C106",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C107",
         "true_label": "SUPPORTED",
         "pred_label": "SUPPORTED",
         "match": true,
         "ocr_items": 1,
-        "retrieved_clauses": 3
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C006",
+        "case_id": "DEMO_C108",
         "true_label": "CONTRADICTED",
-        "pred_label": "CONTRADICTED",
-        "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": false,
+        "ocr_items": 2,
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C007",
+        "case_id": "DEMO_C109",
         "true_label": "INSUFFICIENT_EVIDENCE",
         "pred_label": "INSUFFICIENT_EVIDENCE",
         "match": true,
         "ocr_items": 1,
-        "retrieved_clauses": 3
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C008",
-        "true_label": "SUPPORTED",
-        "pred_label": "SUPPORTED",
-        "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
-      },
-      {
-        "case_id": "DEMO_C009",
-        "true_label": "CONTRADICTED",
-        "pred_label": "CONTRADICTED",
-        "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
-      },
-      {
-        "case_id": "DEMO_C010",
+        "case_id": "DEMO_C110",
         "true_label": "INSUFFICIENT_EVIDENCE",
         "pred_label": "INSUFFICIENT_EVIDENCE",
         "match": true,
         "ocr_items": 1,
-        "retrieved_clauses": 3
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C011",
-        "true_label": "SUPPORTED",
-        "pred_label": "SUPPORTED",
+        "case_id": "DEMO_C111",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
         "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
+        "ocr_items": 2,
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C012",
-        "true_label": "CONTRADICTED",
-        "pred_label": "CONTRADICTED",
-        "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
-      },
-      {
-        "case_id": "DEMO_C013",
+        "case_id": "DEMO_C112",
         "true_label": "INSUFFICIENT_EVIDENCE",
         "pred_label": "INSUFFICIENT_EVIDENCE",
         "match": true,
         "ocr_items": 0,
-        "retrieved_clauses": 0
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C014",
+        "case_id": "DEMO_C113",
         "true_label": "SUPPORTED",
         "pred_label": "SUPPORTED",
         "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
+        "ocr_items": 1,
+        "retrieved_clauses": 5
       },
       {
-        "case_id": "DEMO_C015",
-        "true_label": "CONTRADICTED",
-        "pred_label": "CONTRADICTED",
+        "case_id": "TEST_C26111607275201",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
         "match": true,
-        "ocr_items": 0,
-        "retrieved_clauses": 3
+        "ocr_items": 3,
+        "retrieved_clauses": 5
       }
     ],
     "citation_coverage": {
-      "asserted_with_refs": 74,
-      "total_assertions": 74,
+      "asserted_with_refs": 23,
+      "total_assertions": 23,
       "coverage_rate": 1.0
     },
     "explainability_issues": [],
     "explainability_issue_count": 0,
-    "data_dir": "synthetic",
-    "ocr_kind": "mock"
+    "data_dir": "test",
+    "ocr_kind": "fallback"
   }
 }
