@@ -79,6 +79,7 @@ from schemas.tables import (
     TripMediaRow,
     TripOfferRow,
     TripRouteRow,
+    TripsRow,
     UsersRow,
     VehicleRegistryRow,
 )
