@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { closeScreen, hasNativeBridge } from "../lib/bridge";
 
 interface SuccessModalProps {
   isOpen: boolean;
@@ -33,7 +34,10 @@ export default function SuccessModal({ isOpen, receiptId, onClose }: SuccessModa
         <div className="pt-2">
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              onClose();
+              if (hasNativeBridge()) closeScreen(); // trong WebView: đóng màn hình, app native quay về
+            }}
             className="w-full py-2.5 rounded-xl bg-[#00696e] hover:bg-[#004f53] text-white font-bold text-xs shadow-sm transition-all"
           >
             Xác nhận &amp; Về màn hình chính

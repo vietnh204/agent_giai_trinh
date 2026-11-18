@@ -21,7 +21,7 @@ from typing import Any
 
 from backend.config import get_settings
 from backend.db import session_scope
-from backend.db.models import CaseORM, EvidenceOcrORM, ExplanationORM
+from backend.db.models import CaseORM, EvidenceOcrORM, EvidenceORM, ExplanationORM
 from backend.loaders import CaseAssembler
 from backend.ocr import OCRResult
 from backend.rag import PolicyRetriever

@@ -168,6 +168,7 @@ from backend.db.models import (
     PolicyConfigORM,
     DriverGpsPingORM,
 )  # noqa: F401
+import backend.db.workflow  # noqa: F401,E402  (đăng ký bảng case_events trước create_all)
 
 __all__ = [
     "Base",

@@ -9,11 +9,30 @@ tenant/market/use_case match the case are returned.
 """
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 from backend.loaders.common import BaseLoader, read_jsonl, DATA_DIR
+
+
+T = TypeVar("T")
+
+
+def version_key(version: str | None) -> tuple[int, ...]:
+    return tuple(int(x) for x in re.findall(r"\d+", version or "")) or (0,)
+
+
+def select_versions(rows: list[T], meta_of: Callable[[T], dict], pinned: str | None = None) -> list[T]:
+    """Ghim đúng một version, hoặc (mặc định) chỉ giữ version cao nhất của từng policy_id trong số các dòng đang hiệu lực."""
+    if pinned:
+        return [r for r in rows if meta_of(r).get("version") == pinned]
+    best: dict[str, tuple[int, ...]] = {}
+    for r in rows:
+        m = meta_of(r)
+        best[m.get("policy_id", "")] = max(best.get(m.get("policy_id", ""), (0,)), version_key(m.get("version")))
+    return [r for r in rows if version_key(meta_of(r).get("version")) == best[meta_of(r).get("policy_id", "")]]
 
 
 class PolicyLoader(BaseLoader):
@@ -24,12 +43,15 @@ class PolicyLoader(BaseLoader):
         case: dict,
         query: str = "",
         data_dir: Path | None = None,
+        as_of: datetime | None = None,
+        policy_version: str | None = None,
     ) -> list[dict[str, Any]]:
+        """``as_of`` thay cho occurred_at (mặc định); ``policy_version`` ghim một version cụ thể."""
         dd = data_dir or self.data_dir
         at_str = case.get("occurred_at")
-        if not at_str:
+        if not at_str and as_of is None:
             return []
-        at = datetime.fromisoformat(at_str)
+        at = as_of or datetime.fromisoformat(at_str)
         candidates: list[dict[str, Any]] = []
         for policy in read_jsonl(dd / "policies" / "metadata.jsonl"):
             if policy.get("status") != "APPROVED":
@@ -46,6 +68,7 @@ class PolicyLoader(BaseLoader):
             if end is not None and at >= datetime.fromisoformat(end):
                 continue
             candidates.append(dict(policy))
+        candidates = select_versions(candidates, lambda p: p, policy_version)
 
         # Deliberately simple keyword ranking (not vector retrieval).
         words = set(query.casefold().split())

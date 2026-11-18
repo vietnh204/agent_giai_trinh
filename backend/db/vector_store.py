@@ -15,6 +15,7 @@ from typing import Any
 
 from backend.config import Settings, get_settings
 from backend.loaders.common import DATA_DIR, read_jsonl
+from backend.loaders.policy_loader import select_versions
 from backend.chatbot_rag.embedding import ChatbotEmbeddingAdapter as EmbeddingAdapter, compute_cosine_similarity
 from schemas.rag import DocumentChunk, PolicyClauseMetadata, RetrievalFilter, ScoredChunk
 
@@ -142,7 +143,7 @@ class PolicyVectorRepository:
 
             candidates.append(chunk)
 
-        return candidates
+        return select_versions(candidates, lambda c: c.metadata, filters.policy_version)
 
     async def search_hybrid(
         self,

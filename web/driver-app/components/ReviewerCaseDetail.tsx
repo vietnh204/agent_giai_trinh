@@ -12,7 +12,7 @@ import {
   type ReviewerDecision,
 } from "@/lib/reviewer";
 import CaseHistory, { type CaseHistoryData } from "@/components/CaseHistory";
-import { distanceKm, FLAG_SOURCE, GPS_STATUS, RouteSketch, VERIFICATION } from "@/components/CaseDetailModal";
+import { distanceKm, EVENT_TYPE, FLAG_SOURCE, GPS_STATUS, RouteSketch, VERIFICATION } from "@/components/CaseDetailModal";
 
 interface LatLon { lat: number; lon: number }
 
@@ -56,7 +56,6 @@ const OPTIONS: { code: DecisionCode; icon: string; active: string; button: strin
     icon: "cancel",
     active: "bg-rose-50 border-rose-300 ring-2 ring-rose-500",
     button: "bg-rose-600 hover:bg-rose-700",
-    hint: "Hệ thống chỉ ghi nhận kết luận của chuyên viên, không tự động áp dụng chế tài.",
   },
 ];
 
@@ -142,6 +141,114 @@ function RefList({ items, tone }: { items?: Ref[]; tone: string }) {
   );
 }
 
+// --- FACTS: dựng lại văn bản thô của judge/baseline thành dạng dễ đọc cho chuyên viên ---
+
+const cleanOcr = (s: string) => s.replace(/\*\*/g, "").replace(/\\_/g, "_").trim();
+
+// Bảng LaTeX `\begin{tabular}` do OCR (parse/vlm) trả về → các hàng ô; hỗ trợ \thead và \multicolumn.
+function parseTabular(src: string) {
+  const body = src.replace(/^[\s\S]*?\\begin\{tabular\}\{[^}]*\}/, "").replace(/\\end\{tabular\}[\s\S]*$/, "");
+  return body.split("\\\\").map((row) => row.trim()).filter(Boolean).map((row) =>
+    row.split("&").map((cell) => {
+      const multi = cell.match(/\\multicolumn\{(\d+)\}\{[^}]*\}\{([\s\S]*)\}\s*$/);
+      const raw = multi ? multi[2] : cell;
+      const head = /\\thead\{/.test(raw);
+      return { text: cleanOcr(raw.replace(/\\thead\{([^}]*)\}/g, "$1")), span: multi ? Number(multi[1]) : 1, head };
+    }),
+  );
+}
+
+function OcrTable({ src }: { src: string }) {
+  const rows = parseTabular(src);
+  return (
+    <table className="w-full text-[11px] border border-slate-200 rounded overflow-hidden">
+      <tbody>
+        {rows.map((cells, r) => (
+          <tr key={r} className="even:bg-slate-50">
+            {cells.map((c, i) => {
+              const Cell = c.head ? "th" : "td";
+              const numeric = !c.head && i > 0 && /^[\d.,\s]+$/.test(c.text);
+              return (
+                <Cell key={i} colSpan={c.span} className={`px-2 py-1 border-b border-slate-100 ${c.head ? "bg-slate-100 font-bold text-slate-800 text-left" : i === 0 ? "font-semibold text-slate-700" : "text-slate-800"} ${numeric ? "text-right tabular-nums" : ""}`}>
+                  {c.text}
+                </Cell>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function RefChips({ refs }: { refs?: string[] }) {
+  if (!refs?.length) return null;
+  return (
+    <span className="flex flex-wrap gap-1 mt-1">
+      {refs.map((r) => <span key={r} className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-600">{r}</span>)}
+    </span>
+  );
+}
+
+const FACT_TEXT: Record<string, string> = {
+  "Planned and recorded drop-off differ; this alone does not establish fraud.":
+    "Điểm trả thực tế khác điểm trả kế hoạch — riêng điều này không chứng minh gian lận.",
+};
+
+function FactItem({ fact }: { fact: Ref }) {
+  const text = fact.text.trim();
+  const ocr = text.match(/^OCR evidence \(([^)]*)\):\s*([\s\S]*)$/);
+  if (ocr) {
+    // Các trường nối bằng ", " nhưng giá trị cũng có dấu phẩy (số tiền, tọa độ) → chỉ tách trước "key=".
+    const fields = ocr[2].split(/,\s(?=[a-z_]+=)/).map((f) => {
+      const eq = f.indexOf("=");
+      return eq < 0 ? { key: "", value: f } : { key: f.slice(0, eq), value: f.slice(eq + 1) };
+    });
+    return (
+      <li className="rounded-lg border border-sky-200 bg-sky-50/40 p-2.5 space-y-1.5">
+        <p className="flex items-center gap-1.5 text-xs font-bold text-sky-900">
+          <span className="material-symbols-outlined text-[16px]">document_scanner</span>Nội dung chứng từ (OCR)
+          <span className="font-mono font-normal text-[10px] text-slate-600">{ocr[1]}</span>
+        </p>
+        {fields.map((f, i) =>
+          f.value.includes("\\begin{tabular}") ? (
+            <OcrTable key={i} src={f.value} />
+          ) : (
+            <p key={i} className="text-xs text-slate-800 leading-relaxed">
+              {f.key && f.key !== "text" ? <span className="font-semibold">{f.key}: </span> : null}
+              {cleanOcr(f.value).split(/\s*\|\s*/).join(" · ")}
+            </p>
+          ),
+        )}
+        <RefChips refs={fact.source_refs} />
+      </li>
+    );
+  }
+  const code = text.replace(/^Sự kiện hệ thống:\s*/, "");
+  if (/^[A-Z][A-Z_]+$/.test(code)) {
+    return (
+      <li className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-slate-100 px-2.5 py-1.5 text-xs">
+        <span className="material-symbols-outlined text-[16px] text-emerald-600">verified</span>
+        <span className="font-bold text-slate-800" title={code}>{EVENT_TYPE[code] ?? code}</span>
+        <span className={`ml-auto px-2 py-0.5 rounded-full border font-semibold ${VERIFICATION.SYSTEM_VERIFIED.className}`}>{VERIFICATION.SYSTEM_VERIFIED.label}</span>
+        <span className="basis-full"><RefChips refs={fact.source_refs} /></span>
+      </li>
+    );
+  }
+  const depot = text.match(/^System-verified depot visit at (.+)\.$/);
+  return (
+    <li className="rounded-lg border border-slate-100 px-2.5 py-1.5 text-xs text-slate-800 leading-relaxed">
+      {depot ? `Hệ thống xác minh đã ghé kho ${depot[1]}.` : FACT_TEXT[text] ?? text}
+      <RefChips refs={fact.source_refs} />
+    </li>
+  );
+}
+
+function FactList({ items }: { items?: Ref[] }) {
+  if (!items?.length) return <p className="text-xs text-slate-600">Không có mục nào.</p>;
+  return <ul className="space-y-1.5">{items.map((f, i) => <FactItem key={i} fact={f} />)}</ul>;
+}
+
 export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack, onDecided }: Props) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -150,6 +257,8 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
   const [aiError, setAiError] = useState(false);
   const [decision, setDecision] = useState<DecisionCode | null>(null);
   const [comment, setComment] = useState("");
+  const [items, setItems] = useState(""); // mỗi dòng một mục cần tài xế bổ sung (chỉ với REQUEST_MORE_INFO)
+  const [dueDate, setDueDate] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -208,7 +317,14 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
       const res = await fetch(`/api/cases/${caseId}/decision`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision, comment }),
+        body: JSON.stringify({
+          decision,
+          comment,
+          ...(decision === "REQUEST_MORE_INFO" && {
+            requested_items: items.split("\n").map((s) => s.trim()).filter(Boolean),
+            due_at: dueDate ? new Date(`${dueDate}T23:59:59`).toISOString() : null,
+          }),
+        }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);
@@ -218,6 +334,8 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
       setConfirming(false);
       setDecision(null);
       setComment("");
+      setItems("");
+      setDueDate("");
       setToast("Đã ghi nhận kết luận thẩm định.");
       setTimeout(() => setToast(null), 4000);
       setReload((n) => n + 1);
@@ -364,7 +482,7 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                   return (
                     <li key={e.event_id} className="flex flex-wrap items-center gap-2 text-xs rounded-lg border border-slate-100 px-3 py-1.5">
                       <span className="font-mono text-slate-600">{formatDateTime(e.occurred_at)}</span>
-                      <span className="font-bold text-on-surface">{e.type}</span>
+                      <span className="font-bold text-on-surface" title={e.type}>{EVENT_TYPE[e.type] ?? e.type}</span>
                       <span className="text-slate-600">· {e.source}</span>
                       <span className={`ml-auto px-2 py-0.5 rounded-full border font-semibold ${v.className}`}>{v.label}</span>
                     </li>
@@ -445,7 +563,7 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                 </div>
                 <div className="bg-white/95 p-3 rounded-lg border border-emerald-200 space-y-1.5">
                   <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">FACTS · Dữ liệu xác thực</span>
-                  <RefList items={ai.facts} tone="text-slate-800" />
+                  <FactList items={ai.facts} />
                 </div>
                 <div className="bg-white/95 p-3 rounded-lg border border-secondary-container space-y-1.5">
                   <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold">CLAIMS · Tài xế tự khai (chưa xác minh)</span>
@@ -514,6 +632,22 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                   </label>
                 ))}
               </fieldset>
+
+              {decision === "REQUEST_MORE_INFO" && (
+                <div className="space-y-1.5">
+                  <label htmlFor="reviewer-items" className="text-xs font-bold text-on-surface">Mục cần tài xế bổ sung (mỗi dòng một mục)</label>
+                  <textarea
+                    id="reviewer-items"
+                    rows={3}
+                    value={items}
+                    onChange={(e) => setItems(e.target.value)}
+                    placeholder={"Ảnh hiện trường\nHóa đơn gara"}
+                    className="w-full p-3 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                  />
+                  <label htmlFor="reviewer-due" className="text-xs font-bold text-on-surface block">Hạn nộp bổ sung</label>
+                  <input id="reviewer-due" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="p-2 rounded-xl text-sm border border-slate-200" />
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">

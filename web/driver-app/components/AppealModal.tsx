@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { hasNativeBridge, nativePhoto } from "../lib/bridge";
 
 interface AppealModalProps {
   isOpen: boolean;
@@ -38,8 +39,12 @@ export default function AppealModal({
   const [reason, setReason] = useState("tunnel");
   const [explanation, setExplanation] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  // Tệp đang tải hoặc lỗi; giữ File để "Thử lại" không phải chọn lại. Server dedupe theo nội dung nên gửi lại không tạo bản trùng.
+  const [uploads, setUploads] = useState<{ key: string; file: File; state: "uploading" | "failed"; msg?: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const submitting = useRef(false);
+  const isUploading = uploads.some((u) => u.state === "uploading");
+  const hasFailed = uploads.some((u) => u.state === "failed");
 
   // Only load when opened; assess=false so the modal never waits on the AI.
   useEffect(() => {
@@ -62,29 +67,38 @@ export default function AppealModal({
 
   if (!isOpen) return null;
 
-  const handleUpload = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setIsUploading(true);
-    setError(null);
-    for (const file of Array.from(files)) {
-      const body = new FormData();
-      body.append("file", file);
-      try {
-        const res = await fetch(`/api/cases/${caseId}/evidence`, { method: "POST", body });
-        const data = await res.json().catch(() => null);
-        if (!res.ok) {
-          setError(`${file.name}: ${typeof data?.detail === "string" ? data.detail : "Tải lên thất bại."}`);
-          continue;
-        }
-        setEvidence((prev) => [...prev, data]);
-      } catch {
-        setError("Không kết nối được máy chủ, tệp chưa được tải lên.");
-      }
+  const uploadOne = async (key: string, file: File) => {
+    setUploads((p) => p.map((u) => (u.key === key ? { ...u, state: "uploading", msg: undefined } : u)));
+    const fail = (msg: string) => setUploads((p) => p.map((u) => (u.key === key ? { ...u, state: "failed", msg } : u)));
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const res = await fetch(`/api/cases/${caseId}/evidence`, { method: "POST", body });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) return fail(typeof data?.detail === "string" ? data.detail : "Tải lên thất bại.");
+      setUploads((p) => p.filter((u) => u.key !== key));
+      setEvidence((prev) => (prev.some((e) => e.evidence_id === data.evidence_id) ? prev : [...prev, data]));
+    } catch {
+      fail("Mất kết nối, tệp chưa được tải lên.");
     }
-    setIsUploading(false);
+  };
+
+  const addFiles = (files: File[]) => {
+    const items = files.map((file) => ({ key: `${Date.now()}-${Math.random()}`, file, state: "uploading" as const }));
+    setError(null);
+    setUploads((p) => [...p, ...items]);
+    items.forEach((i) => uploadOne(i.key, i.file));
+  };
+
+  const fromNative = async (action: "takePhoto" | "pickPhoto") => {
+    const { file, error: err } = await nativePhoto(action);
+    if (err) setError(err);
+    if (file) addFiles([file]);
   };
 
   const handleSubmit = async () => {
+    if (submitting.current) return; // chống bấm đúp trước khi state kịp cập nhật
+    submitting.current = true;
     setIsSubmitting(true);
     setError(null);
     try {
@@ -106,6 +120,7 @@ export default function AppealModal({
     } catch {
       setError("Không kết nối được máy chủ, hồ sơ chưa được gửi.");
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   };
@@ -194,21 +209,59 @@ export default function AppealModal({
           {/* 3. Evidence on file for this case */}
           <div className="space-y-2">
             <span className="font-bold text-slate-800 block">3. Bằng chứng đính kèm (ảnh / PDF, tối đa 10 MB mỗi tệp)</span>
-            <label className="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-slate-300 text-[#00696e] font-semibold text-xs cursor-pointer hover:bg-teal-50/50">
-              <span className="material-symbols-outlined text-[18px]">upload_file</span>
-              <span>{isUploading ? "Đang tải lên..." : "Chọn ảnh hoặc tệp để tải lên"}</span>
-              <input
-                type="file"
-                multiple
-                accept="image/png,image/jpeg,image/webp,application/pdf"
-                disabled={isUploading}
-                className="hidden"
-                onChange={(e) => {
-                  handleUpload(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { label: "Chụp ảnh", icon: "photo_camera", action: "takePhoto" as const, capture: true },
+                { label: "Chọn ảnh / PDF", icon: "upload_file", action: "pickPhoto" as const, capture: false },
+              ].map((b) => (
+                <label
+                  key={b.action}
+                  className="flex items-center justify-center gap-2 p-3 rounded-xl border-2 border-dashed border-slate-300 text-[#00696e] font-semibold text-xs cursor-pointer hover:bg-teal-50/50"
+                  onClick={(e) => {
+                    if (hasNativeBridge()) {
+                      e.preventDefault();
+                      fromNative(b.action);
+                    }
+                  }}
+                >
+                  <span className="material-symbols-outlined text-[18px]">{b.icon}</span>
+                  <span>{b.label}</span>
+                  <input
+                    type="file"
+                    multiple={!b.capture}
+                    accept={b.capture ? "image/*" : "image/png,image/jpeg,image/webp,application/pdf"}
+                    {...(b.capture ? { capture: "environment" as const } : {})}
+                    className="hidden"
+                    onChange={(e) => {
+                      addFiles(Array.from(e.target.files ?? []));
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+            {uploads.map((u) => (
+              <div key={u.key} className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2 text-xs">
+                <span className="font-medium text-slate-800 truncate flex-1">{u.file.name}</span>
+                {u.state === "uploading" ? (
+                  <span className="text-slate-500">Đang tải lên...</span>
+                ) : (
+                  <>
+                    <span className="text-red-700 truncate max-w-[40%]">{u.msg}</span>
+                    <button type="button" onClick={() => uploadOne(u.key, u.file)} className="font-bold text-[#00696e]">
+                      Thử lại
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUploads((p) => p.filter((x) => x.key !== u.key))}
+                      className="text-slate-500"
+                    >
+                      Bỏ
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
             {evidence.length === 0 ? (
               <p className="text-xs text-slate-500">Hồ sơ chưa có bằng chứng đính kèm.</p>
             ) : (
@@ -248,7 +301,7 @@ export default function AppealModal({
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={isSubmitting || explanation.trim().length < 10}
+            disabled={isSubmitting || isUploading || hasFailed || explanation.trim().length < 10}
             className="w-full sm:w-auto px-5 py-2.5 text-xs font-bold text-white bg-[#00696e] hover:bg-[#004f53] rounded-xl shadow-sm transition-all flex items-center justify-center gap-1.5 disabled:opacity-50"
           >
             <span>{isSubmitting ? "Đang gửi..." : "Gửi hồ sơ ngay"}</span>

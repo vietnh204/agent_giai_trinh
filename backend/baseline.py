@@ -281,7 +281,6 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     }
 
     flag_reason = case["flag_reason"]
-    flag_reason_lower = flag_reason.lower()
     expected_type = None
     for key, et in FLAG_TO_EVENT_TYPE.items():
         if key in flag_reason:
@@ -293,17 +292,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
             contradict_type = ct
             break
 
-    # Flag-reason fallback: if explanation text is empty but flag_reason
-    # contains hư hỏng xe, the driver HAD to stop → SUPPORTED.
-    if flag_reason_lower and "hư hỏng xe" in flag_reason_lower:
-        label = "SUPPORTED"
-        conflicts.append({
-            "claim_ref": f"explanation:{case['explanation']['explanation_id']}:v{case['explanation']['version']}",
-            "evidence_refs": [case["trip"]["source_ref"]],
-            "text": "Giải trình không có nội dung nhưng flag_reason cho thấy hư hỏng xe, tài xế bị buộc phải dừng → SUPPORTED.",
-        })
-
-    supporting = [e for e in trusted if expected_type and e["type"] == expected_type]
+    supporting =[e for e in trusted if expected_type and e["type"] == expected_type]
     contradicting = [e for e in trusted if contradict_type and e["type"] == contradict_type]
 
     ocr_supporting = False
@@ -356,18 +345,6 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     # deviation. Not applied to the smaller synthetic fixture dataset.
     dropoff_deviated = False
     dist = None
-
-    # Flag-reason fallback: if explanation text is empty but flag_reason
-    # contains hư hỏng xe, the driver HAD to stop → SUPPORTED.
-    # Apply regardless of deviated status.
-    flag_reason_lower = flag_reason.lower()
-    if flag_reason_lower and "hư hỏng xe" in flag_reason_lower:
-        label = "SUPPORTED"
-        conflicts.append({
-            "claim_ref": f"explanation:{case['explanation']['explanation_id']}:v{case['explanation']['version']}",
-            "evidence_refs": [case["trip"]["source_ref"]],
-            "text": "Giải trình không có nội dung nhưng flag_reason cho thấy hư hỏng xe, tài xế bị buộc phải dừng → SUPPORTED.",
-        })
 
     if data_dir_name == "synthetic_100":
         planned = case["trip"].get("planned_dropoff")
