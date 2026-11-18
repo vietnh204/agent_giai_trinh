@@ -1,0 +1,60 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `ticket_reviews`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "review_id": {
+      "title": "Review Id",
+      "type": "string"
+    },
+    "ticket_id": {
+      "title": "Ticket Id",
+      "type": "string"
+    },
+    "reviewer_ref": {
+      "title": "Reviewer Ref",
+      "type": "string"
+    },
+    "decision": {
+      "title": "Decision",
+      "type": "string"
+    },
+    "reasons": {
+      "title": "Reasons",
+      "type": "string"
+    },
+    "decided_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Decided At"
+    }
+  },
+  "required": [
+    "review_id",
+    "ticket_id",
+    "reviewer_ref",
+    "decision",
+    "reasons"
+  ],
+  "title": "TicketReviewsRow",
+  "type": "object"
+}

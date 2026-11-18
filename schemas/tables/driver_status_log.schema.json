@@ -1,0 +1,166 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `driver_status_log`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "driver_ref": {
+      "title": "Driver Ref",
+      "type": "string"
+    },
+    "status": {
+      "description": "ONLINE, OFFLINE, BUSY, IN_SHIFT",
+      "title": "Status",
+      "type": "string"
+    },
+    "from_time": {
+      "format": "date-time",
+      "title": "From Time",
+      "type": "string"
+    },
+    "to_time": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "To Time"
+    },
+    "status_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "DRIVER, SESSION_EXPIRED, CRASH, TIMEOUT, SYSTEM",
+      "title": "Status Source"
+    },
+    "app_state": {
+      "anyOf": [
+        {
+          "enum": [
+            "FOREGROUND",
+            "BACKGROUND"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "App State"
+    },
+    "screen_on": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Screen On"
+    },
+    "last_heartbeat_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Last Heartbeat At"
+    },
+    "heartbeat_gap_sec": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Heartbeat Gap Sec"
+    },
+    "shift_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Shift Id"
+    },
+    "queue_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Queue Id"
+    },
+    "queue_zone": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Queue Zone"
+    },
+    "device_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Device Id"
+    }
+  },
+  "required": [
+    "driver_ref",
+    "status",
+    "from_time"
+  ],
+  "title": "DriverStatusLogRow",
+  "type": "object"
+}
