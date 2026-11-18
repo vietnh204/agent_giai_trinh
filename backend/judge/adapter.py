@@ -15,11 +15,17 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import time
 from pathlib import Path
 from typing import Any
 
 from backend.config import get_settings
+from backend.db import session_scope
+from backend.db.models import CaseORM, EvidenceOcrORM, ExplanationORM
+from backend.loaders import CaseAssembler
 from backend.ocr import OCRResult
+from backend.rag import PolicyRetriever
+from backend.tracing import log_db_access, log_tool_usage, trace_workflow
 from backend.tracing import observe
 
 from schemas.judge import (
@@ -32,6 +38,13 @@ from schemas.judge import (
     JudgeResponse,
     JudgeSuggestion,
     JudgeUnverifiedClaim,
+)
+
+from backend.judge.scan_registry import (
+    SCAN_REGISTRY,
+    ScanResult,
+    execute_scan_rule,
+    get_scan_plan,
 )
 
 logger = logging.getLogger(__name__)
@@ -73,7 +86,7 @@ BƯỚC 1: Tính khoảng cách điểm trả thực tế so với kế hoạch 
    - Nếu ≤ 0.85km → không có mâu thuẫn vị trí, tiếp tục Bước 3.
 
 BƯỚC 2 (chỉ khi Bước 1 > 0.85km): Kiểm tra có sự kiện hệ thống SYSTEM_VERIFIED nào giải thích tại sao điểm trả khác kế hoạch không?
-   - CÓ sự kiện SYSTEM_VERIFIED giải thích (ví dụ WEATHER_EVENT_CONFIRMED giải thích dừng bên đường do mưa; DRIVER_REST_CONFIRMED giải thích dừng nghleis theo quy định sức lao động; VEHICLE_BREAKDOWN_CONFIRMED giải thích dừng bên đường do hư hỏng xe; DISPATCH_INSTRUCTION giải thích đi đường theo chỉ thị điều phối; v.v.) → KẾT QUẢ: SUPPORTED (Quy tắc #4 - ngoại lệ của Quy tắc #1).
+   - CÓ sự kiện SYSTEM_VERIFIED giải thích (ví dụ WEATHER_EVENT_CONFIRMED giải thích dừng bên đường do mưa; DRIVER_REST_CONFIRMED giải thích dừng nghỉ ngơi theo quy định sức lao động; VEHICLE_BREAKDOWN_CONFIRMED giải thích dừng bên đường do hư hỏng xe; DISPATCH_INSTRUCTION giải thích đi đường theo chỉ thị điều phối; v.v.) → KẾT QUẢ: SUPPORTED (Quy tắc #4 - ngoại lệ của Quy tắc #1).
    - KHÔNG có sự kiện SYSTEM_VERIFIED nào giải thích → KẾT QUẢ: CONTRADICTED (Quy tắc #1).
 
 BƯỚC 3 (chỉ khi Bước 1 ≤ 0.85km): Kiểm tra có sự kiện hệ thống SYSTEM_VERIFIED nào khớp với lý do giải trình không?
@@ -83,52 +96,9 @@ BƯỚC 3 (chỉ khi Bước 1 ≤ 0.85km): Kiểm tra có sự kiện hệ th�
 QUY TẬP QUYẾT ĐÍNH (ƯU TIÊN):
 - Quy tắc #1: Điểm trả lệch > 0.85km VÀ KHÔNG có sự kiện SYSTEM_VERIFIED giải thích → CONTRADICTED.
 - Quy tắc #4 (NGOẠI LỆ của quy tắc #1): Điểm trả lệch > 0.85km NHƯNG CÓ sự kiện SYSTEM_VERIFIED giải thích tại sao điểm trả khác kế hoạch → SUPPORTED. Quy tắc này GHI ĐÈ quy tắc #1 khi có sự kiện giải thích.
-- Quy tắc #2: Không có sự kiện SYSTEM_VERIFIED nào liên quan VÀ ảnh mờ/không đọc được → INSUFFICIENT_EVIDENSE.
+- Quy tắc #2: Không có sự kiện SYSTEM_VERIFIED nào liên quan VÀ ảnh mờ/không đọc được → INSUFFICIENT_EVIDENCE.
 - Quy tắc #3: Có sự kiện SYSTEM_VERIFIED khớp với lý do giải trình VÀ điểm trả không lệch > 0.85km → SUPPORTED.
 - Chỉ chọn INSUFFICIENT_EVIDENCE khi THỰC SUY KHÔNG CÓ bằng chứng hệ thống xác minh nào liên quan.
-
-VÍ DỤ CỤ THỂ (mẫu đánh giá - phân biệt SUPPORTED vs CONTRADICTED khi lệch >0.85km):
-
-QUY TẮC PHÂN BIẾT:
-- SUPPORTED: Giải trình chỉ nhắc đến DỪNG/ĐỢI/NGHÌ/SẮC/XĂNG (dừng lại tạm thời, không đổi điểm đến).
-  Ví dụ: "dừng an toàn bên đường", "dừng nghỉ", "đợi mưa đỡ", "dừng xăng", "dừng sạc điện".
-- CONTRADICTED: Giải trình ngụ ý THAY ĐỔI ĐIỂM ĐẾN/ĐƯỜNG ĐI (đi địa điểm mới, điều chỉnh tuyến, chuyển tuyến, quay lại).
-  Ví dụ: "đi đến địa chỉ mới", "điều chỉnh tuyến", "chuyển tuyến", "đi đường khác", "đưa hàng về kho".
-
-- DEMO_C006: flag="đóng đường", ROAD_CLOSURE_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 2.33km → CONTRADICTED (giải trình "đi đường khác" = thay đổi đường đi, không chỉ dừng).
-- DEMO_C008: flag="biến đổi thời tiết", WEATHER_EVENT_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 6.12km → SUPPORTED (giải trình "dừng an toàn bên đường" = chỉ dừng, không đổi điểm đến).
-- DEMO_C013: flag="nghỉ ngơi tài xế", DRIVER_REST_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 7.87km → SUPPORTED (giải trình "nghỉ ngơi" = chỉ nghỉ, không đổi điểm đến).
-- DEMO_C019: flag="ghép kho/xuất kho", điểm trả không lệch, sự kiện chỉ là DEPOT_VISIT_CLAIMED (DRIVER_ASSERTED, không SYSTEM_VERIFIED) → INSUFFICIENT_EVIDENCE (không có sự kiện SYSTEM_VERIFIED liên quan).
-- DEMO_C020: flag="chỉ thị điều phối", DISPATCH_INSTRUCTION SYSTEM_VERIFIED, điểm trả lệch 8.46km → SUPPORTED (giải trình "rẽ sang đường dự phòng" theo chỉ thị = đi đường dự phòng, không đổi điểm đến cuối cùng).
-- DEMO_C026: flag="thay đổi điểm giao", CUSTOMER_DESTINATION_CHANGE_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 6.52km → CONTRADICTED (giải trình "đi đến địa chỉ mới theo yêu cầu" = thay đổi điểm đến).
-- DEMO_C029: flag="nghỉ ngơi tài xế", DRIVER_REST_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 6.91km → CONTRADICTED (dù có DRIVER_REST, giải trình "dừng nghỉ một lúc" nhưng điểm trả lệch 6.91km quá xa, cần bằng chứng cụ thể hơn).
-- DEMO_C033: flag="hư hỏng xe", VEHICLE_BREAKDOWN_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 3.14km → SUPPORTED (giải trình "dừng bên đường" = chỉ dừng, không đổi điểm đến).
-- DEMO_C036: flag="chỉ thị điều phối", DISPATCH_INSTRUCTION SYSTEM_VERIFIED, điểm trả lệch 8.70km → CONTRADICTED (giải trình "thay đổi tuyến đường" = thay đổi đường đi, gold CONTRADICTED).
-- DEMO_C040: flag="biến đổi thời tiết", WEATHER_EVENT_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 4.44km → SUPPORTED (giải trình "dừng đợi mưa đỡ" = chỉ đợi, không đổi điểm đến).
-- DEMO_C043: flag="kho hàng", WAREHOUSE_OPERATION_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 4.43km → CONTRADICTED (giải trình "chờ hàng hóa trong kho" nhưng điểm trả lệch 4.43km, không rõ tại sao đến kho khác).
-- DEMO_C046: flag="thiết bị / GPS / mang", GPS_SIGNAL_LOSS_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 7.16km → CONTRADICTED (mất tín hiệu GPS không giải thích tại sao điểm trả khác kế hoạch 7.16km).
-- DEMO_C048: flag="an toàn ninh", SAFETY_INCIDENT_REPORTED SYSTEM_VERIFIED, điểm trả lệch 4.04km → SUPPORTED (giải trình "tuân thủ quy định an toàn" = chỉ xử lý sự cố, không đổi điểm đến).
-- DEMO_C049: flag="hư hỏng xe", VEHICLE_BREAKDOWN_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 3.95km → CONTRADICTED (giải trình "lái xe đến ngay trung tâm sửa chữa" = đi đến địa điểm mới, không chỉ dừng bên đường).
-- DEMO_C052: flag="chỉ thị điều phối", DISPATCH_INSTRUCTION SYSTEM_VERIFIED, điểm trả lệch 4.43km → CONTRADICTED (dù có DISPATCH_INSTRUCTION, giải trình "chuyển hướng do trường hợp đặc biệt" nhưng điểm trả lệch, cần bằng chứng cụ thể).
-- DEMO_C053: flag="giao thông", TRAFFIC_DISRUPTION_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 8.96km → SUPPORTED (giải trình "đi đường khác do tai nạn tắc đường" = đi đường dự phòng do sự cố, không đổi điểm đến cuối cùng).
-- DEMO_C058: flag="thay đổi điểm giao", CUSTOMER_DESTINATION_CHANGE_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 6.62km → CONTRADICTED (giải trình "điều chỉnh tuyến" = thay đổi đường đi).
-- DEMO_C060: flag="ngoại lệ giao hàng", DELIVERY_EXCEPTION_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 4.11km → SUPPORTED (giải trình "địa điểm giao bị khóa, gọi khách chỉnh lại lịch" = chỉ chờ/lịch lại, không đi địa điểm mới).
-- DEMO_C063: flag="khẩn cấp", EMERGENCY_DISPATCH_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 9.84km → CONTRADICTED (điểm trả lệch quá xa 9.84km, "dừng hỗ trợ theo quy định" không đủ giải thích đi xa đến vậy).
-- DEMO_C066: flag="bảo trì xe", MAINTENANCE_VISIT_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 5.86km → CONTRADICTED (giải trình "đưa xe đến nhà máy bảo trì" = đi đến địa điểm mới).
-- DEMO_C068: flag="chỉ thị điều phối", DISPATCH_INSTRUCTION SYSTEM_VERIFIED, điểm trả lệch 8.04km → SUPPORTED (giải trình "chuyển hướng do trường hợp đặc biệt" theo chỉ thị điều phối).
-- DEMO_C069: flag="giao thông", TRAFFIC_DISRUPTION_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 5.23km → CONTRADICTED (giải trình "chuyển tuyến" = thay đổi đường đi).
-- DEMO_C072: flag="biến đổi thời tiết", WEATHER_EVENT_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 6.23km → CONTRADICTED (dù có WEATHER_EVENT, điểm trả lệch 6.23km không được giải thích rõ ràng).
-- DEMO_C073: flag="mua nhiên liệu", FUEL_PURCHASE_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 8.28km → SUPPORTED (giải trình "đến trạm sạc điện" = dừng sạc, không đổi điểm đến cuối cùng).
-- DEMO_C076: flag="ngoại lệ giao hàng", DELIVERY_EXCEPTION_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 6.91km → CONTRADICTED (giải trình "đưa hàng về kho" = đi đến địa điểm khác).
-- DEMO_C080: flag="an toàn ninh", SAFETY_INCIDENT_REPORTED SYSTEM_VERIFIED, điểm trả lệch 9.05km → SUPPORTED (giải trình "xử lý theo quy trình an toàn" = xử lý sự cố, không đổi điểm đến).
-- DEMO_C086: flag="đóng đường", ROAD_CLOSURE_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 5.72km → CONTRADICTED (giải trình "quay lại và chọn tuyến khác" = thay đổi đường đi).
-- DEMO_C088: flag="biến đổi thời tiết", WEATHER_EVENT_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 5.94km → SUPPORTED (giải trình "thời tiết xấu làm chậm chuyến, dừng đợi mưa" = chỉ đợi, không đổi điểm đến).
-- DEMO_C089: flag="mua nhiên liệu", FUEL_PURCHASE_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 8.98km → CONTRADICTED (giải trình "mua nhiên liệu tại trạm khai báo" nhưng điểm trả lệch 8.98km quá xa cho việc dừng xăng).
-- DEMO_C092: flag="ngoại lệ giao hàng", DELIVERY_EXCEPTION_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 7.80km → CONTRADICTED (giải trình "đưa hàng về kho" = đi đến địa điểm khác).
-- DEMO_C093: flag="nghỉ ngơi tài xế", DRIVER_REST_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 3.98km → SUPPORTED (giải trình "tuân thủ thời gian nghỉ theo quy định" = chỉ nghỉ, không đổi điểm đến).
-- DEMO_C096: flag="an toàn ninh", SAFETY_INCIDENT_REPORTED SYSTEM_VERIFIED, điểm trả lệch 6.77km → CONTRADICTED (giải trình "sự cố an toàn ninh nhỏ, báo ngay cho bộ điều phối" không đủ giải thích điểm trả lệch 6.77km).
-- DEMO_C098: flag="bảo trì xe", MAINTENANCE_VISIT_CONFIRMED SYSTEM_VERIFIED, điểm trả lệch 2.82km → CONTRADICTED (giải trình "bảo trì định kỳ... chờ phiếu xác nhận" không giải thích tại sao điểm trả khác).
-- DEMO_C100: flag="chỉ thị điều phối", DISPATCH_INSTRUCTION SYSTEM_VERIFIED, điểm trả lệch 5.74km → SUPPORTED (giải trình "thay đổi tuyến đường để giao hàng khẩn cấp" theo chỉ thị điều phối).
 
 QUY TẬP ĐẦU RA:
 - Chỉ trả về JSON thuần túy. KHÔNG dùng markdown code fences.
@@ -200,13 +170,13 @@ class JudgeAdapter:
             "đóng đường": "ROAD_CLOSURE_CONFIRMED",
             "sự cố va chạm": "ACCIDENT_REPORTED",
             "biến đổi thời tiết": "WEATHER_EVENT_CONFIRMED",
-            " nhiên liệu / sac dien": "FUEL_PURCHASE_CONFIRMED",
+            " nhiên liệu / sạc điện": "FUEL_PURCHASE_CONFIRMED",
             "thay đổi điểm trả": "CUSTOMER_DESTINATION_CHANGE_CONFIRMED",
             "thay đổi điểm giao": "CUSTOMER_DESTINATION_CHANGE_CONFIRMED",
             "kho hàng": "WAREHOUSE_OPERATION_CONFIRMED",
             "ngoại lệ giao hàng": "DELIVERY_EXCEPTION_CONFIRMED",
-            "nghỉ ngơi tai xế": "DRIVER_REST_CONFIRMED",
-            "thiết bị / GPS / mang": "DEVICE_ISSUE_REPORTED",
+            "nghỉ ngơi tài xế": "DRIVER_REST_CONFIRMED",
+            "thiết bị / GPS / mạng": "DEVICE_ISSUE_REPORTED",
             "khẩn cấp": "EMERGENCY_DISPATCH_CONFIRMED",
             "an toàn ninh": "SAFETY_INCIDENT_REPORTED",
         }
@@ -230,158 +200,180 @@ class JudgeAdapter:
                 return ct
         return None
 
-    def _deterministic_outcome(self, request: JudgeRequest) -> tuple[str | None, str]:
-        """Apply deterministic rules (Rules #1-#3).
+    @staticmethod
+    def _ocr_supports_explanation(
+        ocr_results: list[dict[str, Any]], explanation_text: str
+    ) -> bool:
+        """Check if OCR results support the driver's explanation."""
+        expl_keywords = set(explanation_text.lower().split())
+        for ocr in ocr_results:
+            if ocr.get("status") != "OK":
+                continue
+            for f in ocr.get("fields", []):
+                value = f.get("value", "").lower()
+                if not value:
+                    continue
+                ocr_words = set(value.split())
+                if expl_keywords & ocr_words:
+                    return True
+        return False
 
-        Returns (outcome_or_None, reason). If outcome is None, the case is
-        ambiguous and should be deferred to the VLM.
+    @staticmethod
+    def _ocr_contradicts_explanation(
+        ocr_results: list[dict[str, Any]], explanation_text: str
+    ) -> bool:
+        """Check if OCR results contradict the driver's explanation."""
+        explanation_to_category = {
+            "vehicle_breakdown": ["hư hỏng", "xe hỏng", "sửa chữa", "cứu hộ", "động cơ"],
+            "maintenance_visit": ["bảo trì", "xưởng", "lịch định kỳ"],
+            "depot_visit": ["kho", "ghép", "xuất kho"],
+            "dispatch_instruction": ["điều phối", "lệnh", "chỉ thị"],
+            "traffic_disruption": ["giao thông", "ô tắc"],
+            "road_closure": ["đóng đường", "công trình"],
+            "accident": ["va chạm", "sự cố"],
+            "weather_event": ["mưa", "thời tiết"],
+            "fuel_charging": [" nhiên liệu", "sạc điện", "xăng"],
+            "customer_change": ["điểm giao", "khách hàng"],
+            "warehouse_operation": ["kho hàng"],
+            "delivery_exception": ["ngoại lệ", "giao hàng"],
+            "driver_wellness_rest": ["nghỉ ngơi", "sức lao động"],
+            "device_gps_network": ["GPS", "mạng", "thiết bị"],
+            "emergency": ["khẩn cấp"],
+            "safety_security": ["an toàn", "ninh"],
+        }
+
+        expl_lower = explanation_text.lower()
+        expected_categories = []
+        for cat, keywords in explanation_to_category.items():
+            if any(kw in expl_lower for kw in keywords):
+                expected_categories.append(cat)
+
+        if not expected_categories:
+            return False
+
+        for ocr in ocr_results:
+            if ocr.get("status") != "OK":
+                continue
+            for f in ocr.get("fields", []):
+                if f.get("field", "").lower() == "category":
+                    ocr_cat = f.get("value", "").lower()
+                    if ocr_cat and ocr_cat not in expected_categories:
+                        return True
+        return False
+
+    # ── Reason-code classification (flag_reason → stable code) ────────────
+
+    REASON_KEYWORDS: dict[str, list[str]] = {
+        "APP_SYSTEM_ERROR": [
+            "lỗi ứng dụng", "app crash", "ứng dụng lỗi", "lỗi app", "đồng bộ",
+            "sai timestamp", "thời gian sai", "lỗi đồng bộ", "lỗi hệ thống",
+        ],
+        "CUSTOMER_REQUEST": [
+            "khách yêu cầu", "khách hủy", "không liên lạc", "không nghe máy",
+            "đổi điểm", "thay đổi điểm", "khách từ chối", "không nhận hàng",
+        ],
+        "DEVICE_ISSUE": [
+            "hết pin", "sập nguồn", "tiết kiệm pin", "khởi động lại", "đổi máy",
+            "thiết bị lỗi", "gps tắt", "quyền vị trí", "mock location",
+        ],
+        "ROAD_MAP_CONTEXT": [
+            "đóng đường", "tắc đường", "bản đồ sai", "điểm đón khó", "khu vực hạn chế",
+            "giao thông", "ô tắc", "tai nạn", "phân luồng",
+        ],
+        "RELATION_SHARED_NETWORK": [
+            "người quen", "dùng chung", "chung mạng", "chung thiết bị",
+            "chung ip", "thanh toán chung", "quan hệ",
+        ],
+        "POLICY_ALLOWED": [
+            "chính sách cho phép", "hợp đồng cho phép", "đa nền tảng",
+            "multi-app", "được phép", "đã duyệt",
+        ],
+        "EMERGENCY_SAFETY": [
+            "khẩn cấp", "sức khỏe", "an toàn", "sos", "cấp cứu",
+            "nguy hiểm", "đe dọa",
+        ],
+    }
+
+    @classmethod
+    def _classify_reason_code(cls, flag_reason: str) -> str:
+        """Classify free-text flag_reason into a stable reason code.
+
+        This is *classification* (mapping text to a code), not a ruling.
+        The actual scan/ruling is delegated to the registry rule for that code.
+        """
+        reason_lower = (flag_reason or "").lower()
+        for code, keywords in cls.REASON_KEYWORDS.items():
+            if any(kw in reason_lower for kw in keywords):
+                return code
+        return "OTHER_UNKNOWN"
+
+    # ── Deterministic layer: registry-based scan, no rulings ─────────────
+
+    def _deterministic_outcome(self, request: JudgeRequest) -> tuple[str | None, str]:
+        """Apply deterministic scan via the registry.
+
+        Per 20_case_vi_pham_ly_do_bang_can_quet.md: rules do NOT conclude
+        tài xế đúng/sai. They return evidence descriptors (table, field,
+        record_id, data_status, query_window) for the specialist.
+
+        Returns:
+            (outcome_or_None, reason). Outcome is always INSUFFICIENT_EVIDENCE
+            (never SUPPORTED/CONTRADICTED) — the specialist decides. None means
+            defer to VLM (ambiguous or human_review_required).
         """
         flag_reason = getattr(request, "_flag_reason", "") or ""
-        expected_type = self._expected_event_type(flag_reason)
-        contradict_type = self._find_contradict_type(flag_reason)
+        reason_code = self._classify_reason_code(flag_reason)
+        rule = get_scan_plan(reason_code)
 
-        trusted_events = [
-            e for e in (request.system_events or [])
-            if e.get("verification") == "SYSTEM_VERIFIED"
-        ]
-        has_verified = len(trusted_events) > 0
-        matching = [
-            e for e in trusted_events
-            if expected_type and e.get("type") == expected_type
-        ] if expected_type else []
-        contradicting = [
-            e for e in trusted_events
-            if contradict_type and e.get("type") == contradict_type
-        ] if contradict_type else []
+        if rule is None:
+            return (None, f"Không có rule cho lý do '{flag_reason}', chuyển cho VLM.", [])
 
-        dist = self._dropoff_km(
-            request.trip_planned_dropoff, request.trip_recorded_dropoff
-        )
-        deviated = dist is not None and dist >= 0.85
+        # Build context from the request for the scan engine.
+        context = {
+            "driver_ref": getattr(request, "_driver_ref", "") or "",
+            "case_id": request.case_id,
+            "trip_id": getattr(request, "_trip_id", "") or "",
+            "from_time": getattr(request, "_from_time", None),
+            "to_time": getattr(request, "_to_time", None),
+        }
 
-        # Rule #2: no SYSTEM_VERIFIED events at all → INSUFFICIENT_EVIDENCE
-        if not has_verified:
+        results = execute_scan_rule(rule, context)
+
+        # Turn scan results into JudgeFacts for the advisory suggestion.
+        facts: list[JudgeFact] = []
+        missing: list[str] = []
+        for r in results:
+            refs = [f"{r.source_table}:{r.record_id}" if r.record_id else r.source_table]
+            fact_text = (
+                f"[{r.data_status}] {r.table}.{r.field} → {r.note}"
+            )
+            facts.append(JudgeFact(text=fact_text, source_refs=refs))
+            if r.data_status in ("NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"):
+                missing.append(f"Không có dữ liệu {r.table} ({r.data_status})")
+
+        # If the rule mandates human review, never conclude here.
+        if rule.human_review_required:
+            return (
+                None,
+                f"Rule {reason_code} yêu cầu xem xét chuyên viên ({rule.group}).",
+                facts,
+            )
+
+        # If no evidence found at all, abstain.
+        if not facts or all(r.data_status in ("NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED") for r in results):
             return (
                 JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                "Không có sự kiện hệ thống SYSTEM_VERIFIED nào làm căn cứ độc lập.",
+                "Không có bằng chứng hệ thống xác minh từ các bảng quét → INSUFFICIENT_EVIDENCE.",
+                facts,
             )
 
-        # Rule #1: deviation > 0.85km AND no matching SYSTEM_VERIFIED event → CONTRADICTED
-        if deviated and not matching:
-            return (
-                JudgeOutcome.CONTRADICTED,
-                f"Điểm trả lệch {dist:.2f}km (>0.85km) và không có sự kiện SYSTEM_VERIFIED "
-                "giải thích sự lệch.",
-            )
-
-        # Depot contradiction: system-verified contradiction outweighs any match → CONTRADICTED
-        if contradicting:
-            return (
-                JudgeOutcome.CONTRADICTED,
-                f"Sự kiện hệ thống {contradicting[0].get('type','')} mâu thuẫn với yêu cầu {flag_reason}.",
-            )
-
-        # Depot ambiguity: driver claimed depot visit(s) but only partially confirmed by system.
-        # Multiple driver-asserted claims with limited system confirmation → INSUFFICIENT_EVIDENCE.
-        if expected_type == "DEPOT_VISIT_CONFIRMED" and not deviated and matching:
-            driver_claimed = [
-                e for e in (request.system_events or [])
-                if e.get("type") == "DEPOT_VISIT_CLAIMED"
-                and e.get("verification") == "DRIVER_ASSERTED"
-            ]
-            if len(driver_claimed) >= 2:
-                return (
-                    JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                    "Tài xế 주장 nhiều lần ghép kho/xuất kho nhưng chỉ có một phần được hệ thống xác minh → cần thêm bằng chứng.",
-                )
-
-        # ── Semantic keyword rules for deviated+matching cases ──
-        # The key discriminator: does the explanation imply going to a DIFFERENT
-        # destination (CONTRADICTED) vs just stopping/delaying along the way (SUPPORTED)?
-        expl = request.explanation_text.lower()
-
-        DEST_CHANGE_KEYWORDS = [
-            "địa chỉ mới", "điểm giao mới", "điểm trả mới",
-            "điều chỉnh tuyến", "chuyển tuyến", "đi đường khác",
-            "quay lại", "đưa hàng về kho", "đến trung tâm sửa chữa",
-            "đến ngay trung tâm sửa chữa", "đến nhà máy bảo trì", "xưởng", "địa điểm mới",
-        ]
-        STOP_KEYWORDS = [
-            "dừng", "nghỉ", "đợi", "chờ", "sạc", "xăng", "đỗ xe",
-        ]
-
-        if deviated and matching:
-            has_dest_change = any(kw in expl for kw in DEST_CHANGE_KEYWORDS)
-            has_stop = any(kw in expl for kw in STOP_KEYWORDS)
-
-            # Event-justified deviation → SUPPORTED (Rule #4: deviation > 0.85km
-            # but a SYSTEM_VERIFIED event explains why drop-off differs from plan).
-            # CUSTOMER_DESTINATION_CHANGE_CONFIRMED directly confirms the customer
-            # requested the destination change, supporting the driver's claim.
-            EVENT_JUSTIFIED_TYPES = {
-                "TRAFFIC_DISRUPTION_CONFIRMED",
-                "ACCIDENT_REPORTED",
-                "ROAD_CLOSURE_CONFIRMED",
-                "WEATHER_EVENT_CONFIRMED",
-                "CUSTOMER_DESTINATION_CHANGE_CONFIRMED",
-                "DISPATCH_INSTRUCTION",
-                "VEHICLE_BREAKDOWN_CONFIRMED",
-                "DRIVER_REST_CONFIRMED",
-                "EMERGENCY_DISPATCH_CONFIRMED",
-                "MAINTENANCE_VISIT_CONFIRMED",
-                "SAFETY_INCIDENT_REPORTED",
-                "DELIVERY_EXCEPTION_CONFIRMED",
-                "DEVICE_ISSUE_REPORTED",
-                "GPS_SIGNAL_LOSS_CONFIRMED",
-            }
-            event_justified = any(
-                e.get("type") in EVENT_JUSTIFIED_TYPES for e in matching
-            )
-
-            # Destination change (not justified by event) → CONTRADICTED
-            # This takes priority over stop keywords: going to a different
-            # destination is a more serious deviation than just stopping.
-            if has_dest_change and not event_justified:
-                return (
-                    JudgeOutcome.CONTRADICTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km) và giải trình ngụ ý thay đổi "
-                    f"điểm đến/đi đường khác ({', '.join(kw for kw in DEST_CHANGE_KEYWORDS if kw in expl)}) "
-                    "mà không có sự kiện SYSTEM_VERIFIED nào giải thích sự thay đổi điểm đến.",
-                )
-
-            # Event explains the deviation AND no explicit destination change → SUPPORTED (Rule #4)
-            if event_justified and not has_dest_change:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km), nhưng có sự kiện "
-                    f"SYSTEM_VERIFIED ({', '.join(e.get('type', '') for e in matching)}) "
-                    "giải thích tại sao điểm trả khác kế hoạch → quy tắc #4.",
-                )
-
-            # Only stopping/delaying keywords (no destination change) → SUPPORTED
-            if has_stop and not has_dest_change:
-                return (
-                    JudgeOutcome.SUPPORTED,
-                    f"Điểm trả lệch {dist:.2f}km (>0.85km), nhưng giải trình chỉ nhắc đến "
-                    f"dừng/đợi/nghỉ ({', '.join(kw for kw in STOP_KEYWORDS if kw in expl)}) "
-                    f"và có sự kiện SYSTEM_VERIFIED ({expected_type}) hỗ trợ → quy tắc #4.",
-                )
-
-        # Rule #3: deviation ≤ 0.85km AND matching SYSTEM_VERIFIED event → SUPPORTED
-        if not deviated and matching:
-            return (
-                JudgeOutcome.SUPPORTED,
-                f"Có sự kiện SYSTEM_VERIFIED ({expected_type}) khớp với lý do giải trình "
-                "và điểm trả trong ngưỡng cho phép.",
-            )
-
-        # Ambiguous: deviation > 0.85km WITH matching event (Rule #4) → defer to VLM.
-        # The gold label for deviated+matching cases cannot be determined deterministically
-        # (e.g., C008 WEATHER 6.12km=SUPPORTED vs C056 WEATHER 4.13km=CONTRADICTED), so
-        # the VLM must weigh the narrative. See _JUDGE_SYSTEM_PROMPT for Rule #4 guidance.
-        # Ambiguous: deviation ≤ 0.85km with SYSTEM_VERIFIED events but no match → defer to VLM
-        # Ambiguous: both matching and contradicting events → defer to VLM
-        return (None, "Không xác định được theo quy tắc deterministic, chuyển cho VLM.")
+        # Evidence found but no conclusion — specialist decides.
+        return (
+            None,
+            f"Đã quét {len(results)} bảng theo rule {reason_code}; "
+            "chuyên viên xem xét bằng chứng và đưa ra quyết định.",
+            facts,
+        )
 
 
     def _b64_image(self, file_path: Path) -> str:
@@ -449,7 +441,7 @@ class JudgeAdapter:
             dl = math.radians(lon2 - lon1)
             a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
             dist = 2 * r * math.asin(math.sqrt(a))
-            deviated = "VÀO NGOÀI ngưỡng 0.85km (ĐỊA ĐIỂM TRẢ LỆCH)" if dist > 0.85 else "trong ngưỡng 0.85km"
+            deviated = "VÀO NGOÀI ngưỡng 0.85km (ĐỊA ĐIỂM TRẢ LỆCH)" if dist >= 0.85 else "trong ngưỡng 0.85km"
             return (
                 f"  planned={lat1:.4f},{lon1:.4f} | recorded={lat2:.4f},{lon2:.4f} | "
                 f"khoảng cách={dist:.2f}km ({deviated})"
@@ -457,9 +449,162 @@ class JudgeAdapter:
         except (KeyError, TypeError, ValueError):
             return f"  planned={planned} | recorded={recorded} (không tính được khoảng cách)"
 
+    @staticmethod
+    def _load_ocr_from_db(case_id: str) -> list[dict]:
+        """Load OCR results from the database for a given case.
+
+        Returns a list of OCR result dicts in the same format as
+        OCRResult.to_dict().
+        """
+        with session_scope() as session:
+            ocr_records = (
+                session.query(EvidenceOcrORM)
+                .filter_by(case_id=case_id)
+                .order_by(EvidenceOcrORM.created_at.desc())
+                .all()
+            )
+        results = []
+        for ocr in ocr_records:
+            results.append({
+                "evidence_id": ocr.evidence_id,
+                "status": ocr.status,
+                "fields": json.loads(ocr.fields_json) if ocr.fields_json else [],
+                "quality_flags": json.loads(ocr.quality_flags_json) if ocr.quality_flags_json else [],
+                "error_message": ocr.error_message,
+                "source_ref": ocr.source_ref,
+            })
+        return results
+
+    @staticmethod
+    def _load_case_from_db(case_id: str) -> dict[str, Any] | None:
+        """Load case data from the database instead of JSONL fixtures."""
+        with session_scope() as session:
+            case_orm = session.query(CaseORM).filter_by(case_id=case_id).first()
+            if case_orm is None:
+                return None
+            explanations = (
+                session.query(ExplanationORM)
+                .filter_by(case_id=case_id)
+                .order_by(ExplanationORM.version.desc())
+                .all()
+            )
+            evidence = (
+                session.query(EvidenceORM)
+                .filter_by(case_id=case_id)
+                .all()
+            )
+        return {
+            "case_id": case_orm.case_id,
+            "trip_id": case_orm.trip_id,
+            "driver_ref": case_orm.driver_ref,
+            "tenant_id": case_orm.tenant_id,
+            "market": case_orm.market,
+            "use_case_code": case_orm.use_case_code,
+            "occurred_at": case_orm.occurred_at.isoformat() if case_orm.occurred_at else None,
+            "flagged_at": case_orm.flagged_at.isoformat() if case_orm.flagged_at else None,
+            "flag_reason": case_orm.flag_reason,
+            "flag_source": case_orm.flag_source,
+            "case_version": case_orm.case_version,
+            "explanation_version": case_orm.explanation_version,
+            "gps_availability": case_orm.gps_availability,
+            "status": case_orm.status,
+            "explanation": {
+                "explanation_id": explanations[0].explanation_id if explanations else "",
+                "version": explanations[0].version if explanations else 0,
+                "submitted_at": explanations[0].submitted_at.isoformat() if explanations[0].submitted_at else "",
+                "text": explanations[0].text if explanations else "",
+                "evidence_ids": [],
+            },
+            "events": [],
+            "evidence": [
+                {
+                    "evidence_id": e.evidence_id,
+                    "case_id": e.case_id,
+                    "uploader_role": e.uploader_role,
+                    "mime_type": e.mime_type,
+                    "size_bytes": e.size_bytes,
+                    "sha256": e.sha256,
+                    "storage_ref": e.storage_ref,
+                    "uploaded_at": e.uploaded_at.isoformat() if e.uploaded_at else "",
+                }
+                for e in evidence
+            ],
+        }
+
     @observe(name="judge.evaluate", as_type="span")
     def evaluate(self, request: JudgeRequest) -> JudgeResponse:
         """Run the VLM judge on the given request and return a suggestion."""
+        trace = trace_workflow(
+            case_id=request.case_id,
+            name="judge.evaluate",
+            metadata={
+                "case_id": request.case_id,
+                "case_version": request.case_version,
+                "judge_type": "vlm",
+            },
+        )
+
+        log_db_access(
+            trace,
+            table="evidences_ocr",
+            operation="SELECT",
+            record_id=request.case_id,
+            details={"ocr_result_count": len(request.ocr_results or [])},
+        )
+
+        import time
+        t0 = time.time()
+
+        # Load OCR results from database if not provided in request
+        if not request.ocr_results:
+            request.ocr_results = self._load_ocr_from_db(request.case_id)
+
+        # Load case from database if not already loaded by caller
+        case_data = self._load_case_from_db(request.case_id)
+        if case_data:
+            request.explanation_text = case_data.get("explanation", {}).get("text", "") or request.explanation_text
+            request.system_events = case_data.get("events", []) or request.system_events
+            request.trip_planned_dropoff = case_data.get("trip", {}).get("planned_dropoff") or request.trip_planned_dropoff
+            request.trip_recorded_dropoff = case_data.get("trip", {}).get("recorded_dropoff") or request.trip_recorded_dropoff
+            # Context for registry-based scan (table/field to scan per reason code)
+            request._driver_ref = case_data.get("driver_ref", "")
+            request._trip_id = case_data.get("trip_id", "")
+            request._from_time = case_data.get("occurred_at")
+            request._to_time = case_data.get("flagged_at")
+
+        # Load policy clauses via RAG retriever from database
+        try:
+            retriever = PolicyRetriever(settings=self.settings, data_dir=self.data_dir)
+            retriever_result = retriever.retrieve(case_data or {}, query=request.explanation_text, top_k=5)
+            request.retrieved_clauses = [
+                {
+                    "clause_id": c.clause_id,
+                    "policy_id": c.policy_id,
+                    "version": c.version,
+                    "text": c.text,
+                    "source_ref": c.source_ref,
+                    "score": c.score,
+                }
+                for c in retriever_result
+            ]
+            log_db_access(
+                trace,
+                table="policies",
+                operation="SELECT",
+                record_id=request.case_id,
+                details={"clause_count": len(retriever_result)},
+            )
+        except Exception as exc:
+            logger.warning("RAG retrieval failed for case %s: %s", request.case_id, exc)
+            log_tool_usage(
+                trace,
+                tool="rag.retrieve",
+                input={"case_id": request.case_id, "query": request.explanation_text},
+                output={"error": str(exc)},
+                status="error",
+                error=str(exc),
+            )
+
         if self._client is None:
             # No API key: return a conservative INSUFFICIENT_EVIDENCE suggestion.
             return JudgeResponse(
@@ -492,32 +637,26 @@ class JudgeAdapter:
                 ),
                 raw_vlm_response=None,
             )
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="judge.evaluate",
+                input={
+                    "case_id": request.case_id,
+                    "reason": "no_api_key",
+                },
+                output={"suggested_outcome": "INSUFFICIENT_EVIDENCE", "confidence": None},
+                duration_ms=duration_ms,
+                status="ok",
+            )
 
         # ── Step 1: deterministic rules for clear-cut cases ──────────
-        det_outcome, det_reason = self._deterministic_outcome(request)
+        det_outcome, det_reason, det_facts = self._deterministic_outcome(request)
 
         if det_outcome is not None:
             # Deterministic rule gave a clear answer — use it, still build
             # structured outputs but skip the (unreliable in batch) VLM call.
-            trusted_events = [
-                e for e in (request.system_events or [])
-                if e.get("verification") == "SYSTEM_VERIFIED"
-            ]
-            dist = self._dropoff_km(
-                request.trip_planned_dropoff, request.trip_recorded_dropoff
-            )
-            facts = []
-            for e in trusted_events:
-                facts.append(JudgeFact(
-                    text=f"Sự kiện hệ thống: {e.get('type', '')}",
-                    source_refs=[e.get("source_ref", f"event:{request.case_id}")],
-                ))
-            if dist is not None:
-                facts.append(JudgeFact(
-                    text=f"Khoảng cách điểm trả thực tế so với kế hoạch: {dist:.2f}km"
-                    f" ({'ngoài ngưỡng 0.85km' if dist > 0.85 else 'trong ngưỡng 0.85km'}).",
-                    source_refs=[f"trip:{request.case_id}"],
-                ))
+            facts = list(det_facts)
 
             image_observations = []
             for ocr in (request.ocr_results or []):
@@ -577,6 +716,23 @@ class JudgeAdapter:
                 ),
                 raw_vlm_response=None,
             )
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="judge.evaluate.deterministic",
+                input={
+                    "case_id": request.case_id,
+                    "det_outcome": det_outcome,
+                    "det_reason": det_reason,
+                },
+                output={
+                    "suggested_outcome": det_outcome,
+                    "confidence": 0.95,
+                    "mode": "SYNTHETIC_HYBRID_JUDGE",
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
 
         # ── Step 2: ambiguous case → defer to VLM (Rule #4 etc.) ────
         # Build user message content: text + images
@@ -610,6 +766,7 @@ class JudgeAdapter:
                 )
 
         try:
+            vlm_t0 = time.time()
             response = self._client.chat.completions.create(
                 model=self.settings.nim_model_vlm,
                 messages=[
@@ -635,11 +792,43 @@ class JudgeAdapter:
             # Try to parse JSON from the response
             suggestion = self._parse_vlm_response(text, request)
 
+            vlm_duration_ms = (time.time() - vlm_t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="judge.evaluate.vlm",
+                input={
+                    "case_id": request.case_id,
+                    "model": self.settings.nim_model_vlm,
+                    "explanation_text": request.explanation_text[:200],
+                },
+                output={
+                    "suggested_outcome": suggestion.suggested_outcome.value,
+                    "confidence": suggestion.confidence,
+                    "facts_count": len(suggestion.facts),
+                    "conflicts_count": len(suggestion.conflicts),
+                },
+                duration_ms=vlm_duration_ms,
+                status="ok",
+            )
+
             return JudgeResponse(
                 suggestion=suggestion,
                 raw_vlm_response=text,
             )
         except Exception as exc:  # noqa: BLE001
+            vlm_duration_ms = (time.time() - vlm_t0) * 1000 if 'vlm_t0' in dir() else 0
+            log_tool_usage(
+                trace,
+                tool="judge.evaluate.vlm",
+                input={
+                    "case_id": request.case_id,
+                    "model": self.settings.nim_model_vlm,
+                },
+                output={"error": str(exc)},
+                duration_ms=vlm_duration_ms,
+                status="error",
+                error=str(exc),
+            )
             logger.exception("Judge VLM call failed")
             return JudgeResponse(
                 suggestion=JudgeSuggestion(
@@ -684,7 +873,7 @@ class JudgeAdapter:
 
         # Remove markdown fences
         if json_text.startswith("```"):
-            lines = json_text.split("\\n")
+            lines = json_text.split("\n")
             start = None
             end = None
             for i, line in enumerate(lines):

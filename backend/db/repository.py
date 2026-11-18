@@ -6,11 +6,63 @@ from typing import Any
 
 from backend.db import session_scope
 from backend.db.models import AnalysisORM, CaseORM, EvidenceORM, EvidenceOcrORM, ExplanationORM, ReviewORM, TicketORM, ChatSessionORM, ChatMessageORM
+from schemas.tables import CasesRow, ExplanationsRow, TicketsRow
 import uuid
 
 
 class CaseRepository:
-    """Persist and retrieve case-related aggregates."""
+    """Persist and retrieve case-related aggregates.
+
+    All write paths accept either a plain dict (legacy) or a Pydantic table
+    row schema from ``schemas.tables``. Row inputs are validated against the
+    schema before being written to the database.
+    """
+
+    # ── Row-schema (Pydantic) entry points ──────────────────────────────
+
+    def get_case_row(self, case_id: str) -> CasesRow | None:
+        """Get a case as a validated ``CasesRow`` schema, or None if not found."""
+        with session_scope() as session:
+            case = session.query(CaseORM).filter_by(case_id=case_id).first()
+        return case.to_row() if case is not None else None
+
+    def create_case_from_row(self, row: CasesRow) -> CasesRow:
+        """Create a case from a validated ``CasesRow`` schema.
+
+        Returns the persisted row (with any server-assigned defaults, e.g. ``id``).
+        """
+        with session_scope() as session:
+            case = CaseORM.from_row(row)
+            session.add(case)
+            session.flush()
+            session.refresh(case)
+            return case.to_row()
+
+    def create_explanation_from_row(self, row: ExplanationsRow) -> ExplanationsRow:
+        """Create an explanation from a validated ``ExplanationsRow`` schema."""
+        with session_scope() as session:
+            explanation = ExplanationORM.from_row(row)
+            session.add(explanation)
+            session.flush()
+            session.refresh(explanation)
+            return explanation.to_row()
+
+    def get_ticket_row(self, ticket_id: str) -> TicketsRow | None:
+        """Get a ticket as a validated ``TicketsRow`` schema, or None if not found."""
+        with session_scope() as session:
+            ticket = session.query(TicketORM).filter_by(ticket_id=ticket_id).first()
+        return ticket.to_row() if ticket is not None else None
+
+    def create_ticket_from_row(self, row: TicketsRow) -> TicketsRow:
+        """Create a ticket from a validated ``TicketsRow`` schema."""
+        with session_scope() as session:
+            ticket = TicketORM.from_row(row)
+            session.add(ticket)
+            session.flush()
+            session.refresh(ticket)
+            return ticket.to_row()
+
+    # ── Legacy dict-based entry points ──────────────────────────────────
 
     def create_case(self, case_data: dict[str, Any]) -> CaseORM:
         with session_scope() as session:

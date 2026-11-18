@@ -12,15 +12,55 @@ from sqlalchemy import (
     String,
     Text,
     Float,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 from backend.db import Base
+from schemas.tables import (
+    AccountLinkRow,
+    AccountSecurityLogRow,
+    AgentSuggestionsRow,
+    AnalysesRow,
+    AnalysisResultsRow,
+    AppEventLogRow,
+    CaseTripsRow,
+    CasesRow,
+    ChatMessagesRow,
+    ChatSessionsRow,
+    CommunicationLogRow,
+    DataSourceStatusRow,
+    DeliveryOrderRow,
+    DepotRepairOrderRow,
+    DeviceInfoRow,
+    DriverGpsPingRow,
+    DriverStatusLogRow,
+    EvidenceRow,
+    EvidencesOcrRow,
+    ExplanationsRow,
+    MapContextRow,
+    PaymentTransactionRow,
+    PolicyAcknowledgementRow,
+    PolicyConfigRow,
+    ReviewerDecisionsRow,
+    ReviewsRow,
+    SupportCaseRow,
+    TicketReviewsRow,
+    TicketsRow,
+    TripEventRow,
+    TripFareRow,
+    TripMediaRow,
+    TripOfferRow,
+    TripRouteRow,
+    UsersRow,
+    VehicleRegistryRow,
+)
 
 
 class CaseORM(Base):
     __tablename__ = "cases"
+    __row_class__ = CasesRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     case_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
@@ -37,6 +77,12 @@ class CaseORM(Base):
     explanation_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     gps_availability: Mapped[str] = mapped_column(String(16), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
+    # Khóa nối xuống bảng phụ (nullable: ca cũ chưa có). Nhiều chuyến/đơn của một ca nằm ở case_trips.
+    violation_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    violation_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    violation_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    order_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # -> delivery_order.order_id
+    account_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # -> account_link.account_id
 
     explanations: Mapped[list["ExplanationORM"]] = relationship(
         back_populates="case", cascade="all, delete-orphan"
@@ -57,6 +103,7 @@ class CaseORM(Base):
 
 class ExplanationORM(Base):
     __tablename__ = "explanations"
+    __row_class__ = ExplanationsRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     explanation_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
@@ -64,12 +111,13 @@ class ExplanationORM(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
-
+    reason_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     case: Mapped["CaseORM"] = relationship(back_populates="explanations")
 
 
 class EvidenceORM(Base):
     __tablename__ = "evidence"
+    __row_class__ = EvidenceRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     evidence_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -90,6 +138,7 @@ class EvidenceORM(Base):
 
 class AnalysisORM(Base):
     __tablename__ = "analyses"
+    __row_class__ = AnalysesRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     analysis_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -107,6 +156,7 @@ class AnalysisResultORM(Base):
     """Full advisory assessment JSON of the latest AI run for a case (what the reviewer screen shows)."""
 
     __tablename__ = "analysis_results"
+    __row_class__ = AnalysisResultsRow
 
     case_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     result_json: Mapped[str] = mapped_column(Text, nullable=False)
@@ -115,6 +165,7 @@ class AnalysisResultORM(Base):
 
 class ReviewORM(Base):
     __tablename__ = "reviews"
+    __row_class__ = ReviewsRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     review_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -128,6 +179,7 @@ class ReviewORM(Base):
 class ReviewerDecisionORM(Base):
     """A human reviewer's call on a case (the AI only drafts). The latest row per case wins."""
     __tablename__ = "reviewer_decisions"
+    __row_class__ = ReviewerDecisionsRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False, index=True)
@@ -140,6 +192,7 @@ class ReviewerDecisionORM(Base):
 class TicketORM(Base):
     """Driver appeal ticket — follows PENDING → UNRESOLVED → HUMAN_REVIEW → RESOLVED."""
     __tablename__ = "tickets"
+    __row_class__ = TicketsRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     ticket_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -164,6 +217,18 @@ class TicketORM(Base):
 
 
 
+class CaseTripORM(Base):
+    """Bảng nối case -> chuyến/đơn: một ca hành vi lặp lại (hủy chọn lọc, timeout, bot...) trải trên nhiều chuyến."""
+    __tablename__ = "case_trips"
+    __row_class__ = CaseTripsRow
+    __table_args__ = (UniqueConstraint("case_id", "trip_id", "order_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    case_id: Mapped[str] = mapped_column(String(64), ForeignKey("cases.case_id"), nullable=False, index=True)
+    trip_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    order_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+
+
 class EvidenceOcrORM(Base):
     """OCR extraction result for an evidence file — saved after OCR runs.
 
@@ -172,6 +237,7 @@ class EvidenceOcrORM(Base):
     judge, assessment) can read from the database instead of re-running OCR.
     """
     __tablename__ = "evidences_ocr"
+    __row_class__ = EvidencesOcrRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     evidence_id: Mapped[str] = mapped_column(String(64), ForeignKey("evidence.evidence_id"), nullable=False, index=True)
@@ -192,6 +258,7 @@ class EvidenceOcrORM(Base):
 class UserORM(Base):
     """Login account: a driver (DRIVER) or a reviewer (REVIEWER)."""
     __tablename__ = "users"
+    __row_class__ = UsersRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     user_ref: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -204,6 +271,7 @@ class UserORM(Base):
 class ChatSessionORM(Base):
     """Conversation session for driver chatbot RAG."""
     __tablename__ = "chat_sessions"
+    __row_class__ = ChatSessionsRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     session_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -222,6 +290,7 @@ class ChatSessionORM(Base):
 class ChatMessageORM(Base):
     """Individual message in a conversation session."""
     __tablename__ = "chat_messages"
+    __row_class__ = ChatMessagesRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     message_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -240,6 +309,7 @@ __all__ = [
     "ExplanationORM",
     "EvidenceORM",
     "EvidenceOcrORM",
+    "CaseTripORM",
     "AnalysisORM",
     "ReviewORM",
     "ReviewerDecisionORM",
@@ -259,6 +329,7 @@ class AgentSuggestionORM(Base):
     agent never flags fraud / not fraud on its own.
     """
     __tablename__ = "agent_suggestions"
+    __row_class__ = AgentSuggestionsRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     suggestion_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
@@ -281,6 +352,7 @@ class TicketReviewORM(Base):
     may only suggest. Once RESOLVED, a ticket must not be re-opened.
     """
     __tablename__ = "ticket_reviews"
+    __row_class__ = TicketReviewsRow
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     review_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)

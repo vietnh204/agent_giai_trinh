@@ -11,11 +11,14 @@ from __future__ import annotations
 import base64
 import json
 import re
+import time
 import httpx
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from backend.tracing import log_tool_usage, trace_workflow
 
 
 @dataclass
@@ -181,8 +184,22 @@ class MockOCRAdapter(OCRAdapter):
                 self._expected[row["evidence_id"]] = row
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        trace = trace_workflow(
+            case_id=evidence_id,
+            name="ocr.extract",
+            metadata={"evidence_id": evidence_id, "adapter": "mock"},
+        )
+        t0 = time.time()
         expected = self._expected.get(evidence_id)
         if expected is None:
+            log_tool_usage(
+                trace,
+                tool="ocr.mock.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "no mock label"},
+                status="error",
+                error="No mock label found",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="UNREADABLE",
@@ -211,13 +228,27 @@ class MockOCRAdapter(OCRAdapter):
                     source_ref=f.get("source_ref", f"evidence:{evidence_id}:page{f.get('page', 1)}"),
                 )
             )
-        return OCRResult(
+        result = OCRResult(
             evidence_id=evidence_id,
             status=status,
             fields=fields,
             quality_flags=list(expected.get("quality_flags", [])),
             source_ref=f"evidence:{evidence_id}",
         )
+        duration_ms = (time.time() - t0) * 1000
+        log_tool_usage(
+            trace,
+            tool="ocr.mock.extract",
+            input={"evidence_id": evidence_id, "file_path": str(file_path)},
+            output={
+                "status": result.status,
+                "field_count": len(result.fields),
+                "quality_flags": result.quality_flags,
+            },
+            duration_ms=duration_ms,
+            status="ok",
+        )
+        return result
 
 
 class NIMParseAdapter(OCRAdapter):
@@ -244,7 +275,21 @@ class NIMParseAdapter(OCRAdapter):
         ) if self.settings.nvidia_api_key else None
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        trace = trace_workflow(
+            case_id=evidence_id,
+            name="ocr.extract",
+            metadata={"evidence_id": evidence_id, "adapter": "parse"},
+        )
+        t0 = time.time()
         if not file_path.is_file():
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "file not found"},
+                status="error",
+                error=f"File not found: {file_path}",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -252,6 +297,14 @@ class NIMParseAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         if self._client is None:
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "no API key"},
+                status="error",
+                error="NVIDIA_API_KEY not configured; cannot call NIM Parse",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -414,6 +467,20 @@ class NIMParseAdapter(OCRAdapter):
                 # Không trích xuất được field nào → coi là UNREADABLE
                 status = "UNREADABLE"
 
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "status": status,
+                    "field_count": len(fields),
+                    "quality_flags": quality_flags,
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
+
             return OCRResult(
                 evidence_id=evidence_id,
                 status=status,
@@ -422,6 +489,16 @@ class NIMParseAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         except httpx.HTTPStatusError as exc:
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": f"HTTP {exc.response.status_code}"},
+                duration_ms=duration_ms,
+                status="error",
+                error=f"HTTP {exc.response.status_code}: {exc.response.text[:200]}",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -429,6 +506,16 @@ class NIMParseAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         except Exception as exc:  # noqa: BLE001 — network / API errors become ERROR status
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.parse.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": str(exc)},
+                duration_ms=duration_ms,
+                status="error",
+                error=str(exc),
+            )
             msg = str(exc)
             return OCRResult(
                 evidence_id=evidence_id,
@@ -466,7 +553,21 @@ class NIMVLMAdapter(OCRAdapter):
                 self._client = None
 
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        trace = trace_workflow(
+            case_id=evidence_id,
+            name="ocr.extract",
+            metadata={"evidence_id": evidence_id, "adapter": "vlm"},
+        )
+        t0 = time.time()
         if not file_path.is_file():
+            log_tool_usage(
+                trace,
+                tool="ocr.vlm.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "file not found"},
+                status="error",
+                error=f"File not found: {file_path}",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -474,6 +575,14 @@ class NIMVLMAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         if self._client is None:
+            log_tool_usage(
+                trace,
+                tool="ocr.vlm.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": "no API key"},
+                status="error",
+                error="NVIDIA_API_KEY not configured; cannot call NIM VLM",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="ERROR",
@@ -571,6 +680,18 @@ class NIMVLMAdapter(OCRAdapter):
                         source_ref=f"evidence:{evidence_id}:page{item.get('page', 1)}",
                     )
                 )
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.vlm.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "status": "OK" if fields else "UNREADABLE",
+                    "field_count": len(fields),
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
             return OCRResult(
                 evidence_id=evidence_id,
                 status="OK" if fields else "UNREADABLE",
@@ -578,6 +699,16 @@ class NIMVLMAdapter(OCRAdapter):
                 source_ref=f"evidence:{evidence_id}",
             )
         except Exception as exc:  # noqa: BLE001
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.vlm.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={"error": str(exc)},
+                duration_ms=duration_ms,
+                status="error",
+                error=str(exc),
+            )
             msg = str(exc)
             if "404" in msg:
                 msg = (
@@ -681,16 +812,166 @@ class FallbackOCRAdapter(OCRAdapter):
                 if x1 <= 0.05 and y1 <= 0.05 and x2 >= 0.95 and y2 >= 0.95:
                     return False
 
-        combined_text = " ".join(f.value for f in result.fields)
-        if _is_gibberish_text(combined_text):
+        # Heuristic: Parse extracted incidental scene text (e.g. words from a
+        # sidewalk sign in a flooded-road photo) rather than structured
+        # document content. Such images should be handled by VLM instead.
+        if self._looks_like_scene_text(result):
             return False
+
+        # Heuristic: Parse is hallucinating content on a blurry/unreadable
+        # image (e.g. fake invoice fields with nonsense email domains).
+        if self._looks_like_hallucination(result):
+            return False
+
+        # Only apply the gibberish check when fields lack proper layout
+        # bounding boxes. If Parse produced fields with varied, reasonable
+        # bboxes, the text is likely legitimate OCR output (possibly
+        # multi-language), not random character clusters.
+        has_proper_bboxes = any(
+            f.bbox and len(f.bbox) == 4
+            and not (
+                f.bbox[0] <= 0.05
+                and f.bbox[1] <= 0.05
+                and f.bbox[2] >= 0.95
+                and f.bbox[3] >= 0.95
+            )
+            for f in result.fields
+        )
+        if not has_proper_bboxes:
+            combined_text = " ".join(f.value for f in result.fields)
+            if _is_gibberish_text(combined_text):
+                return False
+
         return True
 
+    def _looks_like_scene_text(self, result: OCRResult) -> bool:
+        """Detect when Parse extracted incidental scene text rather than
+        structured document fields.
+
+        Returns True when VLM should handle the image instead. Heuristics:
+
+        * All extracted fields are generic ``text`` (no recognized document
+          fields such as case_reference, depot_id, depot_name, category,
+          description).
+        * One or more text fields carry a full-page / near-full-page bbox
+          (e.g. [0, 0, ~1, ~1]) — Parse dumped the whole scene as one block.
+        * Short combined generic text (sidewalk sign, street label, …).
+        """
+        if not result.fields:
+            return False
+
+        text_fields = [f for f in result.fields if f.field == "text"]
+        if len(text_fields) != len(result.fields):
+            return False
+
+        # Full-page or near-full-page text block = Parse dumped the scene.
+        # A single field covering most of the image (> 70% area) indicates
+        # Parse dumped the whole scene as one block. Individual fields that
+        # merely touch an edge (e.g. a wide invoice table row) are NOT scene
+        # dumps and should stay with Parse.
+        for f in text_fields:
+            bbox = f.bbox
+            if bbox and len(bbox) == 4:
+                x1, y1, x2, y2 = bbox
+                area = (x2 - x1) * (y2 - y1)
+                if area > 0.70:
+                    return True
+
+        # Short combined generic text (sidewalk sign, street label, …)
+        combined = " ".join(f.value for f in text_fields).strip()
+        if 0 < len(combined.split()) <= 30:
+            return True
+
+        return False
+
+    def _looks_like_hallucination(self, result: OCRResult) -> bool:
+        """Detect when Parse is hallucinating content on a blurry/unreadable
+        image.
+
+        Heuristics:
+        * Email addresses with suspicious, keyboard-smash-like domains
+          (no standard TLD such as .com, .vn, .org, .net, .edu, .gov).
+        * Nonsense words that look like random character clusters.
+        """
+        import re
+
+        combined = " ".join(f.value for f in result.fields)
+
+        # Fake email addresses: local-part@domain where the domain lacks a
+        # standard TLD and looks like a keyboard smash (e.g. @prookmaiccom,
+        # @mailhatx.com).
+        email_pattern = re.findall(r"[\w.+-]+@[\w.-]+", combined)
+        for email in email_pattern:
+            domain = email.split("@")[-1].lower()
+            # Standard TLDs are 2–6 alphabetic chars after the last dot.
+            tld_match = re.search(r"\.([a-z]{2,6})$", domain)
+            if tld_match:
+                tld = tld_match.group(1)
+                standard_tlds = {
+                    "com", "org", "net", "edu", "gov", "mil", "int",
+                    "vn", "us", "uk", "de", "fr", "jp", "cn", "kr",
+                    "au", "ca", "in", "br", "mx", "nl", "ch", "se",
+                    "no", "dk", "fi", "pl", "ru", "tr", "ie", "sg",
+                    "hk", "tw", "th", "my", "ph", "id", "za",
+                }
+                if tld not in standard_tlds:
+                    return True
+            else:
+                # No dot+TLD at all → suspicious domain
+                return True
+
+        return False
+
     def extract(self, evidence_id: str, file_path: Path) -> OCRResult:
+        """Run OCR on a single evidence file with Parse → VLM fallback."""
+        trace = trace_workflow(
+            case_id=evidence_id,
+            name="ocr.extract",
+            metadata={"evidence_id": evidence_id, "adapter": "fallback"},
+        )
+        t0 = time.time()
         # Step 1: Try Parse adapter first
         parse_result = self.parse_adapter.extract(evidence_id, file_path)
         if self._is_sufficient(parse_result):
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.fallback.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "adapter_used": "parse",
+                    "status": parse_result.status,
+                    "field_count": len(parse_result.fields),
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
             return parse_result
+
+        # Parse hallucinated content on a blurry/unreadable image (e.g. fake
+        # invoice fields with nonsense email domains). Return UNREADABLE
+        # instead of falling through to VLM — VLM cannot read blurry text
+        # either, and a description would be misleading.
+        if self._looks_like_hallucination(parse_result):
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.fallback.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "adapter_used": "parse",
+                    "status": "UNREADABLE",
+                    "reason": "parse_hallucination",
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
+            return OCRResult(
+                evidence_id=evidence_id,
+                status="UNREADABLE",
+                quality_flags=["PARSE_HALLUCINATION"],
+                source_ref=f"evidence:{evidence_id}",
+            )
 
         # Nếu Parse xác định ảnh mờ (SYNTHETIC_BLUR) → toàn bộ ảnh là class_Picture
         # không có văn bản đọc được. VLM cũng không đọc được tốt hơn, không nên
@@ -699,15 +980,63 @@ class FallbackOCRAdapter(OCRAdapter):
             parse_result.status == "UNREADABLE"
             and "SYNTHETIC_BLUR" in parse_result.quality_flags
         ):
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.fallback.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "adapter_used": "parse",
+                    "status": parse_result.status,
+                    "reason": "synthetic_blur_skip_vlm",
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
             return parse_result
 
         # Step 2: Fall back to VLM adapter
         vlm_result = self.vlm_adapter.extract(evidence_id, file_path)
 
-        # Step 3: Return the better result
-        if self._is_sufficient(vlm_result):
+        # Step 3: Return the better result.
+        # VLM produces natural-language image descriptions, not OCR fields,
+        # so the gibberish / scene-text heuristics (designed for Parse output)
+        # do not apply. A VLM result with OK status and at least one field is
+        # sufficient.
+        vlm_sufficient = (
+            vlm_result.status == "OK"
+            and vlm_result.error_message is None
+            and len(vlm_result.fields) > 0
+        )
+        if vlm_sufficient:
+            duration_ms = (time.time() - t0) * 1000
+            log_tool_usage(
+                trace,
+                tool="ocr.fallback.extract",
+                input={"evidence_id": evidence_id, "file_path": str(file_path)},
+                output={
+                    "adapter_used": "vlm",
+                    "status": vlm_result.status,
+                    "field_count": len(vlm_result.fields),
+                },
+                duration_ms=duration_ms,
+                status="ok",
+            )
             return vlm_result
         # Neither is sufficient; return Parse result (it has structured fields)
+        duration_ms = (time.time() - t0) * 1000
+        log_tool_usage(
+            trace,
+            tool="ocr.fallback.extract",
+            input={"evidence_id": evidence_id, "file_path": str(file_path)},
+            output={
+                "adapter_used": "parse_fallback",
+                "status": parse_result.status,
+                "field_count": len(parse_result.fields),
+            },
+            duration_ms=duration_ms,
+            status="ok",
+        )
         return parse_result
 
 

@@ -1,0 +1,55 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `users`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "user_ref": {
+      "title": "User Ref",
+      "type": "string"
+    },
+    "role": {
+      "title": "Role",
+      "type": "string"
+    },
+    "display_name": {
+      "title": "Display Name",
+      "type": "string"
+    },
+    "password_hash": {
+      "title": "Password Hash",
+      "type": "string"
+    },
+    "created_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Created At"
+    }
+  },
+  "required": [
+    "user_ref",
+    "role",
+    "display_name",
+    "password_hash"
+  ],
+  "title": "UsersRow",
+  "type": "object"
+}

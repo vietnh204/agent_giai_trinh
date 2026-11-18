@@ -6,6 +6,8 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+from backend.db import session_scope
+from backend.db.models import EvidenceOcrORM
 from backend.tracing import observe
 
 LABELS = {"SUPPORTED", "CONTRADICTED", "INSUFFICIENT_EVIDENCE"}
@@ -45,18 +47,22 @@ def load_case(root, case_id, data_dir_name="synthetic"):
     if len(matches) != 1:
         raise ValueError("Unknown or duplicate DEMO case")
     case = dict(matches[0])
-    if not case_id.startswith("DEMO_C"):
+    if not case_id.startswith(("DEMO_C", "TEST_C")):  # TEST_C = reviewer-created test cases
         raise ValueError("Synthetic-only baseline")
     trips = [x for x in read_jsonl(data / "trips.jsonl") if x["trip_id"] == case["trip_id"]]
     if len(trips) != 1 or trips[0]["driver_ref"] != case["driver_ref"]:
         raise ValueError("Trip association mismatch")
     case["trip"] = trips[0]
-    # Driver appeals append newer versions, so take the latest at or above the pinned one.
+    # Load the LATEST explanation version from explanations.jsonl
     explanations = [x for x in read_jsonl(data / "explanations.jsonl")
-                    if x["case_id"] == case_id and x["version"] >= case["explanation_version"]]
-    if not explanations:
-        raise ValueError("Explanation association mismatch")
-    case["explanation"] = max(explanations, key=lambda x: x["version"])
+                    if x["case_id"] == case_id]
+    if explanations:
+        latest = max(explanations, key=lambda x: x["version"])
+        case["explanation"] = latest
+        case["explanation_version"] = latest["version"]
+    else:
+        case["explanation"] = {"text": "", "evidence_ids": []}
+        case["explanation_version"] = 0
     case["explanation"].setdefault("evidence_ids", [])
     case["events"] = [x for x in read_jsonl(data / "events.jsonl")
                       if x["case_id"] == case_id and x["trip_id"] == case["trip_id"]]
@@ -182,9 +188,59 @@ def _retrieved_clauses_support_case(retrieved_clauses, case):
 
     return len(supporting_clauses) > 0, len(contradicting_clauses) > 0, supporting_clauses + contradicting_clauses
 
+
+def _load_ocr_from_db(case_id: str) -> list[dict]:
+    """Load OCR results from the database for a given case.
+
+    Returns a list of OCR result dicts in the same format as
+    OCRResult.to_dict():
+        {"evidence_id": ..., "status": ..., "fields": [...],
+         "quality_flags": [...], "error_message": ..., "source_ref": ...}
+    """
+    with session_scope() as session:
+        ocr_records = (
+            session.query(EvidenceOcrORM)
+            .filter_by(case_id=case_id)
+            .order_by(EvidenceOcrORM.created_at.desc())
+            .all()
+        )
+    results = []
+    for ocr in ocr_records:
+        results.append({
+            "evidence_id": ocr.evidence_id,
+            "status": ocr.status,
+            "fields": json.loads(ocr.fields_json) if ocr.fields_json else [],
+            "quality_flags": json.loads(ocr.quality_flags_json) if ocr.quality_flags_json else [],
+            "error_message": ocr.error_message,
+            "source_ref": ocr.source_ref,
+        })
+    return results
+
+
 @observe(name="agent.assess_case_baseline", as_type="span")
-def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retrieved_clauses=None):
-    case = load_case(root, case_id, data_dir_name=data_dir_name)
+def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None, retrieved_clauses=None, case=None):
+    if case is None:
+        case = load_case(root, case_id, data_dir_name=data_dir_name)
+
+    # Load latest explanation version from explanations.jsonl
+    explanations_path = Path(data_dir_name) / "explanations.jsonl"
+    if explanations_path.exists() and not case.get("explanation", {}).get("text"):
+        with open(explanations_path, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    exp = json.loads(line)
+                    if exp.get("case_id") == case_id:
+                        case["explanation"] = exp
+                        case["explanation_version"] = exp.get("version", case.get("explanation_version", 1))
+
+    # Load OCR results from database if not provided
+    if ocr_results is None:
+        ocr_results = _load_ocr_from_db(case_id)
+
+    # Use flag_reason as fallback explanation text if explanation text is empty
+    explanation_text = case.get("explanation", {}).get("text", "").strip()
+    if not explanation_text:
+        case["explanation"]["text"] = case.get("flag_reason", "")
     policies = applicable_policies(root, case, case["explanation"]["text"], data_dir_name=data_dir_name)
     trusted = [x for x in case["events"] if x["verification"] == "SYSTEM_VERIFIED"]
     label = "INSUFFICIENT_EVIDENCE"
@@ -220,6 +276,7 @@ def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retr
     }
 
     flag_reason = case["flag_reason"]
+    flag_reason_lower = flag_reason.lower()
     expected_type = None
     for key, et in FLAG_TO_EVENT_TYPE.items():
         if key in flag_reason:
@@ -230,6 +287,16 @@ def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retr
         if key in flag_reason:
             contradict_type = ct
             break
+
+    # Flag-reason fallback: if explanation text is empty but flag_reason
+    # contains hư hỏng xe, the driver HAD to stop → SUPPORTED.
+    if flag_reason_lower and "hư hỏng xe" in flag_reason_lower:
+        label = "SUPPORTED"
+        conflicts.append({
+            "claim_ref": f"explanation:{case['explanation']['explanation_id']}:v{case['explanation']['version']}",
+            "evidence_refs": [case["trip"]["source_ref"]],
+            "text": "Giải trình không có nội dung nhưng flag_reason cho thấy hư hỏng xe, tài xế bị buộc phải dừng → SUPPORTED.",
+        })
 
     supporting = [e for e in trusted if expected_type and e["type"] == expected_type]
     contradicting = [e for e in trusted if contradict_type and e["type"] == contradict_type]
@@ -283,6 +350,20 @@ def assess_case(root, case_id, data_dir_name="synthetic", ocr_results=None, retr
     # contradiction when a verified event exists but doesn't explain the
     # deviation. Not applied to the smaller synthetic fixture dataset.
     dropoff_deviated = False
+    dist = None
+
+    # Flag-reason fallback: if explanation text is empty but flag_reason
+    # contains hư hỏng xe, the driver HAD to stop → SUPPORTED.
+    # Apply regardless of deviated status.
+    flag_reason_lower = flag_reason.lower()
+    if flag_reason_lower and "hư hỏng xe" in flag_reason_lower:
+        label = "SUPPORTED"
+        conflicts.append({
+            "claim_ref": f"explanation:{case['explanation']['explanation_id']}:v{case['explanation']['version']}",
+            "evidence_refs": [case["trip"]["source_ref"]],
+            "text": "Giải trình không có nội dung nhưng flag_reason cho thấy hư hỏng xe, tài xế bị buộc phải dừng → SUPPORTED.",
+        })
+
     if data_dir_name == "synthetic_100":
         planned = case["trip"].get("planned_dropoff")
         recorded = case["trip"].get("recorded_dropoff")

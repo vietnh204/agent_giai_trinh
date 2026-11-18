@@ -140,7 +140,7 @@ class JudgeRequest(BaseModel):
 
     case_id: str = Field(..., min_length=1)
     case_version: int = Field(..., ge=1)
-    explanation_text: str = Field(..., min_length=1)
+    explanation_text: str = Field(default="")
     explanation_evidence_ids: list[str] = Field(default_factory=list)
     ocr_results: list[dict[str, Any]] = Field(default_factory=list)
     retrieved_clauses: list[dict[str, Any]] = Field(default_factory=list)
