@@ -109,12 +109,12 @@ def register_rule(rule: ScanRule) -> ScanRule:
     return rule
 
 
-# ── Rule definitions (6-7 independent rules, one per reason group) ─────────
+# ── Rule definitions (10 reason codes + OTHER_UNKNOWN, theo 20_case_vi_pham_ly_do_bang_can_quet.md) ─────────
 
 
 RULE_APP_SYSTEM_ERROR = ScanRule(
     reason_code="APP_SYSTEM_ERROR",
-    group="Lỗi app, hệ thống, đồng bộ, sai timestamp",
+    group="Lỗi app: crash, lag, nhận nhầm, không đồng bộ, không nhận thông báo, cổng thanh toán",
     description=(
         "Kiểm tra incident/lỗi API trùng cửa sổ thời gian và phạm vi ảnh hưởng "
         "gồm tài xế này; hoặc created_at khác xa received_at/synced_at."
@@ -123,6 +123,7 @@ RULE_APP_SYSTEM_ERROR = ScanRule(
         ScanTarget("app_event_log", "driver_ref", "Sự kiện app (crash, lỗi API, lag, đồng bộ…) liên quan tài xế"),
         ScanTarget("trip_offer", "driver_ref", "Offer có displayed/sent/trạng thái bất thường quanh thời điểm sự kiện"),
         ScanTarget("trip_event", "driver_ref", "Sự kiện chuyến có timestamp sai hoặc đồng bộ muộn"),
+        ScanTarget("payment_transaction", "driver_ref", "Lỗi cổng thanh toán, trạng thái giao dịch sai"),
     ),
     evidence_fields=("event_type", "client_time", "server_time", "error_code", "incident_id", "incident_scope"),
     human_review_required=False,
@@ -131,7 +132,7 @@ SCAN_REGISTRY.register(RULE_APP_SYSTEM_ERROR)
 
 RULE_CUSTOMER_REQUEST = ScanRule(
     reason_code="CUSTOMER_REQUEST",
-    group="Khách yêu cầu, đổi điểm, hủy, không liên lạc được",
+    group="Khách yêu cầu, đổi điểm, hủy, không liên lạc được, không xuất hiện, nhận hộ",
     description=(
         "Có chat hoặc cuộc gọi trước sự kiện; trip_event ghi đổi điểm hoặc "
         "cancel_by là khách. Không có liên lạc; chính tài xế đề nghị hủy → mâu thuẫn."
@@ -140,6 +141,7 @@ RULE_CUSTOMER_REQUEST = ScanRule(
         ScanTarget("communication_log", "driver_ref", "Liên lạc khách/tài xế trước sự kiện"),
         ScanTarget("trip_event", "driver_ref", "Đổi điểm / hủy chuyến (cancel_by, cancel_reason_code)"),
         ScanTarget("support_case", "driver_ref", "Hồ sơ khiếu nại liên quan"),
+        ScanTarget("delivery_order", "driver_ref", "Đơn giao: đổi địa chỉ, nhận hộ"),
     ),
     evidence_fields=("channel", "direction", "started_at", "message_text", "cancel_by", "cancel_reason_code"),
     human_review_required=False,
@@ -148,7 +150,7 @@ SCAN_REGISTRY.register(RULE_CUSTOMER_REQUEST)
 
 RULE_DEVICE_ISSUE = ScanRule(
     reason_code="DEVICE_ISSUE",
-    group="Thiết bị: hết pin, tiết kiệm pin, khởi động lại, đổi máy",
+    group="Thiết bị: hết pin, khởi động lại, đổi máy, máy cũ",
     description=(
         "Pin tụt sát 0 trước khoảng trống GPS; last_boot_at sau khoảng trống; "
         "có đổi thiết bị. Pin còn cao; quyền vị trí bị tắt thủ công → mâu thuẫn."
@@ -165,7 +167,7 @@ SCAN_REGISTRY.register(RULE_DEVICE_ISSUE)
 
 RULE_ROAD_MAP_CONTEXT = ScanRule(
     reason_code="ROAD_MAP_CONTEXT",
-    group="Đường cấm, tắc, bản đồ sai, điểm đón khó vào",
+    group="Đường cấm, tắc, phân luồng, bản đồ sai, điểm đón khó vào",
     description=(
         "map_context có cấm đường, sự cố hoặc giao thông nặng, hiệu lực và vị trí khớp "
         "lộ trình. Có tuyến thay thế hợp lý; không có hạn chế nào → mâu thuẫn."
@@ -182,7 +184,7 @@ SCAN_REGISTRY.register(RULE_ROAD_MAP_CONTEXT)
 
 RULE_RELATION_SHARED_NETWORK = ScanRule(
     reason_code="RELATION_SHARED_NETWORK",
-    group="Quen biết thật, dùng chung mạng hoặc thanh toán",
+    group="Quen biết thật, khách quen, hoạt động cố định một khu vực",
     description=(
         "Chỉ là bối cảnh, không chứng minh gì. Trả về mức liên kết, số chuyến chung, "
         "dòng tiền quay lại; luôn chuyển chuyên viên."
@@ -198,24 +200,83 @@ RULE_RELATION_SHARED_NETWORK = ScanRule(
 )
 SCAN_REGISTRY.register(RULE_RELATION_SHARED_NETWORK)
 
-RULE_POLICY_ALLOWED = ScanRule(
-    reason_code="POLICY_ALLOWED",
-    group="Chính sách, hợp đồng, khuyến mãi cho phép",
+RULE_VEHICLE_FLEET = ScanRule(
+    reason_code="VEHICLE_FLEET",
+    group="Xe sửa, xe sự cố, xe sắp hết pin hoặc nhiên liệu, xe thay thế, kiểm định, mô hình đội xe",
     description=(
-        "Chính sách có hiệu lực tại thời điểm sự kiện (effective_from/to) và cho phép "
-        "hành vi (allow_multi_app, contract_type). Chính sách cấm hoặc chưa hiệu lực → mâu thuẫn."
+        "Phiếu sửa hoặc phê duyệt tạm thời có trước sự kiện; GPS gần xưởng; hết pin/nhiên liệu thì GPS sau "
+        "sự kiện đi thẳng tới trạm sạc/cây xăng. Phiếu tạo sau sự kiện (ghi bù), không có phê duyệt, xưởng "
+        "không tồn tại, hoặc sau khi hủy vẫn nhận chuyến khác → mâu thuẫn."
     ),
     targets=(
-        ScanTarget("policy_config", "driver_ref", "Quy định chính sách có hiệu lực"),
+        ScanTarget("vehicle_registry", "driver_ref", "Xe, phê duyệt tạm thời, hiệu lực kiểm định/bảo hiểm"),
+        ScanTarget("depot_repair_order", "driver_ref", "Phiếu sửa chữa/bảo dưỡng và thời điểm tạo phiếu"),
+        ScanTarget("driver_gps_ping", "driver_ref", "GPS gần xưởng, trạm sạc, cây xăng"),
+        ScanTarget("map_context", "driver_ref", "POI trạm sạc/cây xăng"),
     ),
-    evidence_fields=("policy_id", "version", "effective_from", "effective_to", "allow_multi_app", "contract_type"),
+    evidence_fields=("ticket_id", "depot_id", "check_in", "check_out", "ticket_created_at", "approval_status", "temporary_approval_from", "temporary_approval_to"),
     human_review_required=False,
 )
-SCAN_REGISTRY.register(RULE_POLICY_ALLOWED)
+SCAN_REGISTRY.register(RULE_VEHICLE_FLEET)
+
+RULE_DRIVER_BUSY_OFF_DUTY = ScanRule(
+    reason_code="DRIVER_BUSY_OFF_DUTY",
+    group="Đang lái, đang bận chuyến khác, nghỉ ngắn, hết ca, đi sạc hoặc đổ nhiên liệu, chờ hợp lệ, ít khách",
+    description=(
+        "status và status_source khớp lời khai (hết ca, đang chờ khách/đơn, ở hàng đợi); GPS dừng tại vị trí "
+        "phù hợp; không có offer được hiển thị. Đang online và có offer hiển thị mà không phản hồi, hoặc GPS "
+        "không có điểm dừng tương ứng → mâu thuẫn."
+    ),
+    targets=(
+        ScanTarget("driver_status_log", "driver_ref", "Trạng thái, nguồn trạng thái, hàng đợi"),
+        ScanTarget("driver_gps_ping", "driver_ref", "Điểm dừng GPS"),
+        ScanTarget("trip_event", "driver_ref", "Chuyến đang chờ/đang thực hiện"),
+        ScanTarget("delivery_order", "driver_ref", "Đơn đang thực hiện"),
+        ScanTarget("trip_offer", "driver_ref", "Offer có được hiển thị hay không"),
+        ScanTarget("map_context", "driver_ref", "Khu chờ hợp lệ, trạm sạc, cây xăng"),
+    ),
+    evidence_fields=("status", "status_source", "from_time", "to_time", "queue_zone", "displayed_at", "response"),
+    human_review_required=False,
+)
+SCAN_REGISTRY.register(RULE_DRIVER_BUSY_OFF_DUTY)
+
+RULE_GPS_INACCURATE = ScanRule(
+    reason_code="GPS_INACCURATE",
+    group="GPS lệch, trôi hoặc nhảy tại điểm đón, điểm trả hoặc khi tính tốc độ",
+    description=(
+        "accuracy_m lớn hoặc provider không phải GPS; vị trí trong gps_quality_zone; tọa độ nhảy rồi quay lại "
+        "chuỗi bình thường. accuracy_m tốt, chuỗi ping liên tục ở vị trí bị nghi, hoặc có is_mock_flag → mâu thuẫn."
+    ),
+    targets=(
+        ScanTarget("driver_gps_ping", "driver_ref", "Chất lượng và chuỗi ping quanh sự kiện"),
+        ScanTarget("map_context", "driver_ref", "Vùng GPS kém (hầm, nhà cao tầng)"),
+        ScanTarget("device_info", "driver_ref", "Model thiết bị, integrity flags"),
+    ),
+    evidence_fields=("accuracy_m", "provider", "satellite_count", "is_mock_flag", "gps_quality_zone", "gap_seconds"),
+    human_review_required=False,
+)
+SCAN_REGISTRY.register(RULE_GPS_INACCURATE)
+
+RULE_DRIVER_ACTION = ScanRule(
+    reason_code="DRIVER_ACTION",
+    group="Thao tác của tài xế: bấm nhầm, vô tình tắt app, quên tắt online, thao tác nhanh",
+    description=(
+        "Thao tác đơn lẻ và được sửa ngay sau đó; không lặp lại nhiều lần trong 30 ngày. Cùng loại thao tác "
+        "lặp lại thường xuyên, hoặc response_time_ms quá ngắn và quá đồng đều qua nhiều offer → mâu thuẫn."
+    ),
+    targets=(
+        ScanTarget("app_event_log", "driver_ref", "Thao tác bấm nhầm, đóng app, đồng bộ"),
+        ScanTarget("trip_offer", "driver_ref", "Thời gian phản hồi offer"),
+        ScanTarget("driver_status_log", "driver_ref", "Trạng thái online bị bỏ quên"),
+    ),
+    evidence_fields=("event_type", "client_time", "responded_at", "response_time_ms", "status", "repeat_count_30d"),
+    human_review_required=False,
+)
+SCAN_REGISTRY.register(RULE_DRIVER_ACTION)
 
 RULE_EMERGENCY_SAFETY = ScanRule(
     reason_code="EMERGENCY_SAFETY",
-    group="Khẩn cấp, sức khỏe, an toàn",
+    group="Khẩn cấp, sức khỏe, an toàn, tránh va chạm",
     description=(
         "Ghi nhận có hay không hồ sơ SOS, sự cố hoặc bằng chứng gần thời điểm đó. "
         "Không phủ nhận hành vi; luôn chuyển chuyên viên."
@@ -399,7 +460,10 @@ __all__ = [
     "RULE_DEVICE_ISSUE",
     "RULE_ROAD_MAP_CONTEXT",
     "RULE_RELATION_SHARED_NETWORK",
-    "RULE_POLICY_ALLOWED",
+    "RULE_VEHICLE_FLEET",
+    "RULE_DRIVER_BUSY_OFF_DUTY",
+    "RULE_GPS_INACCURATE",
+    "RULE_DRIVER_ACTION",
     "RULE_EMERGENCY_SAFETY",
     "RULE_OTHER_UNKNOWN",
 ]
