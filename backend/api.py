@@ -206,7 +206,7 @@ def _resolve_data_dir() -> Path:
     return d
 
 data_dir_resolved = _resolve_data_dir()
-assembler = CaseAssembler(data_dir=data_dir_resolved)
+assembler = CaseAssembler(data_dir=data_dir_resolved, use_db=True)
 # OCR_ADAPTER=auto -> fallback (Parse, then VLM) when NVIDIA_API_KEY is set, otherwise mock.
 _ocr_kind = settings.ocr_adapter.lower()
 if _ocr_kind == "auto":

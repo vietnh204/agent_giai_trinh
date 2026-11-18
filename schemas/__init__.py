@@ -166,6 +166,7 @@ __all__ = [
     "TripMediaRow",
     "TripOfferRow",
     "TripRouteRow",
+    "TripsRow",
     "UsersRow",
     "VehicleRegistryRow",
 ]

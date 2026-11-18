@@ -101,11 +101,13 @@ def init_db() -> None:
 _KEY_COLUMNS = {
     "cases": {"violation_type": "VARCHAR(64)", "violation_from": "DATETIME", "violation_to": "DATETIME",
               "order_id": "VARCHAR(64)", "account_id": "VARCHAR(64)"},
-    "explanations": {"reason_code": "VARCHAR(64)"},
+    "explanations": {"reason_code": "VARCHAR(64)", "evidence_ids_json": "TEXT"},
     # bảng phụ tra theo driver_ref hoặc device_id + cửa sổ thời gian
     "driver_gps_ping": {"device_id": "TEXT"},
     "driver_status_log": {"device_id": "TEXT"},
     "communication_log": {"device_id": "TEXT"},
+    "trip_event": {"case_id": "VARCHAR(64)", "source": "VARCHAR(128)"},
+    "policy_config": {"status": "VARCHAR(32)", "title": "VARCHAR(256)", "clause_id": "VARCHAR(64)", "section": "VARCHAR(64)", "text": "TEXT", "document_ref": "VARCHAR(256)", "approved_by_ref": "VARCHAR(64)", "synthetic": "INTEGER", "source_ref": "VARCHAR(128)"},
 }
 _KEY_INDEXES = [  # (tên, bảng, cột)
     ("ix_cases_driver_ref", "cases", "driver_ref"), ("ix_cases_trip_id", "cases", "trip_id"),
@@ -161,6 +163,10 @@ from backend.db.models import (
     EvidenceOcrORM,
     ChatSessionORM,
     ChatMessageORM,
+    TripEventORM,
+    TripsORM,
+    PolicyConfigORM,
+    DriverGpsPingORM,
 )  # noqa: F401
 
 __all__ = [

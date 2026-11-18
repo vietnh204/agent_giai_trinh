@@ -53,6 +53,7 @@ from schemas.tables import (
     TripMediaRow,
     TripOfferRow,
     TripRouteRow,
+    TripsRow,
     UsersRow,
     VehicleRegistryRow,
 )
@@ -112,7 +113,15 @@ class ExplanationORM(Base):
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     reason_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    evidence_ids_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     case: Mapped["CaseORM"] = relationship(back_populates="explanations")
+
+    @property
+    def evidence_ids(self) -> list[str]:
+        import json
+        if self.evidence_ids_json:
+            return json.loads(self.evidence_ids_json)
+        return []
 
 
 class EvidenceORM(Base):
@@ -217,6 +226,123 @@ class TicketORM(Base):
 
 
 
+class TripsORM(Base):
+    """Thông tin chuyến đi — bảng trips."""
+    __tablename__ = "trips"
+    __row_class__ = TripsRow
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trip_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    driver_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    planned_dropoff_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    planned_dropoff_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    recorded_dropoff_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    recorded_dropoff_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_ref: Mapped[str] = mapped_column(String(128), nullable=False)
+
+
+class TripEventORM(Base):
+    """Sự kiện chuyến đi — bảng trip_event."""
+    __tablename__ = "trip_event"
+    __row_class__ = TripEventRow
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    case_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    driver_ref: Mapped[str] = mapped_column(String(64), nullable=False)
+    trip_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    customer_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    actor: Mapped[str] = mapped_column(String(16), nullable=False)
+    verification: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    event_created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    event_received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    event_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cancel_by: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    cancel_reason_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pickup_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pickup_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pickup_address: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    dropoff_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dropoff_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    dropoff_address: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    service_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    wait_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    wait_duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class PolicyConfigORM(Base):
+    """Quy định chính sách — bảng policy_config."""
+    __tablename__ = "policy_config"
+    __row_class__ = PolicyConfigRow
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    policy_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="APPROVED")
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    version: Mapped[str] = mapped_column(String(32), nullable=False)
+    tenant_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    market: Mapped[str] = mapped_column(String(16), nullable=False)
+    use_case_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    clause_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    section: Mapped[str] = mapped_column(String(64), nullable=False)
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    document_ref: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    approved_by_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    synthetic: Mapped[bool | None] = mapped_column(Integer, nullable=True)  # 0/1 for SQLite bool
+    effective_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    rule_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    contract_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    allow_multi_app: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    wait_time_threshold_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fee_rules_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    promo_rules_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Stored as JSON text in DB
+    use_case_codes_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    @property
+    def use_case_codes(self) -> list[str]:
+        import json
+        if self.use_case_codes_json:
+            return json.loads(self.use_case_codes_json)
+        if self.use_case_code:
+            return [self.use_case_code]
+        return []
+
+
+class DriverGpsPingORM(Base):
+    """GPS ping — bảng driver_gps_ping."""
+    __tablename__ = "driver_gps_ping"
+    __row_class__ = DriverGpsPingRow
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    driver_ref: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    trip_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lat: Mapped[float] = mapped_column(Float, nullable=False)
+    lon: Mapped[float] = mapped_column(Float, nullable=False)
+    accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    speed: Mapped[float | None] = mapped_column(Float, nullable=True)
+    heading: Mapped[float | None] = mapped_column(Float, nullable=True)
+    provider: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    satellite_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_background: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    is_mock_flag: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    gap_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    device_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
 class CaseTripORM(Base):
     """Bảng nối case -> chuyến/đơn: một ca hành vi lặp lại (hủy chọn lọc, timeout, bot...) trải trên nhiều chuyến."""
     __tablename__ = "case_trips"
@@ -310,6 +436,8 @@ __all__ = [
     "EvidenceORM",
     "EvidenceOcrORM",
     "CaseTripORM",
+    "TripEventORM",
+    "TripsORM",
     "AnalysisORM",
     "ReviewORM",
     "ReviewerDecisionORM",
@@ -318,6 +446,10 @@ __all__ = [
     "TicketReviewORM",
     "ChatSessionORM",
     "ChatMessageORM",
+    "TripEventORM",
+    "TripsORM",
+    "PolicyConfigORM",
+    "DriverGpsPingORM",
 ]
 
 
