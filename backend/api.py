@@ -381,8 +381,24 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
             file_path = _pdf_first_page_png(file_path) or file_path  # shortcut: only page 1 is read
         if file_path.exists() and file_path.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp"):
             ocr_res = ocr_adapter.extract(ev.get("evidence_id", ""), file_path)
-            ocr_results.append(ocr_res.to_dict())
+            ocr_dict = ocr_res.to_dict()
+            ocr_results.append(ocr_dict)
             evidence_image_paths.append(str(file_path))
+            try:  # lưu OCR chỉ để tra cứu sau; lỗi ghi DB không được làm hỏng thẩm định
+                if not case_repo.get_ocr_result(ocr_res.evidence_id):  # chạy lại không nhân đôi dòng
+                    case_repo.create_ocr_result(
+                        {
+                            "evidence_id": ocr_res.evidence_id,
+                            "case_id": case_id,
+                            "status": ocr_res.status,
+                            "fields_json": json.dumps(ocr_dict.get("fields", []), ensure_ascii=False),
+                            "quality_flags_json": json.dumps(ocr_dict.get("quality_flags", []), ensure_ascii=False),
+                            "error_message": ocr_res.error_message,
+                            "source_ref": ocr_res.source_ref,
+                        }
+                    )
+            except Exception:
+                logger.warning("Không lưu được OCR của %s", ocr_res.evidence_id, exc_info=True)
 
     # 2. Retrieve policy clauses via RAG
     explanation_text = case.get("explanation", {}).get("text", "")

@@ -1,0 +1,60 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `reviews`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "review_id": {
+      "title": "Review Id",
+      "type": "string"
+    },
+    "case_id": {
+      "title": "Case Id",
+      "type": "string"
+    },
+    "analysis_id": {
+      "title": "Analysis Id",
+      "type": "string"
+    },
+    "reviewer_ref": {
+      "title": "Reviewer Ref",
+      "type": "string"
+    },
+    "decision": {
+      "title": "Decision",
+      "type": "string"
+    },
+    "decided_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Decided At"
+    }
+  },
+  "required": [
+    "review_id",
+    "case_id",
+    "analysis_id",
+    "reviewer_ref",
+    "decision"
+  ],
+  "title": "ReviewsRow",
+  "type": "object"
+}
