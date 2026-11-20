@@ -137,6 +137,7 @@ def import_synthetic_data(data_dir: str = "data/synthetic") -> dict[str, int]:
                     version=e.get("version", 1),
                     submitted_at=_parse_iso(e["submitted_at"]),
                     text=e["text"],
+                    evidence_ids_json=json.dumps(e.get("evidence_ids", [])),
                 )
             )
             counts["explanations"] += 1

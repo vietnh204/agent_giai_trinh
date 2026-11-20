@@ -13,6 +13,7 @@ import {
 } from "@/lib/reviewer";
 import CaseHistory, { type CaseHistoryData } from "@/components/CaseHistory";
 import { distanceKm, EVENT_TYPE, FLAG_SOURCE, GPS_STATUS, RouteSketch, VERIFICATION } from "@/components/CaseDetailModal";
+import { toFactCard, type FactCard, type ScanFact, type Tone } from "@/lib/factFormat";
 
 interface LatLon { lat: number; lon: number }
 
@@ -30,7 +31,8 @@ interface Detail extends CaseHistoryData {
 interface Ref { text: string; source_refs?: string[] }
 interface Assessment {
   assessment?: string;
-  facts?: Ref[];
+  facts?: ScanFact[];
+  notes?: Ref[];
   unverified_claims?: Ref[];
   conflicts?: { text: string; claim_ref?: string; evidence_refs?: string[] }[];
   missing_information?: string[];
@@ -190,12 +192,71 @@ function RefChips({ refs }: { refs?: string[] }) {
   );
 }
 
-const FACT_TEXT: Record<string, string> = {
+// Kết quả lưu trước khi backend có `notes`: câu diễn giải này còn nằm trong facts → chuyển sang khu Lưu ý.
+const LEGACY_NOTE: Record<string, string> = {
   "Planned and recorded drop-off differ; this alone does not establish fraud.":
     "Điểm trả thực tế khác điểm trả kế hoạch — riêng điều này không chứng minh gian lận.",
 };
 
-function FactItem({ fact }: { fact: Ref }) {
+const TONE: Record<Tone, string> = {
+  verified: VERIFICATION.SYSTEM_VERIFIED.className,
+  asserted: VERIFICATION.DRIVER_ASSERTED.className,
+  neutral: VERIFICATION.UNVERIFIED.className,
+};
+
+// Fact quét từ bảng: nhãn trái / giá trị phải; ref nguồn thu nhỏ ở chân thẻ, bấm để xem bản ghi gốc.
+function ScanFactCard({ fact, card }: { fact: ScanFact; card: FactCard }) {
+  const found = fact.data_status === "FOUND";
+  return (
+    <li className={`min-w-0 rounded-lg border p-2.5 space-y-1.5 text-xs ${found ? "border-slate-200 bg-white" : "border-dashed border-slate-300 bg-slate-50"}`}>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{card.table}</p>
+          <p className="font-bold text-slate-900">{card.title}</p>
+          {card.headline && <p className={found ? "font-medium text-slate-800 tabular-nums" : "italic text-slate-600"}>{card.headline}</p>}
+        </div>
+        {card.badge && <span className={`shrink-0 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${TONE[card.badge.tone]}`}>{card.badge.label}</span>}
+      </div>
+      {card.rows.length > 0 && (
+        <dl className="grid grid-cols-[minmax(6rem,40%)_minmax(0,1fr)] gap-x-3 gap-y-1">
+          {card.rows.map((r, i) => (
+            <React.Fragment key={i}>
+              <dt className="text-slate-600">{r.label}</dt>
+              <dd className="min-w-0 text-slate-900 tabular-nums">{r.value}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      )}
+      {!!fact.source_refs?.length && (
+        <details>
+          <summary className="cursor-pointer list-none font-mono text-[10px] text-slate-500 hover:text-slate-700" title="Xem bản ghi gốc">
+            {fact.source_refs.join(" · ")}
+          </summary>
+          <pre className="mt-1 p-2 rounded bg-slate-50 border border-slate-200 font-mono text-[10px] text-slate-700 whitespace-pre-wrap">
+            {JSON.stringify(fact.fields ?? { data_status: fact.data_status, text: fact.text }, null, 1)}
+          </pre>
+        </details>
+      )}
+    </li>
+  );
+}
+
+function NoteList({ items }: { items: Ref[] }) {
+  return (
+    <ul className="space-y-1">
+      {items.map((n, i) => (
+        <li key={i} className="text-xs italic leading-relaxed text-slate-700">
+          {n.text}
+          {!!n.source_refs?.length && <span className="block not-italic font-mono text-[10px] text-slate-500">{n.source_refs.join(" · ")}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function FactItem({ fact }: { fact: ScanFact }) {
+  const card = toFactCard(fact);
+  if (card) return <ScanFactCard fact={fact} card={card} />;
   const text = fact.text.trim();
   const ocr = text.match(/^OCR evidence \(([^)]*)\):\s*([\s\S]*)$/);
   if (ocr) {
@@ -238,13 +299,13 @@ function FactItem({ fact }: { fact: Ref }) {
   const depot = text.match(/^System-verified depot visit at (.+)\.$/);
   return (
     <li className="rounded-lg border border-slate-100 px-2.5 py-1.5 text-xs text-slate-800 leading-relaxed">
-      {depot ? `Hệ thống xác minh đã ghé kho ${depot[1]}.` : FACT_TEXT[text] ?? text}
+      {depot ? `Hệ thống xác minh đã ghé kho ${depot[1]}.` : text}
       <RefChips refs={fact.source_refs} />
     </li>
   );
 }
 
-function FactList({ items }: { items?: Ref[] }) {
+function FactList({ items }: { items?: ScanFact[] }) {
   if (!items?.length) return <p className="text-xs text-slate-600">Không có mục nào.</p>;
   return <ul className="space-y-1.5">{items.map((f, i) => <FactItem key={i} fact={f} />)}</ul>;
 }
@@ -370,7 +431,7 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
   const deviation = trip.planned_dropoff && trip.recorded_dropoff ? distanceKm(trip.planned_dropoff, trip.recorded_dropoff) : null;
   const gps = GPS_STATUS[c.gps_availability] ?? GPS_STATUS.MISSING;
   const verified = detail.events.filter((e) => e.verification === "SYSTEM_VERIFIED").length;
-  const events = [...detail.events].sort((a, b) => a.occurred_at.localeCompare(b.occurred_at));
+  const events = [...detail.events].sort((a, b) => (a.occurred_at ?? "").localeCompare(b.occurred_at ?? ""));
   const duration = formatDuration(trip.started_at, trip.ended_at);
   const pill = STATUS_PILL[c.status] ?? STATUS_PILL.PENDING_REVIEW;
   const driverName = names[c.driver_ref] ?? c.driver_ref;
@@ -381,6 +442,13 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
     }, {})
   );
   const outcome = OUTCOME_LABEL[ai?.assessment ?? ""];
+  // GPS và bối cảnh bản đồ đã có ở mục "Dữ liệu đối soát & sơ đồ lộ trình" nên không lặp lại trong FACTS
+  const HIDDEN_FACT_TABLES = ["map_context", "driver_gps_ping"];
+  const facts = ai?.facts?.filter((f) => !LEGACY_NOTE[f.text.trim()] && !HIDDEN_FACT_TABLES.includes(f.source_table ?? ""));
+  const notes: Ref[] = [
+    ...(ai?.notes ?? []),
+    ...(ai?.facts ?? []).filter((f) => LEGACY_NOTE[f.text.trim()]).map((f) => ({ ...f, text: LEGACY_NOTE[f.text.trim()] })),
+  ];
   const chosen = OPTIONS.find((o) => o.code === decision);
   const canSubmit = !!decision && comment.trim().length >= 10;
   const prior = detail.reviewer_decision;
@@ -540,7 +608,7 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
         </div>
 
         {/* RIGHT */}
-        <div className="lg:col-span-5 flex flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+        <div className="lg:col-span-5 min-w-0 flex flex-col gap-4 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto overflow-x-hidden [overflow-wrap:anywhere]">
           <section className="rounded-xl p-4 bg-secondary-container/25 border border-primary-container shadow-sm space-y-3">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-primary-container/40">
               <h3 className="flex items-center gap-2 font-bold text-on-primary-container"><span className="material-symbols-outlined text-primary">smart_toy</span>Đối soát tự động (bản nháp AI)</h3>
@@ -561,9 +629,15 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                     <p className={`inline-block px-2.5 py-1 rounded-lg text-xs font-bold ${outcome.className}`}>{outcome.label}</p>
                   ) : <p className="text-xs text-slate-600">AI chưa đưa ra kết luận.</p>}
                 </div>
+                {notes.length > 0 && (
+                  <div className="p-3 rounded-lg border border-dashed border-slate-300 bg-slate-50/80 space-y-1.5">
+                    <span className="px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[11px] font-bold">LƯU Ý · Diễn giải, không phải dữ liệu</span>
+                    <NoteList items={notes} />
+                  </div>
+                )}
                 <div className="bg-white/95 p-3 rounded-lg border border-emerald-200 space-y-1.5">
                   <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">FACTS · Dữ liệu xác thực</span>
-                  <FactList items={ai.facts} />
+                  <FactList items={facts} />
                 </div>
                 <div className="bg-white/95 p-3 rounded-lg border border-secondary-container space-y-1.5">
                   <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold">CLAIMS · Tài xế tự khai (chưa xác minh)</span>

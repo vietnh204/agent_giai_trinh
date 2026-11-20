@@ -34,6 +34,11 @@ class JudgeFact(BaseModel):
 
     text: str = Field(default="", description="Fact description")
     source_refs: list[str] = Field(default_factory=list, description="Lineage source references")
+    # Có khi fact đến từ quét bảng: UI dựng thẻ theo bảng thay vì in chuỗi text.
+    source_table: str | None = Field(default=None, description="Scanned table name")
+    source_id: str | None = Field(default=None, description="Record key in source_table")
+    data_status: str | None = Field(default=None, description="FOUND | NO_EVENT | SOURCE_ERROR")
+    fields: dict[str, Any] | None = Field(default=None, description="Non-null columns of the scanned row")
 
 
 class JudgeUnverifiedClaim(BaseModel):

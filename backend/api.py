@@ -23,6 +23,7 @@ from collections import defaultdict
 import hashlib
 import json
 import logging
+import re
 import threading
 import time
 import uuid
@@ -246,6 +247,7 @@ def _seed_cases() -> None:
                     explanation_version=c.get("explanation_version", 1),
                     gps_availability=c["gps_availability"],
                     status=c["status"],
+                    violation_type=c.get("violation_type"),
                 )
             )
 
@@ -444,13 +446,36 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
     judge_req._flag_reason = case.get("flag_reason", "")
     judge_resp = judge_adapter.evaluate(judge_req)
 
+    result = baseline
     if judge_resp.suggestion and judge_resp.suggestion.suggested_outcome:
         judge_conf = judge_resp.suggestion.confidence or 0.0
         if judge_conf >= 0.8 and judge_resp.suggestion.suggested_outcome.value != baseline.get("assessment"):
             analysis_id = f"DEMO_A_{case_id}_v{case.get('case_version', 1)}"
-            return suggestion_to_assessment(judge_resp.suggestion, analysis_id)
+            result = suggestion_to_assessment(judge_resp.suggestion, analysis_id)
+    result = {**result, "notes": baseline.get("notes", [])}  # lưu ý tất định của baseline đúng với cả kết quả judge
+    return _facts_from_scan(result, judge_resp.suggestion, judge_req.explanation_evidence_ids)
 
-    return baseline
+
+# Fact quét bảng của judge luôn mở đầu bằng "[<data_status>]" (xem JudgeAdapter._deterministic_outcome).
+_SCAN_FACT = re.compile(r"\[(FOUND|NO_EVENT|SOURCE_ERROR)\]")
+
+
+def _facts_from_scan(assessment: dict[str, Any], suggestion: Any, evidence_ids: list[str]) -> dict[str, Any]:
+    """Facts hiển thị cho chuyên viên: bỏ fact rút từ OCR/ảnh (ảnh đã nằm ở mục Tài liệu đính kèm), thêm dữ liệu quét bảng.
+
+    Dữ liệu quét có trong ``suggestion.facts`` dù kết quả cuối là baseline (judge dưới ngưỡng tin cậy), nên phải ghép lại ở đây.
+    """
+    def from_image(f: dict[str, Any]) -> bool:  # ref kiểu "image_1", "OCR_EV_x", "evidence:EV_x:page1" hoặc "EV_x"
+        return any(r.startswith("image_") or any(i in r for i in evidence_ids) for r in f.get("source_refs", []))
+
+    kept = [f for f in assessment.get("facts", []) if not from_image(f)]
+    have = {f["text"] for f in kept}
+    scan = [
+        f.model_dump()
+        for f in (suggestion.facts if suggestion else [])
+        if _SCAN_FACT.match(f.text) and f.text not in have
+    ]
+    return {**assessment, "facts": scan + kept}
 
 
 # ── Core Endpoints ───────────────────────────────────────────────────────────
@@ -1217,6 +1242,7 @@ async def submit_case_appeal(
                     version=version,
                     text=payload.explanation,
                     submitted_at=datetime.now(timezone.utc),
+                    evidence_ids_json=json.dumps(payload.evidence_ids),
                 )
                 session.add(exp)
     except Exception as exc:
@@ -1234,14 +1260,24 @@ async def submit_case_appeal(
     }
 
 
+_VIOLATION_CATALOG = json.loads((ROOT / "backend" / "violation_catalog.json").read_text(encoding="utf-8"))
+
+
+@app.get("/api/violation-catalog")
+async def violation_catalog(user: UserORM = Depends(current_user)) -> dict[str, Any]:
+    """20 loại vi phạm và các lý do giải trình tương ứng (sinh từ 20_case_vi_pham_ly_do_bang_can_quet.md)."""
+    return _VIOLATION_CATALOG
+
+
 class TestCaseSpec(BaseModel):
     flag_reason: str = Field(min_length=1, max_length=500)
     flag_source: str = Field(default="dispatch_desk", min_length=1, max_length=64)
+    violation_type: str | None = Field(default=None, max_length=64)  # mã trong violation_catalog.json
 
 
 class TestCasesRequest(BaseModel):
     driver_ref: str = Field(min_length=1)
-    cases: list[TestCaseSpec] = Field(min_length=1, max_length=10)
+    cases: list[TestCaseSpec] = Field(min_length=1, max_length=20)
     template_case_id: str = "DEMO_C001"
 
 
@@ -1283,7 +1319,8 @@ async def create_test_cases(payload: TestCasesRequest, user: UserORM = Depends(c
         case_id, trip_id = f"TEST_C{suffix}", f"TEST_T{suffix}"
         cases.append({**tpl_case, "case_id": case_id, "trip_id": trip_id, "driver_ref": payload.driver_ref,
                       "flag_reason": spec.flag_reason.strip(), "flag_source": spec.flag_source,
-                      "flagged_at": now.isoformat(), "status": "PENDING_REVIEW"})
+                      "flagged_at": now.isoformat(), "status": "PENDING_REVIEW",
+                      **({"violation_type": spec.violation_type} if spec.violation_type else {})})
         exps.append({**tpl_exp, "case_id": case_id, "explanation_id": f"TEST_EXP{suffix}",
                      "version": cases[-1]["explanation_version"], "evidence_ids": []})
         trips.append({**tpl_trip, "trip_id": trip_id, "driver_ref": payload.driver_ref, "source_ref": f"test_trip:{trip_id}"})
@@ -1302,6 +1339,9 @@ async def create_test_cases(payload: TestCasesRequest, user: UserORM = Depends(c
     _seed_cases()
     try:
         import_synthetic_data(str(dd))
+        from scripts.load_test_data import load_data  # assembler đọc DB (use_db=True): cần cả trips/events/GPS
+
+        load_data(str(dd))
     except Exception as exc:
         logger.warning("Could not import test cases into DB: %s", exc)
     return {"created": [c["case_id"] for c in cases], "driver_ref": payload.driver_ref}

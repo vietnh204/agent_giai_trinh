@@ -37,6 +37,8 @@ export default function AppealModal({
   const [caseReason, setCaseReason] = useState("");
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [reason, setReason] = useState("tunnel");
+  // Lý do xổ xuống theo loại vi phạm của hồ sơ (backend/violation_catalog.json); thiếu thì dùng danh sách chung REASONS.
+  const [catalogReasons, setCatalogReasons] = useState<{ id: string; label: string }[]>([]);
   const [explanation, setExplanation] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Tệp đang tải hoặc lỗi; giữ File để "Thử lại" không phải chọn lại. Server dedupe theo nội dung nên gửi lại không tạo bản trùng.
@@ -53,12 +55,26 @@ export default function AppealModal({
     setTripId("");
     setCaseReason("");
     setEvidence([]);
+    setCatalogReasons([]);
     fetch(`/api/cases/${caseId}?assess=false`)
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data) return;
         setTripId(data.trip?.trip_id || data.case?.trip_id || "");
         setCaseReason(data.case?.flag_reason || "");
+        const vt = data.case?.violation_type;
+        if (vt) {
+          fetch("/api/violation-catalog")
+            .then((r) => (r.ok ? r.json() : null))
+            .then((cat) => {
+              const list = cat?.[vt]?.reasons;
+              if (Array.isArray(list) && list.length) {
+                setCatalogReasons(list);
+                setReason(list[0].id);
+              }
+            })
+            .catch(() => {}); // lỗi tải danh mục: giữ danh sách lý do chung
+        }
         setEvidence(Array.isArray(data.evidence) ? data.evidence : []);
         if (data.explanation?.text) setExplanation(data.explanation.text);
       })
@@ -135,7 +151,7 @@ export default function AppealModal({
               <span className="material-symbols-outlined text-[22px]">edit_document</span>
             </div>
             <div>
-              <h3 className="font-extrabold text-slate-900 text-base sm:text-lg">Nộp Hồ Sơ Giải Trình Vi Phạm</h3>
+              <h3 className="font-extrabold text-slate-900 text-base sm:text-lg">Nộp hồ sơ giải trình vi phạm</h3>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="text-xs text-slate-500">
                   Mã hồ sơ: <strong className="text-teal-800">#{caseId}</strong>
@@ -162,6 +178,17 @@ export default function AppealModal({
             <legend className="font-bold text-slate-800 block">
               1. Lý do giải trình chính <span className="text-red-500">*</span>
             </legend>
+            {catalogReasons.length > 0 ? (
+              <select
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-900"
+              >
+                {catalogReasons.map((r) => (
+                  <option key={r.id} value={r.id}>{r.label}</option>
+                ))}
+              </select>
+            ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {REASONS.map((r) => (
                 <label
@@ -185,6 +212,7 @@ export default function AppealModal({
                 </label>
               ))}
             </div>
+            )}
           </fieldset>
 
           {/* 2. Detailed Explanation */}

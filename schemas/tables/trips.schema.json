@@ -1,14 +1,18 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "TripsRow",
-  "type": "object",
+  "additionalProperties": false,
+  "description": "Dòng của bảng `trips`.",
   "properties": {
     "id": {
       "anyOf": [
-        { "type": "integer" },
-        { "type": "null" }
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
       ],
-      "default": null
+      "default": null,
+      "title": "Id"
     },
     "trip_id": {
       "title": "Trip Id",
@@ -25,40 +29,61 @@
     },
     "ended_at": {
       "anyOf": [
-        { "format": "date-time", "type": "string" },
-        { "type": "null" }
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
       ],
       "default": null,
       "title": "Ended At"
     },
     "planned_dropoff_lat": {
       "anyOf": [
-        { "type": "number" },
-        { "type": "null" }
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
       ],
       "default": null,
       "title": "Planned Dropoff Lat"
     },
     "planned_dropoff_lon": {
       "anyOf": [
-        { "type": "number" },
-        { "type": "null" }
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
       ],
       "default": null,
       "title": "Planned Dropoff Lon"
     },
     "recorded_dropoff_lat": {
       "anyOf": [
-        { "type": "number" },
-        { "type": "null" }
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
       ],
       "default": null,
       "title": "Recorded Dropoff Lat"
     },
     "recorded_dropoff_lon": {
       "anyOf": [
-        { "type": "number" },
-        { "type": "null" }
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
       ],
       "default": null,
       "title": "Recorded Dropoff Lon"
@@ -79,5 +104,6 @@
     "status",
     "source_ref"
   ],
-  "additionalProperties": false
+  "title": "TripsRow",
+  "type": "object"
 }

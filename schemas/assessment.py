@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -23,6 +25,19 @@ class FactItem(BaseModel):
 
     text: str = Field(..., min_length=1, description="Fact description")
     source_refs: list[str] = Field(..., min_length=1, description="Lineage source references")
+    source_table: str | None = Field(default=None, description="Scanned table name (structured fact)")
+    source_id: str | None = Field(default=None, description="Record key in source_table")
+    data_status: str | None = Field(default=None, description="FOUND | NO_EVENT | SOURCE_ERROR")
+    fields: dict[str, Any] | None = Field(default=None, description="Non-null columns of the scanned row")
+
+
+class NoteItem(BaseModel):
+    """Diễn giải của engine (không phải dữ liệu); UI hiển thị tách khỏi facts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(..., min_length=1, description="Interpretive note")
+    source_refs: list[str] = Field(default_factory=list, description="Data the note is about")
 
 
 class UnverifiedClaim(BaseModel):
@@ -65,6 +80,7 @@ class AssessmentSchema(BaseModel):
     analysis_id: str = Field(..., min_length=1, description="Unique analysis result ID")
     assessment: AssessmentOutcome = Field(..., description="Assessment verdict")
     facts: list[FactItem] = Field(default_factory=list, description="Verified facts")
+    notes: list[NoteItem] = Field(default_factory=list, description="Interpretive notes, kept apart from facts")
     unverified_claims: list[UnverifiedClaim] = Field(default_factory=list, description="Unverified claims")
     conflicts: list[ConflictItem] = Field(default_factory=list, description="Identified conflicts")
     missing_information: list[str] = Field(default_factory=list, description="Missing required items")
@@ -79,6 +95,7 @@ __all__ = [
     "AssessmentOutcome",
     "RecommendedAction",
     "FactItem",
+    "NoteItem",
     "UnverifiedClaim",
     "ConflictItem",
     "PolicyRef",

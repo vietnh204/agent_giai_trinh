@@ -21,10 +21,12 @@ const X0 = 60;
 const X1 = 720;
 const Y_TOP = 20;
 const Y_ZERO = 190;
-const GRID_YS = [20, 65, 110, 155];
+const GRID_YS = [20, 62.5, 105, 147.5]; // 4 evenly spaced gridlines → ticks at max, 3/4, 1/2, 1/4
 
 function buildChart(daily: DailyActivity[], metric: Metric) {
-  const max = Math.max(1, ...daily.map((d) => d[metric]));
+  const rawMax = Math.max(1, ...daily.map((d) => d[metric]));
+  // counts round up to a multiple of 4 so every tick is a whole number; hours keep decimals
+  const max = metric === "hours" ? rawMax : Math.max(4, Math.ceil(rawMax / 4) * 4);
   const points = daily.map((d, i) => ({
     cx: daily.length === 1 ? (X0 + X1) / 2 : X0 + (i * (X1 - X0)) / (daily.length - 1),
     cy: Y_ZERO - (d[metric] / max) * (Y_ZERO - Y_TOP),
@@ -175,7 +177,18 @@ export default function OverviewView({ overview, onNavigateTab }: OverviewViewPr
         {daily.length === 0 ? (
           <p className="py-10 text-center text-xs text-slate-500">Chưa có dữ liệu hoạt động.</p>
         ) : (
-          <div className="relative w-full h-52 sm:h-60 pt-2 select-none">
+          <div className="relative w-full pt-2 select-none">
+            <div className="relative h-52 sm:h-60">
+            {/* y labels are HTML: SVG text would shrink with the stretched viewBox on phones */}
+            {chart.yLabels.map((lbl, idx) => (
+              <span
+                key={idx}
+                style={{ top: `${(GRID_YS[idx] / 210) * 100}%`, width: `${(38 / 760) * 100}%` }}
+                className="absolute left-0 -translate-y-1/2 text-right text-[11px] text-slate-500 whitespace-nowrap"
+              >
+                {lbl}
+              </span>
+            ))}
             <svg className="w-full h-full overflow-visible" preserveAspectRatio="none" viewBox="0 0 760 210">
               <defs>
                 <linearGradient id="area-teal-grad" x1="0" x2="0" y1="0" y2="1">
@@ -187,11 +200,6 @@ export default function OverviewView({ overview, onNavigateTab }: OverviewViewPr
                 <line key={y} className="chart-grid-line" x1="45" x2="740" y1={y} y2={y} />
               ))}
               <line stroke="#e2e8f0" strokeWidth="1.2" x1="45" x2="740" y1={Y_ZERO} y2={Y_ZERO} />
-              {chart.yLabels.map((lbl, idx) => (
-                <text key={idx} fill="#94a3b8" fontSize="10" textAnchor="end" x="38" y={GRID_YS[idx] + 4}>
-                  {lbl}
-                </text>
-              ))}
               <path d={chart.areaPath} fill="url(#area-teal-grad)" />
               <path d={chart.linePath} fill="none" stroke="#00696e" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" />
               {chart.points.map((pt) => (
@@ -211,9 +219,17 @@ export default function OverviewView({ overview, onNavigateTab }: OverviewViewPr
                 </circle>
               ))}
             </svg>
-            <div className="flex justify-between pl-10 pr-3 pt-1 text-[11px] font-semibold text-slate-500">
-              {chart.points.map((pt) => (
-                <span key={pt.title}>{pt.title}</span>
+            </div>
+            {/* labels sit at the same x% as their points; on phones every 2nd one is hidden to avoid overflow */}
+            <div className="relative h-5 mt-1 text-[11px] font-semibold text-slate-500">
+              {chart.points.map((pt, i) => (
+                <span
+                  key={pt.title}
+                  style={{ left: `${(pt.cx / 760) * 100}%` }}
+                  className={`absolute -translate-x-1/2 whitespace-nowrap ${i % 2 ? "hidden sm:block" : ""}`}
+                >
+                  {pt.title.slice(0, 5)}
+                </span>
               ))}
             </div>
             {tooltip && (

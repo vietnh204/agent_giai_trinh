@@ -33,6 +33,7 @@ from schemas.tables import (
     DataSourceStatusRow,
     DeliveryOrderRow,
     DepotRepairOrderRow,
+    DepotRow,
     DeviceInfoRow,
     DriverGpsPingRow,
     DriverStatusLogRow,
@@ -224,6 +225,24 @@ class TicketORM(Base):
     )
 
 
+
+
+class DepotORM(Base):
+    """Danh mục kho/xưởng (depot.jsonl) — bảng depot."""
+    __tablename__ = "depot"
+    __row_class__ = DepotRow
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    depot_id: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    depot_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    city_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    name: Mapped[str] = mapped_column(String(256), nullable=False)
+    lat: Mapped[float] = mapped_column(Float, nullable=False)
+    lon: Mapped[float] = mapped_column(Float, nullable=False)
+    operational_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    gps_recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
 
 class TripsORM(Base):

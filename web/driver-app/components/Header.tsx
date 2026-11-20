@@ -37,7 +37,7 @@ export default function Header({ user, actionCount, onNavigateTab, onLogout }: H
 
         <span className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#dff5f6] text-[#004d50] font-bold text-xs border border-[#b8e8eb] ml-2">
           <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          Cổng Hỗ Trợ &amp; Giải Trình
+          Cổng hỗ trợ &amp; giải trình
         </span>
       </div>
 

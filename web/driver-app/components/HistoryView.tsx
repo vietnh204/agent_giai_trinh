@@ -47,7 +47,7 @@ export default function HistoryView() {
         <div>
           <h2 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
             <span className="material-symbols-outlined text-[#00696e]">fact_check</span>
-            Lịch Sử Giải Trình
+            Lịch sử giải trình
           </h2>
           <p className="text-xs text-slate-500">
             Hồ sơ của bạn đã hoàn tất thẩm định

@@ -118,7 +118,7 @@ export default function ViolationsView({
         <div>
           <h2 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
             <span className="material-symbols-outlined text-[#00696e]">gavel</span>
-            Danh Sách Sự Cố &amp; Vi Phạm
+            Danh sách sự cố &amp; vi phạm
           </h2>
           <p className="text-xs text-slate-500">
             Các hồ sơ bị gắn cờ trên chuyến đi của bạn
@@ -193,40 +193,29 @@ export default function ViolationsView({
           return (
             <div
               key={c.case_id}
-              className="bg-white border border-amber-200 hover:border-amber-300 rounded-xl p-3.5 sm:p-4 shadow-xs hover:shadow-sm transition-all flex flex-col gap-3"
+              className="bg-white border border-slate-200 hover:border-[#59c1c7] rounded-xl p-3.5 sm:px-5 sm:py-4 shadow-xs hover:shadow-sm transition-all flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-5"
             >
-              {/* DÒNG 1 (Header - Thông tin vi phạm) */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="material-symbols-outlined text-amber-500 text-[20px] shrink-0 font-medium">
-                    warning
-                  </span>
-                  <h3 className="font-bold text-slate-900 text-sm sm:text-base leading-snug">
-                    {getViolationTitle(c)}
-                  </h3>
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadge.className}`}
-                  >
+              <span className="material-symbols-outlined text-amber-500 text-[22px] shrink-0 hidden sm:block">warning</span>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <h3 className="font-bold text-slate-900 text-sm sm:text-base leading-snug">{getViolationTitle(c)}</h3>
+                <div className="flex items-center gap-2 flex-wrap text-xs">
+                  <span className={`px-2.5 py-0.5 rounded-full font-semibold border ${statusBadge.className}`}>
                     {statusBadge.label}
                   </span>
-                </div>
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 font-bold text-xs border border-amber-200 shrink-0 self-start sm:self-auto">
-                  <span className="material-symbols-outlined text-[14px]">flag</span>
-                  <span>Gắn cờ: {formatDate(c.flagged_at)}</span>
+                  <span className="inline-flex items-center gap-1 text-slate-500 font-medium">
+                    <span className="material-symbols-outlined text-[14px]">flag</span>
+                    Gắn cờ {formatDate(c.flagged_at)}
+                  </span>
                 </div>
               </div>
-
-              {/* DÒNG 2 (Action Buttons - Ngay bên dưới dòng 1) */}
-              <div className="flex items-center justify-end pt-0.5">
-                <button
-                  type="button"
-                  onClick={() => setDetailCase(c)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-gray-700 text-xs font-bold shadow-xs transition-all cursor-pointer"
-                >
-                  <span>Xem chi tiết</span>
-                  <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setDetailCase(c)}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 hover:border-[#00696e] hover:bg-teal-50 text-[#00696e] text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer"
+              >
+                <span>Xem chi tiết</span>
+                <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
+              </button>
             </div>
           );
         })}

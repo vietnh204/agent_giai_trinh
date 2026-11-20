@@ -108,7 +108,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[760px] text-left text-sm">
           <thead>
             <tr className="bg-surface-container-low text-slate-700 text-[11px] uppercase tracking-wider border-b border-surface-container">
               <th className="py-3 px-4 sm:px-6 font-semibold">Hồ sơ / Chuyến</th>
@@ -140,9 +140,9 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
                     <div className="font-semibold text-on-surface">{cleanReason(c.flag_reason)}</div>
                     <div className="text-xs text-slate-600">{FLAG_SOURCE[c.flag_source] ?? c.flag_source}</div>
                   </td>
-                  <td className="py-3.5 px-4 text-slate-700">{c.submitted_at ? formatDateTime(c.submitted_at) : "Chưa gửi"}</td>
+                  <td className="py-3.5 px-4 text-slate-700 whitespace-nowrap">{c.submitted_at ? formatDateTime(c.submitted_at) : "Chưa gửi"}</td>
                   <td className="py-3.5 px-4">
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${pill.className}`}>
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${pill.className}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`}></span>{pill.label}
                     </span>
                     {c.reviewer_decision && <div className="text-xs text-slate-600 mt-1">{DECISION_LABEL[c.reviewer_decision.decision]}</div>}
@@ -151,7 +151,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
                     <button
                       type="button"
                       onClick={() => onOpenCase(c.case_id)}
-                      className={`inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl text-xs font-bold ${canReview ? "bg-primary hover:bg-on-primary-container text-white" : "bg-surface-container hover:bg-surface-container-high text-on-surface"}`}
+                      className={`inline-flex items-center gap-1 whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold ${canReview ? "bg-primary hover:bg-on-primary-container text-white" : "bg-surface-container hover:bg-surface-container-high text-on-surface"}`}
                     >
                       {canReview ? "Thẩm định" : "Xem hồ sơ"} <span className="material-symbols-outlined text-[15px]">arrow_forward</span>
                     </button>

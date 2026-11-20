@@ -61,6 +61,10 @@ def suggestion_to_assessment(
         FactItem(
             text=f.text or "N/A",
             source_refs=list(f.source_refs) or ["N/A"],
+            source_table=f.source_table,
+            source_id=f.source_id,
+            data_status=f.data_status,
+            fields=f.fields,
         )
         for f in suggestion.facts
     ]

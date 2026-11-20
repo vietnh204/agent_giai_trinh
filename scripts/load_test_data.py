@@ -32,6 +32,7 @@ if str(ROOT) not in sys.path:
 from backend.db import session_scope, init_db  # noqa: E402
 from backend.db.models import (  # noqa: E402
     CaseORM,
+    DepotORM,
     DriverGpsPingORM,
     EvidenceORM,
     ExplanationORM,
@@ -101,6 +102,7 @@ def load_data(data_dir: str = "data/synthetic_100") -> dict[str, int]:
         "evidence": 0,
         "gps_pings": 0,
         "policies": 0,
+        "depots": 0,
     }
 
     # Ensure tables exist
@@ -111,7 +113,8 @@ def load_data(data_dir: str = "data/synthetic_100") -> dict[str, int]:
         users = _read_jsonl(data_path / "users.jsonl")
         existing_users = {u.user_ref for u in session.query(UserORM).all()}
         for u in users:
-            if u["user_ref"] in existing_users:
+            # users.jsonl không có hash: tài khoản đó do api._seed_users tạo từ DEMO_USER_PASSWORD khi khởi động.
+            if u["user_ref"] in existing_users or "password_hash" not in u:
                 continue
             session.add(
                 UserORM(
@@ -203,8 +206,9 @@ def load_data(data_dir: str = "data/synthetic_100") -> dict[str, int]:
                     source=e.get("source"),
                     source_ref=e.get("source_ref"),
                     event_type=e.get("type") or e.get("event_type"),
-                    actor=e["actor"],
-                    verification=e.get("verification"),
+                    actor=e["actor"] if e["actor"] in ("DRIVER", "CUSTOMER", "SYSTEM") else "SYSTEM",  # CHECK của bảng; dispatch = hệ thống
+                    # CHECK của bảng chỉ có 2 mức; UNVERIFIED xếp mức yếu, không bao giờ thành SYSTEM_VERIFIED.
+                    verification="SYSTEM_VERIFIED" if e.get("verification") == "SYSTEM_VERIFIED" else "DRIVER_ASSERTED",
                     event_created_at=_parse_iso(e.get("occurred_at") or e.get("event_created_at")),
                     event_received_at=_parse_iso(e.get("event_received_at")),
                     event_synced_at=_parse_iso(e.get("event_synced_at")),
@@ -363,6 +367,22 @@ def load_data(data_dir: str = "data/synthetic_100") -> dict[str, int]:
                 )
             )
             counts["policies"] += 1
+        session.flush()
+
+        # ── 9. Depots (depot.jsonl) ──
+        existing_depots = {d.depot_id for d in session.query(DepotORM).all()}
+        for d in _read_jsonl(data_path / "depot.jsonl"):
+            if d["depot_id"] in existing_depots:
+                continue
+            session.add(
+                DepotORM(
+                    depot_id=d["depot_id"], depot_type=d.get("depot_type"), city=d.get("city"),
+                    city_name=d.get("city_name"), name=d["name"], lat=d["lat"], lon=d["lon"],
+                    operational_status=d.get("operational_status"),
+                    gps_recorded_at=_parse_iso(d.get("gps_recorded_at")), source_ref=d.get("source_ref"),
+                )
+            )
+            counts["depots"] += 1
         session.flush()
 
     logger.info("Data import complete: %s", counts)
