@@ -18,14 +18,6 @@
       "title": "Event Id",
       "type": "string"
     },
-    "case_id": {
-      "anyOf": [
-        { "type": "string" },
-        { "type": "null" }
-      ],
-      "default": null,
-      "title": "Case Id"
-    },
     "driver_ref": {
       "title": "Driver Ref",
       "type": "string"
@@ -55,22 +47,6 @@
       "description": "đã ẩn danh/băm",
       "title": "Customer Ref"
     },
-    "source": {
-      "anyOf": [
-        { "type": "string" },
-        { "type": "null" }
-      ],
-      "default": null,
-      "title": "Source"
-    },
-    "source_ref": {
-      "anyOf": [
-        { "type": "string" },
-        { "type": "null" }
-      ],
-      "default": null,
-      "title": "Source Ref"
-    },
     "event_type": {
       "description": "CANCEL, PICKUP, STOP, COMPLETE, ROUTE_CHANGE...",
       "title": "Event Type",
@@ -90,8 +66,7 @@
         {
           "enum": [
             "SYSTEM_VERIFIED",
-            "DRIVER_ASSERTED",
-            "UNVERIFIED"
+            "DRIVER_ASSERTED"
           ],
           "type": "string"
         },
@@ -309,6 +284,42 @@
       ],
       "default": null,
       "title": "Rating"
+    },
+    "case_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Case Id"
+    },
+    "source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source"
+    },
+    "source_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Ref"
     }
   },
   "required": [

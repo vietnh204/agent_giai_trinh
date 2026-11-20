@@ -1,0 +1,893 @@
+{
+ "FAKE_TRIP": {
+  "no": 1,
+  "name": "Tạo cuốc ảo",
+  "reasons": [
+   {
+    "id": "FAKE_TRIP.1",
+    "label": "Người quen đặt chuyến thật để ủng hộ",
+    "tables": [
+     "account_link",
+     "trip_event",
+     "trip_route",
+     "payment_transaction"
+    ]
+   },
+   {
+    "id": "FAKE_TRIP.2",
+    "label": "Khách quen thường xuyên đặt cùng tài xế vì tin tưởng",
+    "tables": [
+     "account_link",
+     "trip_event",
+     "support_case"
+    ]
+   },
+   {
+    "id": "FAKE_TRIP.3",
+    "label": "Các chuyến ngắn phát sinh do đặc thù khu vực như khu công nghiệp, khu dân cư, bến xe hoặc ngõ hẹp",
+    "tables": [
+     "trip_route",
+     "map_context"
+    ]
+   }
+  ]
+ },
+ "SELECTIVE_CANCEL": {
+  "no": 2,
+  "name": "Hủy chuyến có chọn lọc hoặc hủy chuyến bất thường",
+  "reasons": [
+   {
+    "id": "SELECTIVE_CANCEL.1",
+    "label": "Khách yêu cầu hủy hoặc thay đổi điểm đón, điểm đến",
+    "tables": [
+     "trip_event",
+     "communication_log"
+    ]
+   },
+   {
+    "id": "SELECTIVE_CANCEL.2",
+    "label": "Điểm đón sai, không vào được hoặc thuộc khu vực hạn chế",
+    "tables": [
+     "trip_event",
+     "driver_gps_ping",
+     "map_context"
+    ]
+   },
+   {
+    "id": "SELECTIVE_CANCEL.3",
+    "label": "Điểm đón quá xa so với vị trí hiện tại của tài xế",
+    "tables": [
+     "trip_offer",
+     "driver_gps_ping",
+     "policy_config"
+    ]
+   },
+   {
+    "id": "SELECTIVE_CANCEL.4",
+    "label": "Khách không xuất hiện sau thời gian chờ quy định",
+    "tables": [
+     "driver_gps_ping",
+     "trip_event",
+     "communication_log",
+     "policy_config"
+    ]
+   },
+   {
+    "id": "SELECTIVE_CANCEL.5",
+    "label": "Xe gặp sự cố sau khi nhận chuyến",
+    "tables": [
+     "depot_repair_order",
+     "support_case"
+    ]
+   },
+   {
+    "id": "SELECTIVE_CANCEL.6",
+    "label": "Xe sắp hết pin hoặc nhiên liệu, không đủ để chạy hết chuyến",
+    "tables": [
+     "trip_offer",
+     "driver_gps_ping",
+     "map_context"
+    ]
+   },
+   {
+    "id": "SELECTIVE_CANCEL.7",
+    "label": "Chuyến được nhận nhầm do ứng dụng lag hoặc thao tác bị ghi nhận hai lần",
+    "tables": [
+     "app_event_log",
+     "trip_offer"
+    ]
+   },
+   {
+    "id": "SELECTIVE_CANCEL.8",
+    "label": "Tài xế gặp sự cố sức khỏe hoặc tình huống an toàn đột xuất",
+    "tables": [
+     "support_case",
+     "driver_status_log"
+    ]
+   }
+  ]
+ },
+ "FORCE_CUSTOMER_CANCEL": {
+  "no": 3,
+  "name": "Ép khách hủy chuyến",
+  "reasons": [
+   {
+    "id": "FORCE_CUSTOMER_CANCEL.1",
+    "label": "Chính khách chủ động muốn hủy",
+    "tables": [
+     "trip_event",
+     "communication_log",
+     "support_case"
+    ]
+   },
+   {
+    "id": "FORCE_CUSTOMER_CANCEL.2",
+    "label": "Không thể liên lạc với khách",
+    "tables": [
+     "communication_log",
+     "trip_offer"
+    ]
+   },
+   {
+    "id": "FORCE_CUSTOMER_CANCEL.3",
+    "label": "Khách thay đổi điểm đón hoặc điểm đến ngoài ứng dụng",
+    "tables": [
+     "trip_event",
+     "communication_log",
+     "trip_fare",
+     "support_case"
+    ]
+   },
+   {
+    "id": "FORCE_CUSTOMER_CANCEL.4",
+    "label": "Điểm đón bị chặn, cấm dừng hoặc không thể tiếp cận",
+    "tables": [
+     "driver_gps_ping",
+     "map_context"
+    ]
+   },
+   {
+    "id": "FORCE_CUSTOMER_CANCEL.5",
+    "label": "Tắc đường, tai nạn hoặc phân luồng khiến thời gian đến tăng mạnh",
+    "tables": [
+     "map_context",
+     "trip_route",
+     "driver_gps_ping"
+    ]
+   },
+   {
+    "id": "FORCE_CUSTOMER_CANCEL.6",
+    "label": "Tài xế đã đến gần điểm đón nhưng GPS hoặc geofence ghi nhận lệch",
+    "tables": [
+     "driver_gps_ping",
+     "map_context"
+    ]
+   }
+  ]
+ },
+ "GPS_OFF": {
+  "no": 4,
+  "name": "Tắt GPS hoặc ngắt kết nối ứng dụng khi đang thực hiện chuyến",
+  "reasons": [
+   {
+    "id": "GPS_OFF.1",
+    "label": "Điện thoại hết pin hoặc sập nguồn giữa chuyến",
+    "tables": [
+     "device_info",
+     "driver_status_log",
+     "driver_gps_ping"
+    ]
+   },
+   {
+    "id": "GPS_OFF.2",
+    "label": "Đi qua hầm, khu vực sóng yếu hoặc mất kết nối mạng",
+    "tables": [
+     "map_context",
+     "driver_gps_ping",
+     "app_event_log"
+    ]
+   },
+   {
+    "id": "GPS_OFF.3",
+    "label": "Ứng dụng bị crash, văng hoặc mất phiên đăng nhập",
+    "tables": [
+     "app_event_log",
+     "driver_status_log",
+     "account_security_log"
+    ]
+   },
+   {
+    "id": "GPS_OFF.4",
+    "label": "Vô tình vuốt đóng ứng dụng hoặc tắt quyền vị trí",
+    "tables": [
+     "device_info",
+     "app_event_log"
+    ]
+   },
+   {
+    "id": "GPS_OFF.5",
+    "label": "Đổi hoặc khởi động lại thiết bị giữa chuyến",
+    "tables": [
+     "device_info",
+     "account_security_log",
+     "trip_event"
+    ]
+   }
+  ]
+ },
+ "GPS_SPOOFING": {
+  "no": 5,
+  "name": "Giả lập hoặc can thiệp dữ liệu vị trí",
+  "reasons": [
+   {
+    "id": "GPS_SPOOFING.1",
+    "label": "GPS trôi khi đi qua hầm, tầng hầm hoặc khu nhà cao tầng",
+    "tables": [
+     "driver_gps_ping",
+     "map_context"
+    ]
+   },
+   {
+    "id": "GPS_SPOOFING.2",
+    "label": "Thiết bị cũ hoặc model thiết bị có chất lượng GPS kém",
+    "tables": [
+     "device_info",
+     "driver_gps_ping"
+    ]
+   },
+   {
+    "id": "GPS_SPOOFING.3",
+    "label": "Mạng yếu khiến ping được gửi muộn hoặc gửi theo lô",
+    "tables": [
+     "app_event_log",
+     "driver_gps_ping",
+     "created_at",
+     "received_at"
+    ]
+   }
+  ]
+ },
+ "ACCOUNT_SHARING": {
+  "no": 6,
+  "name": "Cho người khác mượn, thuê hoặc sử dụng tài khoản",
+  "reasons": [
+   {
+    "id": "ACCOUNT_SHARING.1",
+    "label": "Tài xế đổi hoặc mất điện thoại",
+    "tables": [
+     "device_info",
+     "account_security_log"
+    ]
+   },
+   {
+    "id": "ACCOUNT_SHARING.2",
+    "label": "Xác thực khuôn mặt lỗi do ánh sáng, góc chụp, khẩu trang hoặc chất lượng camera",
+    "tables": [
+     "account_security_log"
+    ]
+   },
+   {
+    "id": "ACCOUNT_SHARING.3",
+    "label": "Tài khoản thuộc mô hình đội xe hoặc chia ca đã được nền tảng phê duyệt",
+    "tables": [
+     "vehicle_registry",
+     "driver_status_log",
+     "policy_config"
+    ]
+   },
+   {
+    "id": "ACCOUNT_SHARING.4",
+    "label": "Ảnh hồ sơ cũ khiến nhận dạng sai sau khi ngoại hình thay đổi",
+    "tables": [
+     "account_security_log",
+     "vehicle_registry"
+    ]
+   }
+  ]
+ },
+ "ROUTE_DEVIATION": {
+  "no": 7,
+  "name": "Chạy sai lộ trình hoặc cố tình đi vòng",
+  "reasons": [
+   {
+    "id": "ROUTE_DEVIATION.1",
+    "label": "Đường cấm, ngập, tắc hoặc xảy ra tai nạn",
+    "tables": [
+     "map_context"
+    ]
+   },
+   {
+    "id": "ROUTE_DEVIATION.2",
+    "label": "Khách yêu cầu đi tuyến đường khác",
+    "tables": [
+     "communication_log",
+     "trip_event",
+     "support_case"
+    ]
+   },
+   {
+    "id": "ROUTE_DEVIATION.3",
+    "label": "Khách yêu cầu ghé điểm phụ nhưng không cập nhật chuyến trên ứng dụng",
+    "tables": [
+     "communication_log",
+     "trip_event",
+     "driver_gps_ping",
+     "trip_route"
+    ]
+   },
+   {
+    "id": "ROUTE_DEVIATION.4",
+    "label": "Bản đồ sai, thiếu đường hoặc chưa cập nhật quy định giao thông",
+    "tables": [
+     "map_context",
+     "trip_route",
+     "app_event_log"
+    ]
+   },
+   {
+    "id": "ROUTE_DEVIATION.5",
+    "label": "Phân luồng, thi công hoặc có chốt chặn tạm thời",
+    "tables": [
+     "map_context"
+    ]
+   }
+  ]
+ },
+ "CUSTOMER_MISCONDUCT": {
+  "no": 8,
+  "name": "Thái độ hoặc hành vi không phù hợp với khách",
+  "reasons": [
+   {
+    "id": "CUSTOMER_MISCONDUCT.1",
+    "label": "Hai bên hiểu nhầm trong giao tiếp",
+    "tables": [
+     "communication_log",
+     "support_case"
+    ]
+   },
+   {
+    "id": "CUSTOMER_MISCONDUCT.2",
+    "label": "Sự việc là xung đột hai chiều, khách cũng có hành vi đe dọa hoặc xúc phạm",
+    "tables": [
+     "support_case"
+    ]
+   },
+   {
+    "id": "CUSTOMER_MISCONDUCT.3",
+    "label": "Có ghi âm, video hoặc dashcam cung cấp ngữ cảnh khác",
+    "tables": [
+     "trip_media",
+     "support_case"
+    ]
+   }
+  ]
+ },
+ "SAFETY_VIOLATION": {
+  "no": 9,
+  "name": "Vi phạm an toàn giao thông hoặc an toàn chuyến đi",
+  "reasons": [
+   {
+    "id": "SAFETY_VIOLATION.1",
+    "label": "Tốc độ được tính sai do GPS nhảy hoặc ping thưa",
+    "tables": [
+     "driver_gps_ping",
+     "device_info"
+    ]
+   },
+   {
+    "id": "SAFETY_VIOLATION.2",
+    "label": "Giới hạn tốc độ đã thay đổi nhưng bản đồ chưa cập nhật",
+    "tables": [
+     "map_context"
+    ]
+   },
+   {
+    "id": "SAFETY_VIOLATION.3",
+    "label": "Khách khai báo sai số người hoặc phát sinh thêm hành khách tại điểm đón",
+    "tables": [
+     "trip_event",
+     "communication_log",
+     "support_case"
+    ]
+   },
+   {
+    "id": "SAFETY_VIOLATION.4",
+    "label": "Sự kiện phanh gấp hoặc đánh lái là để tránh va chạm",
+    "tables": [
+     "map_context",
+     "trip_media"
+    ]
+   },
+   {
+    "id": "SAFETY_VIOLATION.5",
+    "label": "Hồ sơ kiểm định hoặc bảo hiểm đã gia hạn nhưng hệ thống chưa đồng bộ",
+    "tables": [
+     "vehicle_registry",
+     "app_event_log"
+    ]
+   }
+  ]
+ },
+ "DELIVERY_FALSE_CONFIRM": {
+  "no": 10,
+  "name": "Xác nhận giao hàng không đúng thực tế hoặc chiếm dụng hàng hóa",
+  "reasons": [
+   {
+    "id": "DELIVERY_FALSE_CONFIRM.1",
+    "label": "Khách không nghe máy và yêu cầu để hàng tại cửa",
+    "tables": [
+     "communication_log",
+     "delivery_order",
+     "driver_gps_ping"
+    ]
+   },
+   {
+    "id": "DELIVERY_FALSE_CONFIRM.2",
+    "label": "Khách nhập sai địa chỉ hoặc đổi địa chỉ sau khi tài xế nhận hàng",
+    "tables": [
+     "delivery_order",
+     "map_context",
+     "communication_log"
+    ]
+   },
+   {
+    "id": "DELIVERY_FALSE_CONFIRM.3",
+    "label": "Khách nhờ người khác nhận hộ",
+    "tables": [
+     "delivery_order",
+     "communication_log"
+    ]
+   },
+   {
+    "id": "DELIVERY_FALSE_CONFIRM.4",
+    "label": "Quán giao thiếu, sai món hoặc đóng gói không đúng",
+    "tables": [
+     "delivery_order"
+    ]
+   },
+   {
+    "id": "DELIVERY_FALSE_CONFIRM.5",
+    "label": "Khách hủy sau khi tài xế đã lấy hàng",
+    "tables": [
+     "delivery_order",
+     "payment_transaction",
+     "support_case"
+    ]
+   },
+   {
+    "id": "DELIVERY_FALSE_CONFIRM.6",
+    "label": "Ứng dụng không cập nhật hoặc đồng bộ sai trạng thái giao hàng",
+    "tables": [
+     "app_event_log",
+     "delivery_order"
+    ]
+   },
+   {
+    "id": "DELIVERY_FALSE_CONFIRM.7",
+    "label": "Tòa nhà hoặc khu vực không cho tài xế vào, khách đồng ý nhận tại vị trí khác",
+    "tables": [
+     "driver_gps_ping",
+     "communication_log",
+     "map_context",
+     "delivery_order"
+    ]
+   }
+  ]
+ },
+ "OFFLINE_MOVEMENT": {
+  "no": 11,
+  "name": "Di chuyển khi tài khoản ở trạng thái offline",
+  "reasons": [
+   {
+    "id": "OFFLINE_MOVEMENT.1",
+    "label": "Hết ca và đang về nhà, đi ăn hoặc nghỉ",
+    "tables": [
+     "driver_status_log",
+     "driver_gps_ping",
+     "map_context"
+    ]
+   },
+   {
+    "id": "OFFLINE_MOVEMENT.2",
+    "label": "Xe đi sạc pin hoặc đổ nhiên liệu",
+    "tables": [
+     "driver_gps_ping",
+     "map_context",
+     "driver_status_log"
+    ]
+   },
+   {
+    "id": "OFFLINE_MOVEMENT.3",
+    "label": "Ứng dụng crash hoặc mất phiên khiến tài khoản bị chuyển offline",
+    "tables": [
+     "app_event_log",
+     "account_security_log",
+     "driver_status_log"
+    ]
+   },
+   {
+    "id": "OFFLINE_MOVEMENT.4",
+    "label": "Xe đi sửa, bảo dưỡng hoặc kiểm định",
+    "tables": [
+     "depot_repair_order",
+     "vehicle_registry",
+     "driver_gps_ping"
+    ]
+   },
+   {
+    "id": "OFFLINE_MOVEMENT.5",
+    "label": "Người khác di chuyển phương tiện khi tài xế không làm việc",
+    "tables": [
+     "vehicle_registry",
+     "driver_status_log",
+     "support_case"
+    ]
+   }
+  ]
+ },
+ "ACCEPT_THEN_CANCEL": {
+  "no": 12,
+  "name": "Nhận rồi hủy chuyến để ưu tiên nền tảng khác, trái quy định áp dụng",
+  "reasons": [
+   {
+    "id": "ACCEPT_THEN_CANCEL.1",
+    "label": "Chuyến được nhận nhầm do độ trễ mạng hoặc ứng dụng",
+    "tables": [
+     "app_event_log",
+     "trip_offer"
+    ]
+   },
+   {
+    "id": "ACCEPT_THEN_CANCEL.2",
+    "label": "Thiết bị hết pin, khởi động lại hoặc mất kết nối sau khi nhận chuyến",
+    "tables": [
+     "device_info",
+     "account_security_log"
+    ]
+   },
+   {
+    "id": "ACCEPT_THEN_CANCEL.3",
+    "label": "Khách yêu cầu hủy hoặc thực hiện giao dịch qua kênh hỗ trợ khác",
+    "tables": [
+     "communication_log",
+     "trip_event",
+     "support_case"
+    ]
+   },
+   {
+    "id": "ACCEPT_THEN_CANCEL.4",
+    "label": "Tài xế gặp tình huống an toàn hoặc sự cố phương tiện đột xuất",
+    "tables": [
+     "support_case",
+     "depot_repair_order"
+    ]
+   }
+  ]
+ },
+ "IDLE_ONLINE": {
+  "no": 13,
+  "name": "Treo ứng dụng để giữ giờ online, thứ hạng hoặc điều kiện thưởng",
+  "reasons": [
+   {
+    "id": "IDLE_ONLINE.1",
+    "label": "Nghỉ ngắn để ăn, vệ sinh hoặc xử lý việc cá nhân",
+    "tables": [
+     "driver_status_log",
+     "driver_gps_ping"
+    ]
+   },
+   {
+    "id": "IDLE_ONLINE.2",
+    "label": "Đang sạc pin hoặc đổ nhiên liệu cho xe",
+    "tables": [
+     "driver_gps_ping",
+     "map_context",
+     "driver_status_log"
+    ]
+   },
+   {
+    "id": "IDLE_ONLINE.3",
+    "label": "Khu vực ít nhu cầu nên không nhận được offer",
+    "tables": [
+     "trip_offer"
+    ]
+   },
+   {
+    "id": "IDLE_ONLINE.4",
+    "label": "Đang ở hàng đợi hợp lệ tại sân bay, bến xe hoặc điểm đón tập trung",
+    "tables": [
+     "driver_status_log",
+     "map_context",
+     "trip_offer"
+    ]
+   },
+   {
+    "id": "IDLE_ONLINE.5",
+    "label": "Đang chờ khách hoặc chờ đơn đã nhận",
+    "tables": [
+     "trip_event",
+     "delivery_order",
+     "driver_gps_ping"
+    ]
+   },
+   {
+    "id": "IDLE_ONLINE.6",
+    "label": "Quên tắt trạng thái online",
+    "tables": [
+     "app_event_log",
+     "driver_status_log",
+     "trip_offer"
+    ]
+   }
+  ]
+ },
+ "BOT_AUTO_ACCEPT": {
+  "no": 14,
+  "name": "Dùng bot hoặc công cụ tự động nhận chuyến",
+  "reasons": [
+   {
+    "id": "BOT_AUTO_ACCEPT.1",
+    "label": "Tài xế thao tác nhanh theo thói quen",
+    "tables": [
+     "trip_offer"
+    ]
+   },
+   {
+    "id": "BOT_AUTO_ACCEPT.2",
+    "label": "Tính năng auto-accept do chính nền tảng cung cấp và được bật hợp lệ",
+    "tables": [
+     "policy_config",
+     "app_event_log"
+    ]
+   },
+   {
+    "id": "BOT_AUTO_ACCEPT.3",
+    "label": "Cài ứng dụng hỗ trợ (tự nhận chuyến, chia màn hình, trợ năng) mà không biết là bị cấm",
+    "tables": [
+     "device_info",
+     "policy_config"
+    ]
+   }
+  ]
+ },
+ "PREMATURE_STATUS": {
+  "no": 15,
+  "name": "Bấm “đã đón”, “đã giao” hoặc “hoàn thành” sai thời điểm",
+  "reasons": [
+   {
+    "id": "PREMATURE_STATUS.1",
+    "label": "GPS lệch tại điểm đón hoặc trả",
+    "tables": [
+     "driver_gps_ping",
+     "map_context"
+    ]
+   },
+   {
+    "id": "PREMATURE_STATUS.2",
+    "label": "Khách lên hoặc xuống tại vị trí khác theo yêu cầu",
+    "tables": [
+     "trip_event",
+     "communication_log",
+     "driver_gps_ping"
+    ]
+   },
+   {
+    "id": "PREMATURE_STATUS.3",
+    "label": "Tài xế chờ ở cổng, đầu ngõ hoặc vị trí gần nhất có thể tiếp cận",
+    "tables": [
+     "map_context",
+     "driver_gps_ping",
+     "communication_log"
+    ]
+   },
+   {
+    "id": "PREMATURE_STATUS.4",
+    "label": "Tài xế bấm nhầm do thao tác vội",
+    "tables": [
+     "app_event_log"
+    ]
+   },
+   {
+    "id": "PREMATURE_STATUS.5",
+    "label": "Mất mạng nên sự kiện được tạo trên thiết bị nhưng đồng bộ lên server muộn",
+    "tables": [
+     "app_event_log"
+    ]
+   },
+   {
+    "id": "PREMATURE_STATUS.6",
+    "label": "Khách xuống sớm hơn điểm đích đã ghim",
+    "tables": [
+     "driver_gps_ping",
+     "trip_route",
+     "trip_event",
+     "communication_log"
+    ]
+   }
+  ]
+ },
+ "UNREGISTERED_VEHICLE": {
+  "no": 16,
+  "name": "Sử dụng xe khác với xe đã đăng ký hoặc được phê duyệt",
+  "reasons": [
+   {
+    "id": "UNREGISTERED_VEHICLE.1",
+    "label": "Xe chính đang sửa hoặc bảo dưỡng",
+    "tables": [
+     "depot_repair_order",
+     "vehicle_registry"
+    ]
+   },
+   {
+    "id": "UNREGISTERED_VEHICLE.2",
+    "label": "Tài xế đã gửi yêu cầu đổi xe nhưng hệ thống chưa hoàn tất cập nhật",
+    "tables": [
+     "vehicle_registry"
+    ]
+   },
+   {
+    "id": "UNREGISTERED_VEHICLE.3",
+    "label": "Xe thay thế đã được phê duyệt tạm thời",
+    "tables": [
+     "vehicle_registry"
+    ]
+   }
+  ]
+ },
+ "FALSE_FEE_CLAIM": {
+  "no": 17,
+  "name": "Yêu cầu phí hoặc bồi thường có dấu hiệu không chính xác hoặc trùng lặp",
+  "reasons": [
+   {
+    "id": "FALSE_FEE_CLAIM.1",
+    "label": "Xe thực sự bị bẩn hoặc hư hỏng trong chuyến",
+    "tables": [
+     "trip_media",
+     "support_case"
+    ]
+   },
+   {
+    "id": "FALSE_FEE_CLAIM.2",
+    "label": "Tài xế đã vệ sinh hoặc sửa chữa tại cơ sở ngoài hệ thống",
+    "tables": [
+     "vehicle_registry",
+     "support_case",
+     "trip_media"
+    ]
+   },
+   {
+    "id": "FALSE_FEE_CLAIM.3",
+    "label": "Khách chưa trả hoặc trả thiếu tiền mặt",
+    "tables": [
+     "payment_transaction",
+     "trip_fare",
+     "support_case"
+    ]
+   },
+   {
+    "id": "FALSE_FEE_CLAIM.4",
+    "label": "Cổng thanh toán hoặc ứng dụng ghi nhận sai trạng thái",
+    "tables": [
+     "payment_transaction",
+     "app_event_log"
+    ]
+   }
+  ]
+ },
+ "OFFER_TIMEOUT": {
+  "no": 18,
+  "name": "Để offer hết thời gian thay vì chủ động từ chối",
+  "reasons": [
+   {
+    "id": "OFFER_TIMEOUT.1",
+    "label": "Đang điều khiển phương tiện nên không thể thao tác an toàn",
+    "tables": [
+     "driver_gps_ping",
+     "trip_offer",
+     "driver_status_log"
+    ]
+   },
+   {
+    "id": "OFFER_TIMEOUT.2",
+    "label": "Thiết bị không nhận được thông báo",
+    "tables": [
+     "trip_offer",
+     "sent",
+     "delivered",
+     "displayed",
+     "device_info",
+     "app_event_log"
+    ]
+   },
+   {
+    "id": "OFFER_TIMEOUT.3",
+    "label": "Mạng yếu hoặc mất kết nối",
+    "tables": [
+     "app_event_log",
+     "driver_status_log",
+     "trip_offer"
+    ]
+   },
+   {
+    "id": "OFFER_TIMEOUT.4",
+    "label": "Tài xế đang xử lý chuyến hoặc nhiệm vụ khác",
+    "tables": [
+     "trip_event",
+     "delivery_order",
+     "driver_status_log",
+     "trip_offer"
+    ]
+   }
+  ]
+ },
+ "COLLUSION": {
+  "no": 19,
+  "name": "Thông đồng với khách, quán hoặc tài xế khác",
+  "reasons": [
+   {
+    "id": "COLLUSION.1",
+    "label": "Các bên có quan hệ thật nhưng giao dịch vẫn có hoạt động và thanh toán hợp lệ",
+    "tables": [
+     "account_link",
+     "trip_event",
+     "payment_transaction"
+    ]
+   },
+   {
+    "id": "COLLUSION.2",
+    "label": "Tài xế hoạt động cố định trong khu vực nên thường gặp cùng khách hoặc quán",
+    "tables": [
+     "delivery_order"
+    ]
+   },
+   {
+    "id": "COLLUSION.3",
+    "label": "Hoàn tiền hợp lệ do quán giao thiếu, sai hoặc hủy đơn",
+    "tables": [
+     "payment_transaction",
+     "delivery_order"
+    ]
+   }
+  ]
+ },
+ "CUSTOMER_DATA_ABUSE": {
+  "no": 20,
+  "name": "Lạm dụng dữ liệu hoặc thông tin liên hệ của khách hàng",
+  "reasons": [
+   {
+    "id": "CUSTOMER_DATA_ABUSE.1",
+    "label": "Liên hệ để trả lại tài sản khách bỏ quên",
+    "tables": [
+     "support_case",
+     "communication_log",
+     "trip_event"
+    ]
+   },
+   {
+    "id": "CUSTOMER_DATA_ABUSE.2",
+    "label": "Khách chủ động liên hệ lại trước",
+    "tables": [
+     "communication_log",
+     "support_case"
+    ]
+   },
+   {
+    "id": "CUSTOMER_DATA_ABUSE.3",
+    "label": "Chuyến hoặc giao dịch chưa hoàn tất, cần xác nhận điểm đón, điểm trả hoặc thanh toán",
+    "tables": [
+     "trip_event",
+     "delivery_order",
+     "communication_log"
+    ]
+   },
+   {
+    "id": "CUSTOMER_DATA_ABUSE.4",
+    "label": "Hai bên đã quen biết trước chuyến đi",
+    "tables": [
+     "account_link",
+     "support_case"
+    ]
+   }
+  ]
+ }
+}

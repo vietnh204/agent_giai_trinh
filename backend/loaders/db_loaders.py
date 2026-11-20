@@ -21,6 +21,7 @@ from backend.db.models import (
     TripEventORM,
     UserORM,
 )
+from backend.loaders.policy_loader import select_versions
 from schemas.tables import TripsRow, TripEventRow
 
 
@@ -129,6 +130,7 @@ class DBEventLoader:
             "trip_id": row.trip_id,
             "driver_ref": row.driver_ref,
             "type": row.event_type,   # matches JSON event_loader "type" key
+            "occurred_at": _iso(row.event_created_at),   # matches JSON event_loader "occurred_at" key (UI sorts on it)
             "event_created_at": _iso(row.event_created_at),
             "event_received_at": _iso(row.event_received_at),
             "event_synced_at": _iso(row.event_synced_at),
@@ -257,11 +259,13 @@ class DBPolicyLoader:
         case: dict[str, Any],
         query: str = "",
         data_dir: Path | None = None,
+        as_of: datetime | None = None,
+        policy_version: str | None = None,
     ) -> list[dict[str, Any]]:
         at_str = case.get("occurred_at")
-        if not at_str:
+        if not at_str and as_of is None:
             return []
-        at = datetime.fromisoformat(at_str)
+        at = as_of or datetime.fromisoformat(at_str)
         with session_scope() as session:
             rows = (
                 session.query(PolicyConfigORM)
@@ -307,6 +311,7 @@ class DBPolicyLoader:
                     "promo_rules_json": row.promo_rules_json,
                 }
             )
+        candidates = select_versions(candidates, lambda p: p, policy_version)
 
         # Deliberately simple keyword ranking (not vector retrieval).
         words = set(query.casefold().split())

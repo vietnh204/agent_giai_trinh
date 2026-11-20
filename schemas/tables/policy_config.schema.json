@@ -38,14 +38,6 @@
       "title": "Market",
       "type": "string"
     },
-    "clause_id": {
-      "title": "Clause Id",
-      "type": "string"
-    },
-    "section": {
-      "title": "Section",
-      "type": "string"
-    },
     "use_case_code": {
       "anyOf": [
         {
@@ -57,6 +49,66 @@
       ],
       "default": null,
       "title": "Use Case Code"
+    },
+    "clause_id": {
+      "title": "Clause Id",
+      "type": "string"
+    },
+    "section": {
+      "title": "Section",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    },
+    "document_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Document Ref"
+    },
+    "approved_by_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Approved By Ref"
+    },
+    "source_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Ref"
+    },
+    "synthetic": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Synthetic"
     },
     "effective_from": {
       "format": "date-time",
@@ -148,11 +200,7 @@
       "default": null,
       "title": "Promo Rules Json"
     },
-    "text": {
-      "title": "Text",
-      "type": "string"
-    },
-    "document_ref": {
+    "use_case_codes_json": {
       "anyOf": [
         {
           "type": "string"
@@ -162,50 +210,19 @@
         }
       ],
       "default": null,
-      "title": "Document Ref"
-    },
-    "approved_by_ref": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Approved By Ref"
-    },
-    "source_ref": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Source Ref"
-    },
-    "synthetic": {
-      "anyOf": [
-        {
-          "type": "boolean"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Synthetic"
+      "title": "Use Case Codes Json"
     }
   },
   "required": [
     "policy_id",
+    "status",
+    "title",
     "version",
     "tenant_id",
     "market",
+    "clause_id",
+    "section",
+    "text",
     "effective_from"
   ],
   "title": "PolicyConfigRow",

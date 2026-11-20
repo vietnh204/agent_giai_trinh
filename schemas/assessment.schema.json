@@ -37,11 +37,46 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "source_table": {
+            "type": ["string", "null"]
+          },
+          "source_id": {
+            "type": ["string", "null"]
+          },
+          "data_status": {
+            "type": ["string", "null"]
+          },
+          "fields": {
+            "type": ["object", "null"]
           }
         },
         "required": [
           "text",
           "source_refs"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "text"
         ],
         "additionalProperties": false
       }

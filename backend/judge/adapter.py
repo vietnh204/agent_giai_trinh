@@ -264,6 +264,7 @@ class JudgeAdapter:
     # ── Reason-code classification (flag_reason → stable code) ────────────
 
     REASON_KEYWORDS: dict[str, list[str]] = {
+        "FAKE_TRIP": ["cuốc ảo", "chuyến ảo", "tạo cuốc"],
         "APP_SYSTEM_ERROR": [
             "lỗi ứng dụng", "app crash", "ứng dụng lỗi", "lỗi app", "đồng bộ",
             "sai timestamp", "thời gian sai", "lỗi đồng bộ", "lỗi hệ thống",
@@ -354,11 +355,18 @@ class JudgeAdapter:
         # Turn scan results into JudgeFacts for the advisory suggestion.
         facts: list[JudgeFact] = []
         for r in results:
+            if not r.source_table:  # kết quả giữ chỗ "chưa có rule": không có nguồn nên không phải fact
+                continue
             refs = [f"{r.source_table}:{r.record_id}" if r.record_id else r.source_table]
-            fact_text = (
-                f"[{r.data_status}] {r.table}.{r.field} → {r.note}"
-            )
-            facts.append(JudgeFact(text=fact_text, source_refs=refs))
+            if r.evidence_value:  # nội dung dòng quét được, cắt gọn để không làm phình prompt
+                body = ", ".join(f"{k}={v}" for k, v in r.evidence_value.items())
+                fact_text = f"[{r.data_status}] {r.table}({r.record_id}): {body}"[:400]
+            else:
+                fact_text = f"[{r.data_status}] {r.table}.{r.field} → {r.note}"
+            facts.append(JudgeFact(
+                text=fact_text, source_refs=refs, source_table=r.source_table, source_id=r.record_id,
+                data_status=r.data_status, fields=r.evidence_value or None,
+            ))
 
         # If the rule mandates human review, never conclude here.
         if rule.human_review_required:
@@ -420,6 +428,10 @@ class JudgeAdapter:
         for c in clauses:
             lines.append(f"  - {c.get('clause_id', '')} ({c.get('policy_id', '')}): {c.get('text', '')[:200]}")
         return "\\n".join(lines)
+
+    @staticmethod
+    def _format_scan_facts(facts: list[JudgeFact]) -> str:
+        return "\n".join(f"- {f.text} [{', '.join(f.source_refs)}]" for f in facts) or "(không có)"
 
     def _format_events(self, events: list[dict[str, Any]]) -> str:
         """Format system events, highlighting SYSTEM_VERIFIED ones."""
@@ -511,6 +523,8 @@ class JudgeAdapter:
             "use_case_code": case_orm.use_case_code,
             "occurred_at": case_orm.occurred_at.isoformat() if case_orm.occurred_at else None,
             "flagged_at": case_orm.flagged_at.isoformat() if case_orm.flagged_at else None,
+            "violation_from": case_orm.violation_from.isoformat() if case_orm.violation_from else None,
+            "violation_to": case_orm.violation_to.isoformat() if case_orm.violation_to else None,
             "flag_reason": case_orm.flag_reason,
             "flag_source": case_orm.flag_source,
             "case_version": case_orm.case_version,
@@ -578,8 +592,9 @@ class JudgeAdapter:
             # Context for registry-based scan (table/field to scan per reason code)
             request._driver_ref = case_data.get("driver_ref", "")
             request._trip_id = case_data.get("trip_id", "")
-            request._from_time = case_data.get("occurred_at")
-            request._to_time = case_data.get("flagged_at")
+            # Cửa sổ quét = violation_from..violation_to; case cũ chưa có thì lùi về occurred_at..flagged_at.
+            request._from_time = case_data.get("violation_from") or case_data.get("occurred_at")
+            request._to_time = case_data.get("violation_to") or case_data.get("flagged_at")
 
         # Load policy clauses via RAG retriever from database
         try:
@@ -614,6 +629,8 @@ class JudgeAdapter:
                 error=str(exc),
             )
 
+        det_outcome, det_reason, det_facts = self._deterministic_outcome(request)
+
         if self._client is None:
             # No API key: return a conservative INSUFFICIENT_EVIDENCE suggestion.
             return JudgeResponse(
@@ -622,7 +639,7 @@ class JudgeAdapter:
                     case_version=request.case_version,
                     suggested_outcome=JudgeOutcome.INSUFFICIENT_EVIDENCE,
                     confidence=None,
-                    facts=[],
+                    facts=list(det_facts),
                     unverified_claims=[
                         JudgeUnverifiedClaim(
                             text=request.explanation_text,
@@ -660,8 +677,6 @@ class JudgeAdapter:
             )
 
         # ── Step 1: deterministic rules for clear-cut cases ──────────
-        det_outcome, det_reason, det_facts = self._deterministic_outcome(request)
-
         if det_outcome is not None:
             # Deterministic rule gave a clear answer — use it, still build
             # structured outputs but skip the (unreliable in batch) VLM call.
@@ -757,6 +772,8 @@ class JudgeAdapter:
                     f"{self._format_clauses(request.retrieved_clauses)}\\n\\n"
                     "=== SYSTEM EVENTS ===\\n"
                     f"{self._format_events(request.system_events)}\\n\\n"
+                    "=== DB SCAN RESULTS (theo mã lý do; dữ liệu hệ thống, không kết luận) ===\\n"
+                    f"{self._format_scan_facts(det_facts)}\\n\\n"
                     "=== TRIP DROP-OFF ===\\n"
                     f"{self._format_dropoff(request.trip_planned_dropoff, request.trip_recorded_dropoff)}\\n\\n"
                 ),
@@ -800,6 +817,7 @@ class JudgeAdapter:
 
             # Try to parse JSON from the response
             suggestion = self._parse_vlm_response(text, request)
+            suggestion.facts = list(det_facts) + list(suggestion.facts)  # dữ liệu quét luôn nằm trong fact, có source_refs
 
             vlm_duration_ms = (time.time() - vlm_t0) * 1000
             log_tool_usage(

@@ -43,7 +43,7 @@ export const GPS_STATUS: Record<string, { label: string; className: string }> = 
 
 export const VERIFICATION: Record<string, { label: string; className: string }> = {
   SYSTEM_VERIFIED: { label: "Hệ thống xác minh", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-  DRIVER_ASSERTED: { label: "Tài xế khai báo", className: "bg-sky-50 text-sky-800 border-sky-200" },
+  DRIVER_ASSERTED: { label: "Tài xế tự khai", className: "bg-orange-50 text-orange-800 border-orange-200" },
   UNVERIFIED: { label: "Chưa xác minh", className: "bg-slate-100 text-slate-600 border-slate-200" },
 };
 

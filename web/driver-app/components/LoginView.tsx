@@ -37,16 +37,16 @@ export default function LoginView({ onLoggedIn }: LoginViewProps) {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface p-4">
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-gsm-light via-surface to-white p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4"
+        className="w-full max-w-sm bg-white border border-slate-200 rounded-3xl p-7 shadow-gsm-elevated space-y-5"
       >
-        <div className="flex items-center gap-2.5">
-          <img src="/logo_app.png" alt="" className="w-10 h-10 object-contain" />
-          <div>
-            <h1 className="text-lg font-extrabold text-slate-900">GSM Driver App</h1>
-            <p className="text-xs text-slate-500">Đăng nhập để xem hồ sơ của bạn</p>
+        <div className="flex flex-col items-center text-center gap-3 pb-1">
+          <img src="/logo_app.png" alt="" className="w-16 h-16 object-contain" />
+          <div className="space-y-1">
+            <h1 className="text-xl font-extrabold text-slate-900 tracking-tight">GSM Driver App</h1>
+            <p className="text-sm text-slate-500">Cổng hỗ trợ và giải trình dành cho tài xế</p>
           </div>
         </div>
 

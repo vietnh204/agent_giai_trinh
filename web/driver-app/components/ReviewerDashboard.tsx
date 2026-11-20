@@ -50,7 +50,7 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {kpis.map((k) => (
           <button
             key={k.label}
@@ -81,7 +81,7 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
           </button>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="bg-surface-container-low text-slate-700 text-[11px] uppercase tracking-wider">
                 <th className="py-3 px-4 font-semibold">Hồ sơ / Chuyến</th>
@@ -108,15 +108,15 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
                       <div className="font-semibold text-on-surface">{names[c.driver_ref] ?? c.driver_ref}</div>
                       <div className="text-xs text-slate-600 font-mono">{c.driver_ref}</div>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-on-surface">{cleanReason(c.flag_reason)}</td>
-                    <td className="py-3 px-4 text-slate-700">{c.submitted_at ? formatDateTime(c.submitted_at) : "—"}</td>
+                    <td className="py-3 px-4 font-semibold text-on-surface min-w-[220px]">{cleanReason(c.flag_reason)}</td>
+                    <td className="py-3 px-4 text-slate-700 whitespace-nowrap">{c.submitted_at ? formatDateTime(c.submitted_at) : "—"}</td>
                     <td className="py-3 px-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold ${pill.className}`}>
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${pill.className}`}>
                         <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`}></span>{pill.label}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <button type="button" onClick={() => onOpenCase(c.case_id)} className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-on-primary-container text-white text-xs font-bold">
+                      <button type="button" onClick={() => onOpenCase(c.case_id)} className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-on-primary-container text-white text-xs font-bold whitespace-nowrap">
                         Thẩm định <span className="material-symbols-outlined text-[16px]">arrow_forward</span>
                       </button>
                     </td>

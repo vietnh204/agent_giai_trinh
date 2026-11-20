@@ -424,10 +424,11 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
         missing.append("Independent verified evidence of the requested destination change.")
 
     facts = []
+    notes = []  # diễn giải, không phải dữ liệu: UI hiển thị tách khỏi facts
     planned = case["trip"].get("planned_dropoff")
     recorded = case["trip"].get("recorded_dropoff")
     if planned is not None and recorded is not None and planned != recorded:
-        facts.append({"text": "Planned and recorded drop-off differ; this alone does not establish fraud.",
+        notes.append({"text": "Điểm trả thực tế khác điểm trả kế hoạch — riêng điều này không chứng minh gian lận.",
                       "source_refs": [case["trip"]["source_ref"]]})
     for event in trusted:
         facts.append({"text": event["type"], "source_refs": [event["source_ref"]]})
@@ -464,6 +465,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
         "analysis_id": f"DEMO_A_{case_id}_v{case['case_version']}",
         "assessment": label,
         "facts": facts,
+        "notes": notes,
         "unverified_claims": [{
             "text": case["explanation"]["text"],
             "source_refs": [f"explanation:{case['explanation']['explanation_id']}:v{case['explanation']['version']}"]

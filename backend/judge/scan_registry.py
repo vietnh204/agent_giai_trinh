@@ -291,6 +291,27 @@ RULE_EMERGENCY_SAFETY = ScanRule(
 )
 SCAN_REGISTRY.register(RULE_EMERGENCY_SAFETY)
 
+RULE_FAKE_TRIP = ScanRule(
+    reason_code="FAKE_TRIP",
+    group="Tạo cuốc ảo: người quen/khách quen đặt chuyến, nhiều chuyến ngắn lặp lại, sát mốc thưởng",
+    description=(
+        "Hợp 3 lý do của loại vi phạm: quan hệ tài xế - khách (account_link), chuyến có di chuyển thực hay không "
+        "(trip_route), dòng tiền quay lại tài xế (payment_transaction), đặc thù khu vực (map_context). Quen biết, "
+        "trùng IP hay chuyến ngắn chỉ là tín hiệu rủi ro; luôn chuyển chuyên viên."
+    ),
+    targets=(
+        ScanTarget("account_link", "driver_ref", "Liên kết tài xế - khách: mức liên kết, số chuyến chung, dùng chung IP/thiết bị/thanh toán"),
+        ScanTarget("trip_event", "driver_ref", "Sự kiện chuyến lặp lại cùng khách"),
+        ScanTarget("trip_route", "driver_ref", "Quãng đường, thời lượng thực tế: có di chuyển thật không"),
+        ScanTarget("payment_transaction", "driver_ref", "Dòng tiền quay vòng giữa tài xế và khách"),
+        ScanTarget("support_case", "driver_ref", "Cảnh báo thưởng, khiếu nại liên quan"),
+        ScanTarget("map_context", "driver_ref", "Đặc thù khu vực (khu công nghiệp, bến xe, ngõ hẹp) giải thích chuyến ngắn"),
+    ),
+    evidence_fields=("link_type", "link_strength", "shared_ip_count", "trips_together_count", "actual_distance_m", "txn_type", "amount", "counterpart_ref", "context_type", "area_name"),
+    human_review_required=True,
+)
+SCAN_REGISTRY.register(RULE_FAKE_TRIP)
+
 RULE_OTHER_UNKNOWN = ScanRule(
     reason_code="OTHER_UNKNOWN",
     group="Không phân loại được",
@@ -306,6 +327,35 @@ SCAN_REGISTRY.register(RULE_OTHER_UNKNOWN)
 
 def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
+
+
+# Cột thời gian của từng bảng quét: (cột bắt đầu, cột kết thúc nếu bản ghi có khoảng hiệu lực).
+# Bảng không có trong danh sách (trip_route, trip_fare) chỉ lọc theo tài xế/chuyến.
+_TIME_COLS = {
+    "app_event_log": ("client_time", None), "trip_offer": ("sent_at", None), "trip_event": ("event_created_at", None),
+    "payment_transaction": ("created_at", None), "communication_log": ("started_at", None), "support_case": ("created_at", None),
+    "delivery_order": ("event_time", None), "device_info": ("observed_at", None), "driver_gps_ping": ("created_at", None),
+    "account_security_log": ("event_time", None), "trip_media": ("uploaded_at", None),
+    "driver_status_log": ("from_time", "to_time"), "map_context": ("valid_from", "valid_to"),
+    "account_link": ("last_seen", None), "depot_repair_order": ("check_in", "check_out"),
+    "vehicle_registry": ("assignment_from", "assignment_to"),
+}
+# Bảng gọi tài xế/tài khoản bằng cột khác `driver_ref`.
+_SUBJECT_ALIAS = {"vehicle_registry": "assigned_driver_ref", "account_link": "account_id"}
+
+
+# Khóa tự nhiên để chuyên viên truy ngược bản ghi (ưu tiên hơn id tự tăng).
+_NATURAL_KEYS = ("event_id", "offer_id", "txn_id", "support_case_id", "media_id", "ticket_id")
+
+
+def _norm_time(v: Any) -> str | None:
+    """Đưa mốc thời gian (ISO, có/không múi giờ) về định dạng chuỗi của SQLite để so sánh được."""
+    if not v:
+        return None
+    dt = v if isinstance(v, datetime) else datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    if dt.tzinfo:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt.strftime("%Y-%m-%d %H:%M:%S.%f")
 
 
 def get_scan_plan(reason_code: str) -> ScanRule | None:
@@ -348,24 +398,46 @@ def execute_scan_rule(
         if from_time or to_time:
             query_window = {"from_time": from_time, "to_time": to_time}
 
-        # Build a parameterised SELECT against the declared table/field.
-        # Table/column names come from this module's constants (not user input),
-        # so concatenation is safe.
-        where = f"{target.field} = :driver_ref"
-        params: dict[str, Any] = {"driver_ref": driver_ref}
-        if trip_id and target.table in ("driver_gps_ping", "trip_event", "trip_route", "trip_offer", "trip_media", "delivery_order"):
-            where += " AND trip_id = :trip_id"
-            params["trip_id"] = trip_id
-        if from_time:
-            where += " AND (event_time IS NOT NULL AND event_time >= :from_time OR created_at IS NOT NULL AND created_at >= :from_time OR from_time IS NOT NULL AND from_time >= :from_time OR submitted_at IS NOT NULL AND submitted_at >= :from_time OR event_time IS NOT NULL AND event_time >= :from_time)"
-            params["from_time"] = from_time
-        if to_time:
-            where += " AND (event_time IS NOT NULL AND event_time <= :to_time OR created_at IS NOT NULL AND created_at <= :to_time OR to_time IS NOT NULL AND to_time <= :to_time OR submitted_at IS NOT NULL AND submitted_at <= :to_time)"
-            params["to_time"] = to_time
+        # Table/column names come from this module's constants and the live schema (not user input),
+        # so concatenation is safe; values are always bound parameters.
+        try:
+            from sqlalchemy import inspect
 
-        sql = f"SELECT * FROM {target.table} WHERE {where} LIMIT 10"
+            cols = {c["name"] for c in inspect(sess.get_bind()).get_columns(target.table)}
+            if not cols:
+                raise LookupError(f"bảng {target.table} không tồn tại")
+            subject = target.field if target.field in cols else _SUBJECT_ALIAS.get(target.table)
+            where, params = [], {}
+            if subject in cols:  # bảng không gắn với tài xế (vd. map_context) chỉ lọc theo cửa sổ thời gian
+                where.append(f"{subject} = :driver_ref")
+                params["driver_ref"] = driver_ref
+            if trip_id and "trip_id" in cols:  # dòng không gắn chuyến (NULL) là dữ liệu cấp tài xế, vẫn nằm trong cửa sổ
+                where.append("(trip_id = :trip_id OR trip_id IS NULL)")
+                params["trip_id"] = trip_id
+            start_col, end_col = _TIME_COLS.get(target.table, (None, None))
+            if start_col in cols:
+                lo, hi = _norm_time(from_time), _norm_time(to_time)
+                if end_col:  # bản ghi có khoảng hiệu lực: lấy phần giao với cửa sổ
+                    if hi:
+                        where.append(f"{start_col} <= :to_time")
+                    if lo:
+                        where.append(f"({end_col} IS NULL OR {end_col} >= :from_time)")
+                else:
+                    if hi:
+                        where.append(f"{start_col} <= :to_time")
+                    if lo:
+                        where.append(f"{start_col} >= :from_time")
+                params.update({k: v for k, v in (("from_time", lo), ("to_time", hi)) if v})
+            order = f" ORDER BY {start_col}" if start_col in cols else ""
+            sql = f"SELECT * FROM {target.table}{' WHERE ' + ' AND '.join(where) if where else ''}{order} LIMIT 10"
+        except Exception as exc:
+            rows = exc
+        else:
+            rows = None
 
         try:
+            if isinstance(rows, Exception):
+                raise rows
             rows = sess.execute(text(sql), params).mappings().all()
         except Exception as exc:  # table may not exist in older DBs
             results.append(
@@ -405,14 +477,15 @@ def execute_scan_rule(
                     reason_code=rule.reason_code,
                     table=target.table,
                     field=target.field,
-                    record_id=str(row.get("id") or row.get(target.field) or driver_ref),
+                    record_id=str(next((row[k] for k in _NATURAL_KEYS if row.get(k)), None) or row.get("id") or driver_ref),
                     source_table=target.table,
                     query_window=query_window,
                     data_status="FOUND",
+                    # Toàn bộ cột có giá trị của dòng: judge/chuyên viên cần đọc nội dung, không chỉ biết "có bản ghi".
                     evidence_value={
                         k: (v.isoformat() if isinstance(v, datetime) else v)
                         for k, v in dict(row).items()
-                        if k in rule.evidence_fields or k in ("id", target.field, "driver_ref", "trip_id")
+                        if v is not None and k != "id"
                     },
                     note=f"Tìm thấy {target.table} ({target.field}={driver_ref})",
                 )
@@ -465,5 +538,6 @@ __all__ = [
     "RULE_GPS_INACCURATE",
     "RULE_DRIVER_ACTION",
     "RULE_EMERGENCY_SAFETY",
+    "RULE_FAKE_TRIP",
     "RULE_OTHER_UNKNOWN",
 ]

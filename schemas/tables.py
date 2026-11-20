@@ -110,6 +110,21 @@ class AppEventLogRow(BaseModel):
     incident_end: datetime | None = Field(None)
 
 
+class CaseEventsRow(BaseModel):
+    """Dòng của bảng `case_events`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = Field(None)
+    case_id: str = Field(...)
+    from_status: str | None = Field(None)
+    to_status: str = Field(...)
+    actor_ref: str = Field(...)
+    note: str = Field(...)
+    detail: str = Field(...)
+    at: datetime = Field(...)
+
+
 class CaseTripsRow(BaseModel):
     """Dòng của bảng `case_trips`."""
 
@@ -238,6 +253,24 @@ class DeliveryOrderRow(BaseModel):
     package_scan_result: str | None = Field(None)
     refund_status: str | None = Field(None)
     merchant_complaint_ref: str | None = Field(None)
+
+
+class DepotRow(BaseModel):
+    """Dòng của bảng `depot`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = Field(None)
+    depot_id: str = Field(...)
+    depot_type: str | None = Field(None)
+    city: str | None = Field(None)
+    city_name: str | None = Field(None)
+    name: str = Field(...)
+    lat: float = Field(...)
+    lon: float = Field(...)
+    operational_status: str | None = Field(None)
+    gps_recorded_at: datetime | None = Field(None)
+    source_ref: str | None = Field(None)
 
 
 class DepotRepairOrderRow(BaseModel):
@@ -380,7 +413,7 @@ class ExplanationsRow(BaseModel):
     submitted_at: datetime = Field(...)
     text: str = Field(...)
     reason_code: str | None = Field(None)
-    evidence_ids: list[str] | None = Field(None, description='danh sách mã bằng chứng liên kết')
+    evidence_ids_json: str | None = Field(None)
 
 
 class MapContextRow(BaseModel):
@@ -458,7 +491,7 @@ class PolicyConfigRow(BaseModel):
     document_ref: str | None = Field(None)
     approved_by_ref: str | None = Field(None)
     source_ref: str | None = Field(None)
-    synthetic: bool | None = Field(None)
+    synthetic: int | None = Field(None)
     effective_from: datetime = Field(...)
     effective_to: datetime | None = Field(None)
     rule_summary: str | None = Field(None)
@@ -467,6 +500,7 @@ class PolicyConfigRow(BaseModel):
     wait_time_threshold_sec: int | None = Field(None)
     fee_rules_json: str | None = Field(None)
     promo_rules_json: str | None = Field(None)
+    use_case_codes_json: str | None = Field(None)
 
 
 class ReviewerDecisionsRow(BaseModel):
@@ -555,15 +589,12 @@ class TripEventRow(BaseModel):
 
     id: int | None = Field(None)
     event_id: str = Field(...)
-    case_id: str | None = Field(None, description='case_id của vụ giải trình liên quan')
     driver_ref: str = Field(...)
     trip_id: str | None = Field(None)
     customer_ref: str | None = Field(None, description='đã ẩn danh/băm')
-    source: str | None = Field(None, description='nguồn hệ thống tạo sự kiện')
-    source_ref: str | None = Field(None, description='tham chiếu nguồn gốc')
     event_type: str = Field(..., description='CANCEL, PICKUP, STOP, COMPLETE, ROUTE_CHANGE...')
     actor: Literal['DRIVER', 'CUSTOMER', 'SYSTEM'] = Field(...)
-    verification: Literal['SYSTEM_VERIFIED', 'DRIVER_ASSERTED', 'UNVERIFIED'] | None = Field(None)
+    verification: Literal['SYSTEM_VERIFIED', 'DRIVER_ASSERTED'] | None = Field(None)
     event_created_at: datetime = Field(..., description='lúc bấm trên thiết bị')
     event_received_at: datetime | None = Field(None, description='server nhận')
     event_synced_at: datetime | None = Field(None, description='đồng bộ')
@@ -581,6 +612,9 @@ class TripEventRow(BaseModel):
     wait_started_at: datetime | None = Field(None)
     wait_duration_sec: int | None = Field(None)
     rating: int | None = Field(None)
+    case_id: str | None = Field(None)
+    source: str | None = Field(None)
+    source_ref: str | None = Field(None)
 
 
 class TripFareRow(BaseModel):
@@ -727,6 +761,7 @@ __all__ = [
     "AnalysesRow",
     "AnalysisResultsRow",
     "AppEventLogRow",
+    "CaseEventsRow",
     "CaseTripsRow",
     "CasesRow",
     "ChatMessagesRow",
@@ -734,6 +769,7 @@ __all__ = [
     "CommunicationLogRow",
     "DataSourceStatusRow",
     "DeliveryOrderRow",
+    "DepotRow",
     "DepotRepairOrderRow",
     "DeviceInfoRow",
     "DriverGpsPingRow",
