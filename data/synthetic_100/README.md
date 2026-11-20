@@ -13,7 +13,7 @@ Các tệp dữ liệu (tuân thủ schemas/):
 - `gps.csv` — định vị GPS theo chuyến
 - `rag_eval.jsonl` — bộ câu hỏi đánh giá RAG
 - `evidence/` — manifest.jsonl, expected_ocr.jsonl và ảnh chứng từ giả lập
-- `policies/` — metadata.jsonl (57 điều khoản) và documents/*.md
+- `policies/` — metadata.jsonl (75 điều khoản) và documents/*.md
 
 Mối liên kết:
 - cases.jsonl → trips.jsonl qua `trip_id` (và `driver_ref` phải khớp)

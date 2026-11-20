@@ -37,7 +37,8 @@ from schemas.rag import DocumentChunk, RetrievalFilter, ScoredChunk
 logger = logging.getLogger(__name__)
 
 
-CASE_FOLLOWUP = re.compile(r"(lỗi|vi phạm|hồ sơ|cờ|sự cố|chuyến|cuốc|trường hợp)\s+(này|đó|ấy|kia)")
+FOLLOWUP_MARK = re.compile(r"(?<!\w)(đó|này|ấy|kia|vậy|thế|còn|nữa|trên)(?!\w)")
+CASE_FOLLOWUP =re.compile(r"(lỗi|vi phạm|hồ sơ|cờ|sự cố|chuyến|cuốc|trường hợp)\s+(này|đó|ấy|kia)")
 
 
 class ChatbotRAGPipeline:
@@ -152,7 +153,11 @@ class ChatbotRAGPipeline:
             return
 
         # 1. Strict Domain Guardrail: Block off-topic / out-of-domain queries immediately
-        is_relevant, refusal_reason = self.guardrail.check_domain_relevance(request.message)
+        # Chỉ mượn ngữ cảnh khi câu có dấu hiệu tham chiếu ("đó", "vậy", "còn"...): tránh đề tài lạ lọt qua nhờ lượt trước.
+        prior_user_turns = ""
+        if FOLLOWUP_MARK.search(request.message.casefold()):
+            prior_user_turns = " ".join(m.content for m in effective_history[-4:] if m.role == MessageRole.USER)
+        is_relevant, refusal_reason = self.guardrail.check_domain_relevance(request.message, context=prior_user_turns)
         # Inside a case chat, "lỗi này / vi phạm này" points at the bound case, so it is in domain by context.
         if not is_relevant and case_info and CASE_FOLLOWUP.search(request.message.casefold()):
             is_relevant = True
