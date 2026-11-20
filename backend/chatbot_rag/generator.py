@@ -650,7 +650,11 @@ class ChatbotGenerator:
                 title = sc.chunk.metadata.get("title") or "Quy định áp dụng"
                 items.append(f"{title}: {sc.chunk.text} {tag}.")
 
-            items.append("Lưu ý: Nếu thiếu các chứng từ cốt lõi, hồ sơ sẽ bị yêu cầu bổ sung thông tin ([R2] thuộc DEMO_POLICY_01).")
+            # Chỉ trích R2 khi R2 thật sự nằm trong context: trích điều khoản không được truy xuất là trích dẫn sai.
+            if any(sc.chunk.metadata.get("clause_id") == "R2" for sc in scored_chunks):
+                items.append("Lưu ý: Nếu thiếu các chứng từ cốt lõi, hồ sơ sẽ bị yêu cầu bổ sung thông tin ([R2] thuộc DEMO_POLICY_01).")
+            else:
+                items.append("Lưu ý: Nội dung trên chỉ để tra cứu; bạn có thể gửi giải trình kèm bằng chứng để được rà soát.")
             return "\n\n".join(items)
 
 

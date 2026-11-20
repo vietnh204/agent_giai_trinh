@@ -6,7 +6,7 @@ Thuộc đối tượng: DEMO_TENANT / VN / Các mã sử dụng: DEMO_TRIP_ROUT
 Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát.
 
 ## GUIDE_02
-Bản giải trình phải nêu rõ lý do, mốc thời gian, địa điểm và đính kèm tối đa 5 ảnh chứng từ hợp lệ (ảnh màn hình tin nhắn khách, phiếu kho, biên lai sửa chữa xe, chỉ thị điều phối).
+Bản giải trình phải nêu rõ lý do, mốc thời gian, địa điểm và đính kèm tối đa 5 bằng chứng hợp lệ (ảnh màn hình tin nhắn khách, phiếu kho, biên lai sửa chữa xe, chỉ thị điều phối ...).
 
 ## GUIDE_03
 Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt; kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt.

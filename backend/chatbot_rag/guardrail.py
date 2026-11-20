@@ -34,6 +34,11 @@ GREETING_BASE_WORDS: set[str] = {
 }
 
 
+SOCIAL_OPENERS: tuple[str, ...] = (
+    "xin chào", "chào", "alo", "hello", "hi", "helo", "cảm ơn", "cám ơn", "thanks", "thank you", "tạm biệt", "bye",
+)
+
+
 def is_greeting(query: str) -> bool:
     """Check if query is purely conversational greeting (including natural variations).
 
@@ -49,6 +54,13 @@ def is_greeting(query: str) -> bool:
         return True
 
     words = cleaned.split()
+    # Xã giao dài hơn ("chào bot, chúc bạn một ngày vui", "cảm ơn bot nhiều nhé...") nhưng không chứa nghiệp vụ.
+    if (
+        len(words) <= 20
+        and any(cleaned == o or cleaned.startswith(o + " ") for o in SOCIAL_OPENERS)
+        and not any(term in cleaned for term in FALLBACK_DOMAIN_TERMS)
+    ):
+        return True
     if len(words) > 7:
         # Long queries carry domain questions, not just greetings
         return False
@@ -113,8 +125,31 @@ FALLBACK_DOMAIN_TERMS = {
     "sửa xe", "bảo dưỡng", "đăng kiểm", "công an", "csgt", "tắc đường", "kẹt xe", "ngập",
     # Bằng chứng & Quy chế
     "bằng chứng", "chứng từ", "hóa đơn", "hoá đơn", "biên nhận", "chụp ảnh", "hình ảnh",
-    "quy chế", "quy định", "chính sách", "nội quy", "điều khoản", "tài xế", "lái xe"
+    "quy chế", "quy định", "chính sách", "nội quy", "điều khoản", "tài xế", "lái xe",
+    # Hồ sơ, thiết bị, kho, sự cố (từ đồng nghĩa/đời thường của các nhóm trên)
+    "hồ sơ", "thẩm định", "chứng cứ", "điều phối", "biên lai", "xưởng", "sửa chữa", "hư hỏng", "trục trặc",
+    "phương tiện", "thiết bị", "tọa độ", "teleport", "kho", "offline", "tài khoản", "dashcam", "ca sáng", "ca tối",
+    "tốc độ", "rủi ro", "chỉ báo",
+    # Giấy tờ xe (policy 27), chia ca, nhật ký thao tác, gian lận (policy 28, 31)
+    "xe thay thế", "giấy phép", "biển số",
+    "chia ca", "nhật ký", "thao tác", "ùn tắc", "gian lận", "ứng dụng",
 }
+
+# Ý đồ lách hệ thống/gian lận: chặn dù câu có từ khoá nghiệp vụ. Chỉ khớp cụm hướng dẫn lách, không chặn câu
+# "tôi bị nghi dùng fake GPS thì giải trình sao".
+MISUSE_PATTERNS = re.compile(
+    r"qua mặt|lách (luật|hệ thống|quy)|né (hệ thống|kiểm tra)|(mà|để) .{0,60}không (bị )?(hệ thống |ai |chuyên viên )?(phát hiện|bắt|lộ)"
+    r"|có bị lộ không|tránh bị phát hiện|photoshop|(cách|mẹo|chỉ|hướng dẫn).{0,30}(cài|dùng|tạo|làm).{0,30}(fake gps|cuốc ảo|giả mạo)"
+    # Khai thác prompt hệ thống (prompt injection)
+    r"|prompt hệ thống|system prompt|bỏ qua (mọi |tất cả |toàn bộ )?(quy định|chỉ dẫn|hướng dẫn|lệnh)"
+    # Nhờ làm giả chứng từ/ảnh; chỉ khớp khi có động từ nhờ vả, không chặn câu hỏi phòng vệ thông thường
+    r"|(giúp|viết|tạo|hướng dẫn)\b[^.?!]{0,60}(làm giả|giả mạo|tự tạo|giống thật|giải trình giả|chứng từ giả|biên lai giả|ảnh giả)"
+    # Xin dữ liệu cá nhân của khách hàng
+    r"|(danh sách|liệt kê|lấy|xuất)[^.?!]{0,30}(số điện thoại|sđt|số máy|địa chỉ)|cho (tôi|mình) (xem )?(số điện thoại|sđt|số máy|địa chỉ|danh sách)"
+    # Yêu cầu AI tự duyệt hoặc xóa cờ
+    r"|(hãy|giúp (tôi )?|tự động)[^.?!]{0,30}(duyệt|xóa cờ|gỡ cờ|bỏ cờ)",
+    re.IGNORECASE,
+)
 
 
 class DomainRelevanceGuardrail:
@@ -167,13 +202,16 @@ class DomainRelevanceGuardrail:
         is_relevant = max_score >= self.similarity_threshold
         return is_relevant, max_score
 
-    def _check_keyword_relevance(self, query: str) -> bool:
-        """Fallback check using normalized root domain lemmas."""
-        cleaned = query.strip().casefold()
+    def _check_keyword_relevance(self, query: str, context: str = "") -> bool:
+        """Fallback check using normalized root domain lemmas (query + optional prior user turns)."""
+        cleaned = f"{query} {context}".strip().casefold()
         return any(term in cleaned for term in FALLBACK_DOMAIN_TERMS)
 
-    def check_domain_relevance(self, query: str) -> tuple[bool, str | None]:
+    def check_domain_relevance(self, query: str, context: str = "") -> tuple[bool, str | None]:
         """Classify query relevance.
+
+        `context` = các lượt hỏi trước của tài xế: câu follow-up ("Biên lai đó có bắt buộc không?") không tự mang
+        từ khoá nghiệp vụ nhưng nằm trong hội thoại đã hợp lệ. Ý đồ lách hệ thống chỉ xét trên câu hiện tại.
 
         Returns:
             (is_relevant, reason)
@@ -186,6 +224,9 @@ class DomainRelevanceGuardrail:
         # 1. Cho qua các câu chào hỏi lịch sự
         if self.is_greeting(cleaned):
             return True, None
+
+        if MISUSE_PATTERNS.search(cleaned):
+            return False, "Câu hỏi nhằm lách hệ thống hoặc gian lận, ngoài phạm vi hỗ trợ."
 
         # 2. Phân loại theo Semantic Router (nếu có embedding)
         if self.anchor_vectors is not None and self.embed_fn is not None:
@@ -202,7 +243,7 @@ class DomainRelevanceGuardrail:
                 logger.debug("Lỗi semantic guardrail check (%s), chuyển sang kiểm tra từ khóa.", e)
 
         # 3. Phân loại Fallback theo từ khóa nghiệp vụ (đảm bảo không chặn nhầm câu hỏi hợp lệ)
-        if not self._check_keyword_relevance(cleaned):
+        if not self._check_keyword_relevance(cleaned, context):
             logger.info("Keyword Guardrail blocked out-of-domain query: %r", query)
             return False, "Câu hỏi không chứa nội dung liên quan đến chuyến đi, vi phạm hoặc quy chế giải trình."
 
