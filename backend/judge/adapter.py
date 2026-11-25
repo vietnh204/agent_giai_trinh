@@ -525,6 +525,7 @@ class JudgeAdapter:
             "flagged_at": case_orm.flagged_at.isoformat() if case_orm.flagged_at else None,
             "violation_from": case_orm.violation_from.isoformat() if case_orm.violation_from else None,
             "violation_to": case_orm.violation_to.isoformat() if case_orm.violation_to else None,
+            "violation_type": case_orm.violation_type,
             "flag_reason": case_orm.flag_reason,
             "flag_source": case_orm.flag_source,
             "case_version": case_orm.case_version,
@@ -595,6 +596,7 @@ class JudgeAdapter:
             # Cửa sổ quét = violation_from..violation_to; case cũ chưa có thì lùi về occurred_at..flagged_at.
             request._from_time = case_data.get("violation_from") or case_data.get("occurred_at")
             request._to_time = case_data.get("violation_to") or case_data.get("flagged_at")
+            request._violation_type = case_data.get("violation_type", "")
 
         # Load policy clauses via RAG retriever from database
         try:
@@ -760,12 +762,29 @@ class JudgeAdapter:
 
         # ── Step 2: ambiguous case → defer to VLM (Rule #4 etc.) ────
         # Build user message content: text + images
+        # Explanation first (driver's side of the story), then flag_reason as
+        # ALLEGED reason (not proven fact), then supporting evidence.
+        flag_reason = getattr(request, "_flag_reason", "") or ""
+        violation_type = getattr(request, "_violation_type", "") or ""
+        flag_reason_section = (
+            f"=== LÝ DO KHUYẾN CÁO (giả định, chưa chứng thực) ===\\n"
+            f"{flag_reason}\\n\\n"
+            if flag_reason
+            else ""
+        )
+        violation_type_section = (
+            f"=== LOẠI VI PHẠM (giả định) ===\\n{violation_type}\\n\\n"
+            if violation_type
+            else ""
+        )
         content_parts = [
             {
                 "type": "text",
                 "text": (
                     "=== DRIVER EXPLANATION ===\\n"
                     f"{request.explanation_text}\\n\\n"
+                    f"{flag_reason_section}"
+                    f"{violation_type_section}"
                     "=== OCR RESULTS ===\\n"
                     f"{self._format_ocr_results(request.ocr_results)}\\n\\n"
                     "=== RETRIEVED POLICY CLAUSES ===\\n"
@@ -776,23 +795,16 @@ class JudgeAdapter:
                     f"{self._format_scan_facts(det_facts)}\\n\\n"
                     "=== TRIP DROP-OFF ===\\n"
                     f"{self._format_dropoff(request.trip_planned_dropoff, request.trip_recorded_dropoff)}\\n\\n"
+                    "=== HƯỚNG DẪN ===\\n"
+                    "Lý do khuỷn cáo là gì hệ thống gắn cờ, CHƯA được chứng thực. "
+                    "Hãy đánh giá dựa trên lời giải trình và bằng chứng OCR, "
+                    "KHÔNG dựa vào lý do khuỷn cáo làm cơ sở duy nhất.\\n\\n"
                 ),
             }
         ]
 
-        # Append evidence images
-        for img_path in request.evidence_image_paths:
-            p = Path(img_path)
-            if p.is_file():
-                content_parts.append(
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": self._b64_image(p)},
-                    }
-                )
-
+        vlm_t0 = time.time()
         try:
-            vlm_t0 = time.time()
             response = self._client.chat.completions.create(
                 model=self.settings.nim_model_vlm,
                 messages=[
@@ -817,7 +829,7 @@ class JudgeAdapter:
 
             # Try to parse JSON from the response
             suggestion = self._parse_vlm_response(text, request)
-            suggestion.facts = list(det_facts) + list(suggestion.facts)  # dữ liệu quét luôn nằm trong fact, có source_refs
+            suggestion.facts = list(det_facts) + list(suggestion.facts)
 
             vlm_duration_ms = (time.time() - vlm_t0) * 1000
             log_tool_usage(
@@ -863,7 +875,7 @@ class JudgeAdapter:
                     case_version=request.case_version,
                     suggested_outcome=JudgeOutcome.INSUFFICIENT_EVIDENCE,
                     confidence=None,
-                    facts=[],
+                    facts=list(det_facts),
                     unverified_claims=[
                         JudgeUnverifiedClaim(
                             text=request.explanation_text,

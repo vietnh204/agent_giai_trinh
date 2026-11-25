@@ -265,7 +265,12 @@ class DBPolicyLoader:
         at_str = case.get("occurred_at")
         if not at_str and as_of is None:
             return []
-        at = as_of or datetime.fromisoformat(at_str)
+        if as_of:
+            at = as_of
+        else:
+            at = datetime.fromisoformat(at_str)
+            if at.tzinfo is not None:
+                at = at.replace(tzinfo=None)
         with session_scope() as session:
             rows = (
                 session.query(PolicyConfigORM)
@@ -280,8 +285,11 @@ class DBPolicyLoader:
         candidates = []
         for row in rows:
             end = row.effective_to
-            if end is not None and at >= end:
-                continue
+            if end is not None:
+                if end.tzinfo is not None:
+                    end = end.replace(tzinfo=None)
+                if at >= end:
+                    continue
             if case.get("use_case_code") not in (row.use_case_codes or []):
                 continue
             candidates.append(

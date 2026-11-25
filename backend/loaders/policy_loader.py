@@ -51,7 +51,12 @@ class PolicyLoader(BaseLoader):
         at_str = case.get("occurred_at")
         if not at_str and as_of is None:
             return []
-        at = as_of or datetime.fromisoformat(at_str)
+        if as_of:
+            at = as_of
+        else:
+            at = datetime.fromisoformat(at_str)
+            if at.tzinfo is None:
+                at = at.replace(tzinfo=timezone.utc)
         candidates: list[dict[str, Any]] = []
         for policy in read_jsonl(dd / "policies" / "metadata.jsonl"):
             if policy.get("status") != "APPROVED":
