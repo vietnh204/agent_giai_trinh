@@ -47,6 +47,16 @@ class ChatbotReranker:
 
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
+        self._client: httpx.AsyncClient | None = None
+        self._client_loop: asyncio.AbstractEventLoop | None = None
+
+    async def _get_client(self) -> httpx.AsyncClient:
+        """Giữ kết nối keep-alive tới NIM; tạo lại nếu event loop đổi (client gắn với loop cũ sẽ lỗi)."""
+        loop = asyncio.get_running_loop()
+        if self._client is None or self._client_loop is not loop:
+            self._client = httpx.AsyncClient(timeout=15.0, verify=getattr(self.settings, "ssl_verify", True))
+            self._client_loop = loop
+        return self._client
 
     async def rerank(
         self,
@@ -138,10 +148,9 @@ class ChatbotReranker:
             "passages": [{"text": p} for p in passages],
         }
 
-        ssl_verify = getattr(self.settings, "ssl_verify", True)
         try:
-            async with httpx.AsyncClient(timeout=15.0, verify=ssl_verify) as client:
-                resp = await client.post(url, headers=headers, json=payload)
+            client = await self._get_client()
+            resp = await client.post(url, headers=headers, json=payload)
 
             if resp is not None and resp.status_code == 200:
                 data = resp.json()

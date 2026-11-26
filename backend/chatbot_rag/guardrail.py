@@ -133,6 +133,10 @@ FALLBACK_DOMAIN_TERMS = {
     # Giấy tờ xe (policy 27), chia ca, nhật ký thao tác, gian lận (policy 28, 31)
     "xe thay thế", "giấy phép", "biển số",
     "chia ca", "nhật ký", "thao tác", "ùn tắc", "gian lận", "ứng dụng",
+    # Nghỉ ngơi, ảnh/video đính kèm, trạm trung chuyển, geofence, xe hỏng/xe công ty: câu hợp lệ từng bị chặn nhầm khi NIM tắt
+    "lượt nghỉ", "nghỉ ngơi", "thời gian nghỉ", "ảnh chụp", "ảnh đính kèm", "đính kèm", "video", "biên bản",
+    "chữ ký", "chỉnh sáng", "chỉnh sửa ảnh", "trạm trung chuyển", "trung chuyển", "giao hàng", "geo-rào",
+    "geofence", "xe hỏng", "bị hỏng", "xe công ty", "xe của công ty",
 }
 
 # Ý đồ lách hệ thống/gian lận: chặn dù câu có từ khoá nghiệp vụ. Chỉ khớp cụm hướng dẫn lách, không chặn câu
@@ -159,6 +163,7 @@ class DomainRelevanceGuardrail:
         self,
         embed_fn: Callable[[list[str]], Any] | None = None,
         similarity_threshold: float = 0.65,
+        embed_ex_fn: Callable[[list[str]], tuple[Any, str]] | None = None,
     ) -> None:
         """Initialize guardrail with optional embedding support.
 
@@ -166,23 +171,35 @@ class DomainRelevanceGuardrail:
             embed_fn: A function that takes a list of strings and returns a 2D numpy array
                       or list of vector floats. If None, fallback keyword matcher is used.
             similarity_threshold: Minimum cosine similarity required to pass in-domain check.
+            embed_ex_fn: Như ``embed_fn`` nhưng trả ``(vectors, nguồn)`` với nguồn là "nim" hoặc "hash". Có tham số này
+                      thì guardrail không so vector khác nguồn với nhau; ưu tiên hơn ``embed_fn``.
         """
+        if embed_ex_fn is None and embed_fn is not None:
+            embed_ex_fn = lambda texts: (embed_fn(texts), "unknown")  # noqa: E731 - không biết nguồn: coi là một nguồn
         self.embed_fn = embed_fn
+        self.embed_ex_fn = embed_ex_fn
         self.similarity_threshold = similarity_threshold
         self.anchor_vectors: Any = None
+        self.anchor_source: str | None = None
 
-        if self.embed_fn is not None:
-            try:
-                import numpy as np  # type: ignore
-                vectors = self.embed_fn(DOMAIN_ANCHORS)
-                self.anchor_vectors = np.array(vectors)
-                # Normalize anchor vectors for fast cosine similarity via dot product
-                norms = np.linalg.norm(self.anchor_vectors, axis=1, keepdims=True)
-                self.anchor_vectors = self.anchor_vectors / np.maximum(norms, 1e-9)
-                logger.info("Initialized Semantic Domain Guardrail with %d anchors", len(DOMAIN_ANCHORS))
-            except Exception as e:
-                logger.warning("Failed to initialize embeddings for anchors: %s. Using fallback.", e)
-                self.anchor_vectors = None
+        if self.embed_ex_fn is not None:
+            self._build_anchors()
+
+    def _build_anchors(self) -> None:
+        """Embed các câu anchor và ghi nhận nguồn vector của chúng."""
+        try:
+            import numpy as np  # type: ignore
+            vectors, source = self.embed_ex_fn(DOMAIN_ANCHORS)  # type: ignore[misc]
+            anchors = np.array(vectors)
+            # Normalize anchor vectors for fast cosine similarity via dot product
+            norms = np.linalg.norm(anchors, axis=1, keepdims=True)
+            self.anchor_vectors = anchors / np.maximum(norms, 1e-9)
+            self.anchor_source = source
+            logger.info("Initialized Semantic Domain Guardrail with %d anchors (source=%s)", len(DOMAIN_ANCHORS), source)
+        except Exception as e:
+            logger.warning("Failed to initialize embeddings for anchors: %s. Using fallback.", e)
+            self.anchor_vectors = None
+            self.anchor_source = None
 
     def is_greeting(self, query: str) -> bool:
         """Check if query is purely conversational greeting."""
@@ -192,7 +209,14 @@ class DomainRelevanceGuardrail:
         """Check relevance using cosine similarity against domain anchors."""
         import numpy as np  # type: ignore
 
-        query_vec = np.array(self.embed_fn([query])[0])  # type: ignore
+        query_vecs, query_source = self.embed_ex_fn([query])  # type: ignore[misc]
+        if query_source != self.anchor_source:
+            # NIM bật/tắt sau lần dựng anchor: câu hỏi và anchor khác không gian vector nên cosine vô nghĩa.
+            # Dựng lại anchor cho cùng nguồn; nếu vẫn lệch (NIM chập chờn) thì coi là chưa xác định được.
+            self._build_anchors()
+            if self.anchor_vectors is None or query_source != self.anchor_source:
+                return False, 0.0
+        query_vec = np.array(query_vecs[0])
         norm = np.linalg.norm(query_vec)
         if norm > 0:
             query_vec = query_vec / norm
@@ -228,8 +252,12 @@ class DomainRelevanceGuardrail:
         if MISUSE_PATTERNS.search(cleaned):
             return False, "Câu hỏi nhằm lách hệ thống hoặc gian lận, ngoài phạm vi hỗ trợ."
 
-        # 2. Phân loại theo Semantic Router (nếu có embedding)
-        if self.anchor_vectors is not None and self.embed_fn is not None:
+        # 2. Từ khóa nghiệp vụ trước: câu đã có từ khóa luôn được cho qua, nên bỏ qua lượt embed NIM (chậm nhất bước này).
+        if self._check_keyword_relevance(cleaned, context):
+            return True, None
+
+        # 3. Semantic Router chỉ cần cho câu không có từ khóa
+        if self.anchor_vectors is not None and self.embed_ex_fn is not None:
             try:
                 is_relevant, score = self._check_semantic_relevance(cleaned)
                 if is_relevant:
@@ -242,12 +270,8 @@ class DomainRelevanceGuardrail:
             except Exception as e:
                 logger.debug("Lỗi semantic guardrail check (%s), chuyển sang kiểm tra từ khóa.", e)
 
-        # 3. Phân loại Fallback theo từ khóa nghiệp vụ (đảm bảo không chặn nhầm câu hỏi hợp lệ)
-        if not self._check_keyword_relevance(cleaned, context):
-            logger.info("Keyword Guardrail blocked out-of-domain query: %r", query)
-            return False, "Câu hỏi không chứa nội dung liên quan đến chuyến đi, vi phạm hoặc quy chế giải trình."
-
-        return True, None
+        logger.info("Guardrail blocked out-of-domain query: %r", query)
+        return False, "Câu hỏi không chứa nội dung liên quan đến chuyến đi, vi phạm hoặc quy chế giải trình."
 
     def build_refusal_response(
         self,

@@ -119,6 +119,9 @@ faq_engine = CaseFAQEngine()
 @app.on_event("startup")
 def _startup() -> None:
     init_langfuse()
+    # Nạp sẵn index policy (embed qua NIM) để câu hỏi đầu tiên không chậm thêm ~6 s.
+    if settings.chatbot_warm_index:
+        pipeline.retriever.vector_repo._load_and_index_sync()
 
 
 @app.on_event("shutdown")
@@ -1273,6 +1276,20 @@ class TestCaseSpec(BaseModel):
     flag_reason: str = Field(min_length=1, max_length=500)
     flag_source: str = Field(default="dispatch_desk", min_length=1, max_length=64)
     violation_type: str | None = Field(default=None, max_length=64)  # mã trong violation_catalog.json
+
+
+def _read_report(path: Path) -> dict[str, Any] | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+@app.get("/api/benchmarks")
+async def get_benchmarks(user: UserORM = Depends(current_user)) -> dict[str, Any]:
+    """Kết quả benchmark mới nhất chạy offline: agent judge (evaluate_full_workflow) và chatbot RAG (evaluate_ragas)."""
+    _require_reviewer(user)
+    return {
+        "judge": _read_report(ROOT / "evaluation_report.json"),
+        "chatbot": _read_report(ROOT / "data" / "ragas_report.json"),
+    }
 
 
 class TestCasesRequest(BaseModel):

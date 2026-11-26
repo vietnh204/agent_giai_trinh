@@ -31,7 +31,7 @@ from backend.chatbot_rag import ChatbotRAGPipeline  # noqa: E402
 from backend.config import get_settings  # noqa: E402
 from schemas.chatbot import ChatbotQueryRequest  # noqa: E402
 
-QUERIES = Path("data/test_user_queries_100.jsonl")
+QUERIES = Path("data/test/eval/test_user_queries_100.jsonl")
 POLICIES = Path("data/synthetic_100/policies/metadata.jsonl")
 TAG = re.compile(r"\(?\[[A-Z0-9_]+\](?: thuộc DEMO_[A-Z0-9_]+)?\)?")
 

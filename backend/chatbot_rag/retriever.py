@@ -56,7 +56,6 @@ class ChatbotRetriever:
             query=query,
             filters=filters,
             top_k=k,
-            dense_weight=0.6,
         )
 
         return [sc.chunk for sc in scored_chunks]

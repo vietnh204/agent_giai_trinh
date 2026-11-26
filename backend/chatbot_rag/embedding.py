@@ -15,6 +15,7 @@ import hashlib
 import logging
 import math
 import re
+import time
 from typing import Any
 
 from backend.config import Settings, get_settings
@@ -220,6 +221,14 @@ def deterministic_fallback_embed(text: str, dim: int = 4096) -> list[float]:
     return vec
 
 
+# Cache dùng chung giữa các adapter (guardrail, retriever, decomposer đều tạo adapter riêng).
+_EMBED_CACHE: dict[tuple[str, str, str], list[float]] = {}
+_EMBED_CACHE_MAX = 1024
+_EMBED_COOLDOWN_S = 60.0  # thời gian chờ sau một lần NIM lỗi trước khi thử lại
+_EMBED_QUERY_TIMEOUT_S = 3.0  # đo: trung vị ~0.9 s, tối đa ~1.8 s khi NIM khỏe
+_EMBED_BATCH_TIMEOUT_S = 15.0  # embed cả index policy một lần lúc khởi động
+
+
 class ChatbotEmbeddingAdapter:
     """Unified Embedding Adapter for Chatbot RAG.
 
@@ -230,8 +239,9 @@ class ChatbotEmbeddingAdapter:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
         self._client: Any = None
-        self._anchor_vectors: list[list[float]] | None = None
-        self._api_disabled: bool = False
+        # Vector anchor theo nguồn ("nim" | "hash"): chỉ so cosine được khi câu hỏi và anchor cùng nguồn.
+        self._anchors: dict[str, list[list[float]]] = {}
+        self._api_cooldown_until: float = 0.0  # monotonic time; trước mốc này không gọi NIM
 
         if getattr(self.settings, "enable_nim_embeddings", False) and self.settings.nvidia_api_key:
             try:
@@ -240,38 +250,67 @@ class ChatbotEmbeddingAdapter:
                 self._client = OpenAI(
                     api_key=self.settings.nvidia_api_key,
                     base_url=f"{self.settings.nvidia_base_url}/v1",
-                    timeout=5.0,
+                    timeout=_EMBED_BATCH_TIMEOUT_S,  # mặc định; embed_ex đặt timeout riêng cho từng lượt gọi
+                    max_retries=1,  # SDK mặc định 2 lần: một lượt NIM treo có thể tốn 3 x timeout
                 )
             except Exception as exc:
                 logger.warning("Failed to initialize OpenAI client for NIM Embeddings: %s", exc)
                 self._client = None
 
-    def embed(self, texts: list[str], input_type: str = "query") -> list[list[float]]:
-        """Return embedding vectors for a list of texts (synchronous)."""
+    @property
+    def _api_disabled(self) -> bool:
+        """True khi đang trong thời gian chờ sau một lần NIM lỗi (không còn tắt vĩnh viễn)."""
+        return time.monotonic() < self._api_cooldown_until
+
+    def embed_ex(self, texts: list[str], input_type: str = "query") -> tuple[list[list[float]], str]:
+        """Như ``embed`` nhưng trả thêm nguồn vector: ``"nim"`` hoặc ``"hash"``.
+
+        Vector hash và vector NIM nằm ở hai không gian khác nhau, không so sánh được với nhau;
+        nơi gọi cần biết nguồn để không trộn lẫn (xem PolicyVectorRepository).
+        """
         if not texts:
-            return []
+            return [], "hash"
 
         if self._client is not None and not self._api_disabled:
+            # Cache câu hỏi đơn: guardrail và retrieve cùng embed một câu -> tránh gọi NIM 2 lần (~1 s mỗi lần).
+            key = (self.settings.nim_model_embed, input_type, texts[0]) if len(texts) == 1 else None
+            if key is not None and key in _EMBED_CACHE:
+                return [_EMBED_CACHE[key]], "nim"
+            # Câu hỏi đơn nằm trên đường trả lời nên timeout ngắn; batch index chạy lúc khởi động nên cho dài hơn.
+            timeout = _EMBED_QUERY_TIMEOUT_S if len(texts) == 1 else _EMBED_BATCH_TIMEOUT_S
             try:
                 response = self._client.embeddings.create(
                     model=self.settings.nim_model_embed,
                     input=texts,
                     encoding_format="float",
+                    dimensions=self.settings.vector_dimension,
                     extra_body={
                         "input_type": input_type,
                         "truncate": "END",
                     },
+                    timeout=timeout,
                 )
-                return [item.embedding for item in response.data]
+                vecs = [item.embedding for item in response.data]
+                if key is not None:
+                    if len(_EMBED_CACHE) >= _EMBED_CACHE_MAX:
+                        _EMBED_CACHE.pop(next(iter(_EMBED_CACHE)))
+                    _EMBED_CACHE[key] = vecs[0]
+                return vecs, "nim"
             except Exception as exc:
+                # Client chỉ retry 1 lần (max_retries=1). Chỉ tạm dừng, không tắt vĩnh viễn.
+                self._api_cooldown_until = time.monotonic() + _EMBED_COOLDOWN_S
                 logger.warning(
-                    "NIM embedding API call failed (%s). Tự động ngắt kết nối NIM embedding và chuyển vĩnh viễn sang vector nội bộ cực nhanh.",
+                    "NIM embedding lỗi (%s). Dùng vector nội bộ tạm thời trong %.0f s rồi thử lại NIM.",
                     exc,
+                    _EMBED_COOLDOWN_S,
                 )
-                self._api_disabled = True
 
         dim = getattr(self.settings, "vector_dimension", 4096)
-        return [deterministic_fallback_embed(t, dim=dim) for t in texts]
+        return [deterministic_fallback_embed(t, dim=dim) for t in texts], "hash"
+
+    def embed(self, texts: list[str], input_type: str = "query") -> list[list[float]]:
+        """Return embedding vectors for a list of texts (synchronous)."""
+        return self.embed_ex(texts, input_type=input_type)[0]
 
     async def aembed(self, texts: list[str], input_type: str = "query") -> list[list[float]]:
         """Asynchronously return embedding vectors without blocking the event loop."""
@@ -285,6 +324,11 @@ class ChatbotEmbeddingAdapter:
         """Asynchronously embed a single text string."""
         vecs = await self.aembed([text], input_type=input_type)
         return vecs[0]
+
+    async def aembed_one_ex(self, text: str, input_type: str = "query") -> tuple[list[float], str]:
+        """Như ``aembed_one`` nhưng trả thêm nguồn vector (``"nim"`` | ``"hash"``)."""
+        vecs, source = self.embed_ex([text], input_type=input_type)
+        return vecs[0], source
 
     def similarity(self, text_a: str, text_b: str) -> float:
         """Compute cosine similarity between two text strings."""
@@ -306,11 +350,28 @@ class ChatbotEmbeddingAdapter:
             vec_b=vec_b,
         )
 
+    def _anchors_for(self, source: str) -> list[list[float]] | None:
+        """Anchor miền trong đúng không gian ``source``; ``None`` nếu NIM đang không dùng được."""
+        cached = self._anchors.get(source)
+        if cached is not None:
+            return cached
+        if source == "hash":
+            dim = getattr(self.settings, "vector_dimension", 4096)
+            vecs = [deterministic_fallback_embed(t, dim=dim) for t in CHATBOT_DOMAIN_ANCHORS]
+        else:
+            vecs, actual = self.embed_ex(CHATBOT_DOMAIN_ANCHORS, input_type="passage")
+            if actual != source:
+                return None  # NIM lỗi lúc dựng anchor: không lưu vector hash dưới nhãn "nim"
+        self._anchors[source] = vecs
+        return vecs
+
     def get_anchor_vectors(self) -> list[list[float]]:
-        """Get or lazily compute cached vectors for domain anchors."""
-        if self._anchor_vectors is None:
-            self._anchor_vectors = self.embed(CHATBOT_DOMAIN_ANCHORS, input_type="passage")
-        return self._anchor_vectors
+        """Anchor miền theo nguồn hiện đang dùng (NIM nếu khả dụng, ngược lại hash)."""
+        if self._client is not None and not self._api_disabled:
+            vecs = self._anchors_for("nim")
+            if vecs is not None:
+                return vecs
+        return self._anchors_for("hash") or []
 
     def filter_sub_queries(
         self,
@@ -346,9 +407,20 @@ class ChatbotEmbeddingAdapter:
         if not cleaned_candidates:
             return [original_query.strip()] if original_query.strip() else []
 
-        anchor_vecs = self.get_anchor_vectors()
-        candidate_vecs = self.embed(cleaned_candidates, input_type="query")
-        orig_vec = self.embed_one(original_query, input_type="query") if original_query else None
+        candidate_vecs, cand_src = self.embed_ex(cleaned_candidates, input_type="query")
+        if original_query:
+            ov, orig_src = self.embed_ex([original_query], input_type="query")
+            orig_vec = ov[0]
+        else:
+            orig_vec, orig_src = None, cand_src
+        anchor_vecs = self._anchors_for(cand_src) if cand_src == orig_src else None
+        if anchor_vecs is None:
+            # Nguồn vector lẫn lộn (NIM vừa lỗi giữa chừng) hoặc không dựng được anchor NIM: tính hết trong không gian
+            # hash, nơi các ngưỡng spam 0.15 và dedup 0.82 được hiệu chỉnh. Không so vector NIM với vector hash.
+            dim = getattr(self.settings, "vector_dimension", 4096)
+            candidate_vecs = [deterministic_fallback_embed(c, dim=dim) for c in cleaned_candidates]
+            orig_vec = deterministic_fallback_embed(original_query, dim=dim) if original_query else None
+            anchor_vecs = self._anchors_for("hash") or []
 
         # ── Step 1: Spam / Off-Topic Filtering via Cosine Similarity ─────
         non_spam_queries: list[str] = []

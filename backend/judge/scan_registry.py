@@ -17,8 +17,10 @@ Connected to backend: imported and used by ``backend/judge/adapter.py`` and
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 
@@ -358,6 +360,27 @@ def _norm_time(v: Any) -> str | None:
     return dt.strftime("%Y-%m-%d %H:%M:%S.%f")
 
 
+VIOLATION_CATALOG: dict[str, Any] = json.loads(
+    (Path(__file__).resolve().parents[1] / "violation_catalog.json").read_text(encoding="utf-8")
+)
+# Catalog lẫn tên cột (created_at, sent...) và policy_config (chính sách dùng chung, RAG đã lo) → chỉ quét bảng dữ liệu thật.
+_SCANNABLE_TABLES = set(_TIME_COLS) | {"trip_route", "trip_fare"}
+
+
+def rule_for_violation(violation_type: str | None) -> ScanRule | None:
+    """Rule quét hợp các bảng của mọi lý do giải trình thuộc loại vi phạm (theo violation_catalog.json)."""
+    entry = VIOLATION_CATALOG.get(violation_type or "")
+    if not entry:
+        return None
+    tables = dict.fromkeys(t for r in entry["reasons"] for t in r["tables"] if t in _SCANNABLE_TABLES)
+    return ScanRule(
+        reason_code=violation_type,
+        group=entry["name"],
+        description="Quét các bảng đối chiếu cho mọi lý do giải trình chuẩn của loại vi phạm.",
+        targets=tuple(ScanTarget(t, "driver_ref") for t in tables),
+    )
+
+
 def get_scan_plan(reason_code: str) -> ScanRule | None:
     """Public entry: return the scan rule for a reason code, or None.
 
@@ -528,6 +551,8 @@ __all__ = [
     "register_rule",
     "get_scan_plan",
     "execute_scan_rule",
+    "rule_for_violation",
+    "VIOLATION_CATALOG",
     "RULE_APP_SYSTEM_ERROR",
     "RULE_CUSTOMER_REQUEST",
     "RULE_DEVICE_ISSUE",

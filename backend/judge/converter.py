@@ -129,7 +129,7 @@ def suggestion_to_assessment(
         draft=draft,
         recommended_action=_map_action(suggestion.recommended_action),
         human_approval_required=True,
-        mode="SYNTHETIC_VLM_JUDGE",
+        mode=suggestion.mode,
     )
 
     return assessment.model_dump()

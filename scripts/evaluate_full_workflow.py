@@ -24,8 +24,10 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -163,6 +165,14 @@ def run_full_workflow(
     gold_labels = read_jsonl(data_dir / "gold_labels.jsonl")
     gold_by_case = {g["case_id"]: g for g in gold_labels}
     case_ids = sorted(gold_by_case.keys())
+    # EVAL_LIMIT=N: lấy mẫu N case, xen kẽ đều theo nhãn (round-robin) để chạy nhanh
+    limit = int(os.environ.get("EVAL_LIMIT", "0"))
+    if limit:
+        by_label = defaultdict(list)
+        for cid in case_ids:
+            by_label[gold_by_case[cid]["label"]].append(cid)
+        groups = [by_label[k] for k in sorted(by_label)]
+        case_ids = sorted([g[i] for i in range(max(map(len, groups))) for g in groups if i < len(g)][:limit])
 
     assembler = CaseAssembler(data_dir=data_dir, use_db=True)
     ocr_parse = NIMParseAdapter(settings=settings)
@@ -176,8 +186,7 @@ def run_full_workflow(
         else:
             judge_adapter = build_judge_adapter(settings=settings, data_dir=data_dir)
 
-    results = []
-    for case_id in case_ids:
+    def _run_one(case_id: str) -> dict[str, Any]:
         case = assembler.load_case(case_id)
 
         # STEP 2: OCR on each evidence image (parse → fallback)
@@ -226,12 +235,16 @@ def run_full_workflow(
                 retrieved_clauses=retrieved_clauses,
             )
 
-        results.append({
+        return {
             "case_id": case_id,
             "ocr_results": ocr_results,
             "retrieved_clauses": retrieved_clauses,
             "assessment": assessment,
-        })
+        }
+
+    # EVAL_WORKERS=N: chạy song song N case (mỗi case chờ LLM ~20 s); map giữ nguyên thứ tự case.
+    with ThreadPoolExecutor(max_workers=int(os.environ.get("EVAL_WORKERS", "1"))) as pool:
+        results = list(pool.map(_run_one, case_ids))
 
     return {
         "data_dir": str(data_dir),
@@ -449,7 +462,7 @@ def main() -> None:
     print_report(metrics)
 
     # Write JSON report
-    report_path = ROOT / "evaluation_report.json"
+    report_path = ROOT / ("evaluation_report.json" if not os.environ.get("EVAL_LIMIT") else f"evaluation_report_{os.environ['EVAL_LIMIT']}.json")
     report = {
         "data_dir": str(data_dir),
         "ocr_kind": "parse→fallback",
