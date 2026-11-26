@@ -1,0 +1,234 @@
+{
+  "data_dir": "C:\\Users\\vietnh52\\agent_giai_trinh\\data\\test",
+  "ocr_kind": "parse→fallback",
+  "engine": "real",
+  "metrics": {
+    "n": 20,
+    "accuracy": 0.75,
+    "macro_precision": 0.7474,
+    "macro_recall": 0.754,
+    "macro_f1": 0.7299,
+    "weighted_f1": 0.7279,
+    "macro_mcc": 0.6313,
+    "confusion_matrix": {
+      "SUPPORTED": {
+        "SUPPORTED": 5,
+        "CONTRADICTED": 1,
+        "INSUFFICIENT_EVIDENCE": 0
+      },
+      "CONTRADICTED": {
+        "SUPPORTED": 2,
+        "CONTRADICTED": 3,
+        "INSUFFICIENT_EVIDENCE": 2
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "SUPPORTED": 0,
+        "CONTRADICTED": 0,
+        "INSUFFICIENT_EVIDENCE": 7
+      }
+    },
+    "per_class": {
+      "SUPPORTED": {
+        "tp": 5,
+        "fp": 2,
+        "fn": 1,
+        "tn": 12,
+        "precision": 0.7143,
+        "recall": 0.8333,
+        "f1": 0.7692,
+        "support": 6
+      },
+      "CONTRADICTED": {
+        "tp": 3,
+        "fp": 1,
+        "fn": 4,
+        "tn": 12,
+        "precision": 0.75,
+        "recall": 0.4286,
+        "f1": 0.5455,
+        "support": 7
+      },
+      "INSUFFICIENT_EVIDENCE": {
+        "tp": 7,
+        "fp": 2,
+        "fn": 0,
+        "tn": 11,
+        "precision": 0.7778,
+        "recall": 1.0,
+        "f1": 0.875,
+        "support": 7
+      }
+    },
+    "case_details": [
+      {
+        "case_id": "DEMO_C101",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C102",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C103",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C104",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C105",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C106",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 0,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C107",
+        "true_label": "SUPPORTED",
+        "pred_label": "SUPPORTED",
+        "match": true,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C108",
+        "true_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
+        "ocr_items": 2,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "DEMO_C113",
+        "true_label": "SUPPORTED",
+        "pred_label": "SUPPORTED",
+        "match": true,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440601",
+        "true_label": "CONTRADICTED",
+        "pred_label": "SUPPORTED",
+        "match": false,
+        "ocr_items": 2,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440602",
+        "true_label": "SUPPORTED",
+        "pred_label": "SUPPORTED",
+        "match": true,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440603",
+        "true_label": "CONTRADICTED",
+        "pred_label": "CONTRADICTED",
+        "match": true,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440604",
+        "true_label": "SUPPORTED",
+        "pred_label": "SUPPORTED",
+        "match": true,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440605",
+        "true_label": "CONTRADICTED",
+        "pred_label": "CONTRADICTED",
+        "match": true,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440607",
+        "true_label": "SUPPORTED",
+        "pred_label": "SUPPORTED",
+        "match": true,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440608",
+        "true_label": "SUPPORTED",
+        "pred_label": "CONTRADICTED",
+        "match": false,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440611",
+        "true_label": "CONTRADICTED",
+        "pred_label": "SUPPORTED",
+        "match": false,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440612",
+        "true_label": "CONTRADICTED",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": false,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440613",
+        "true_label": "CONTRADICTED",
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": false,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      },
+      {
+        "case_id": "TEST_C26111809440614",
+        "true_label": "CONTRADICTED",
+        "pred_label": "CONTRADICTED",
+        "match": true,
+        "ocr_items": 1,
+        "retrieved_clauses": 5
+      }
+    ],
+    "citation_coverage": {
+      "asserted_with_refs": 345,
+      "total_assertions": 345,
+      "coverage_rate": 1.0
+    },
+    "explainability_issues": [],
+    "explainability_issue_count": 0,
+    "data_dir": "C:\\Users\\vietnh52\\agent_giai_trinh\\data\\test",
+    "ocr_kind": "parse→fallback"
+  }
+}

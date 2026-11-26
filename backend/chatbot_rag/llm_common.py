@@ -6,9 +6,11 @@ and connection management.
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import logging
+import threading
 from typing import Any, AsyncGenerator
 
 try:
@@ -27,6 +29,21 @@ import httpx
 from backend.config import Settings
 
 logger = logging.getLogger(__name__)
+
+# Client HTTP dùng chung (keep-alive): tạo client mới mỗi lần gọi làm mỗi request tốn thêm TLS handshake (~1 s tới NIM).
+# Gắn theo event loop; tạo lại nếu loop đổi, vì client của loop cũ sẽ lỗi.
+_SHARED_CLIENTS: dict[bool, tuple[Any, httpx.AsyncClient]] = {}
+
+
+def _shared_client(verify: bool) -> httpx.AsyncClient:
+    loop = asyncio.get_running_loop()
+    cached = _SHARED_CLIENTS.get(verify)
+    if cached is None or cached[0] is not loop:
+        client = httpx.AsyncClient(verify=verify)
+        _SHARED_CLIENTS[verify] = (loop, client)
+        return client
+    return cached[1]
+
 
 # Danh sách mã lỗi HTTP kích hoạt fallback sang provider tiếp theo ngay lập tức (bao gồm 429 Rate Limit)
 IMMEDIATE_FALLBACK_HTTP_STATUS_CODES: set[int] = {
@@ -193,8 +210,8 @@ async def call_chat_with_fallback(
             try:
                 logger.debug("[%s] Gọi provider: %s (model: %s)", caller_label, provider, model_name)
                 # No silent verify=False retry: it would send the API key over unverified TLS. Use SSL_VERIFY to opt out.
-                async with httpx.AsyncClient(timeout=timeout, verify=ssl_verify) as client:
-                    resp = await client.post(url, headers=headers, json=payload)
+                client = _shared_client(ssl_verify)
+                resp = await client.post(url, headers=headers, json=payload, timeout=timeout)
 
                 if resp is not None and resp.status_code == 200:
                     data = resp.json()
@@ -300,6 +317,17 @@ async def call_chat_with_fallback(
     )
 
 
+def _flush_langfuse_bg() -> None:
+    """Gửi ngay batch Langfuse đang chờ thay vì đợi 5s; flush() chặn nên chạy ở thread riêng để không khóa event loop."""
+    def _run() -> None:
+        try:
+            get_client().flush()
+        except Exception:
+            pass
+
+    threading.Thread(target=_run, daemon=True).start()
+
+
 async def stream_chat_with_fallback(
     messages: list[dict[str, str]],
     settings: Settings,
@@ -385,13 +413,14 @@ async def stream_chat_with_fallback(
                     generation.end()
                 except Exception:
                     pass
+                _flush_langfuse_bg()
 
         try:
             logger.debug("[%s] Bắt đầu stream provider: %s (model: %s)", caller_label, provider, model_name)
 
             async def _stream_response(client: httpx.AsyncClient) -> AsyncGenerator[str, None]:
                 nonlocal yielded_any
-                async with client.stream("POST", url, headers=headers, json=payload) as resp:
+                async with client.stream("POST", url, headers=headers, json=payload, timeout=timeout) as resp:
                     if resp.status_code != 200:
                         err_body = await resp.aread()
                         err_text = err_body.decode("utf-8", errors="replace")[:250]
@@ -444,10 +473,9 @@ async def stream_chat_with_fallback(
                                 yielded_any = True
                                 yield content
 
-            async with httpx.AsyncClient(timeout=timeout, verify=ssl_verify) as client:
-                async for token in _stream_response(client):
-                    out_parts.append(token)
-                    yield token
+            async for token in _stream_response(_shared_client(ssl_verify)):
+                out_parts.append(token)
+                yield token
 
             if yielded_any:
                 _end_gen()

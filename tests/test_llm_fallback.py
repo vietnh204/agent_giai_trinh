@@ -447,6 +447,42 @@ async def test_stream_chat_with_fallback_normal(base_settings: Settings) -> None
 
 @pytest.mark.asyncio
 @respx.mock
+async def test_stream_chat_with_fallback_flushes_langfuse(base_settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Streaming must flush the Langfuse batch when the stream ends (flush runs in a background thread)."""
+    import threading
+
+    from backend.chatbot_rag import llm_common
+
+    flushed = threading.Event()
+
+    class _FakeGen:
+        def update(self, **kw): pass
+        def end(self): pass
+
+    class _FakeClient:
+        def start_observation(self, **kw): return _FakeGen()
+        def flush(self): flushed.set()
+
+    monkeypatch.setattr(llm_common, "get_client", lambda: _FakeClient())
+    respx.post("https://api.deepseek.com/chat/completions").respond(
+        status_code=200,
+        content='data: {"choices": [{"delta": {"content": "Hi"}}]}\n\ndata: [DONE]\n\n',
+        headers={"content-type": "text/event-stream"},
+    )
+
+    async for _ in llm_common.stream_chat_with_fallback(
+        messages=[{"role": "user", "content": "Xin chào"}],
+        settings=base_settings,
+        nim_model="nvidia/nemotron-3.5-super-vl-120b-a12b",
+        deepseek_model="deepseek-chat",
+    ):
+        pass
+
+    assert flushed.wait(timeout=2), "Langfuse flush was not called after stream ended"
+
+
+@pytest.mark.asyncio
+@respx.mock
 async def test_stream_chat_with_fallback_failover_on_429(base_settings: Settings) -> None:
     """When DeepSeek returns HTTP 429 on stream start, auto fallback to NVIDIA NIM stream."""
     from backend.chatbot_rag.llm_common import stream_chat_with_fallback

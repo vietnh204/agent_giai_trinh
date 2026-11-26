@@ -66,7 +66,7 @@ class ChatbotRAGPipeline:
         self.reranker = reranker or ChatbotReranker(settings=self.settings)
         self.generator = generator or ChatbotGenerator(settings=self.settings)
         self.guardrail = guardrail or (
-            DomainRelevanceGuardrail(embed_fn=self.embedder.embed)
+            DomainRelevanceGuardrail(embed_ex_fn=self.embedder.embed_ex)
             if getattr(self.settings, "enable_nim_embeddings", False) and self.settings.nvidia_api_key
             else DomainRelevanceGuardrail()
         )

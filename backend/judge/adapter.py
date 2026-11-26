@@ -15,7 +15,9 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import re
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -42,9 +44,11 @@ from schemas.judge import (
 
 from backend.judge.scan_registry import (
     SCAN_REGISTRY,
+    VIOLATION_CATALOG,
     ScanResult,
     execute_scan_rule,
     get_scan_plan,
+    rule_for_violation,
 )
 
 logger = logging.getLogger(__name__)
@@ -56,56 +60,52 @@ logger = logging.getLogger(__name__)
 #   * Few-shot examples: concrete cases for each decision boundary.
 #   * Non-repeating, unambiguous rules: Rule #4 is an explicit exception to Rule #1.
 #   * Single output section: output rules stated once, not repeated.
-_JUDGE_SYSTEM_PROMPT = """Bạn là chuyên viên thẩm định giải trình tài xế cấp cao (senior compliance judge).
-NHIỆM VỤ: Xem xét bằng chứng và ĐỀ XUẤT kết luận (chỉ là đề xuất, không quyết định cuối cùng) cho chuyên viên người review.
+_JUDGE_SYSTEM_PROMPT = """Bạn là chuyên viên thẩm định giải trình tài xế. Bạn chỉ ĐỀ XUẤT cho chuyên viên người duyệt, không quyết định cuối cùng.
+Bạn đánh giá LỜI GIẢI TRÌNH của tài xế (dữ liệu hệ thống ủng hộ, bác bỏ hay chưa đủ để kết luận), KHÔNG đánh giá tài xế có vi phạm hay không.
 
-DỮ LIỆU ĐẦU VÀO:
-1. Driver explanation: văn bản giải trình của tài xế
-2. OCR results: trích xuất từ ảnh bằng chứng
-3. Policy clauses: điều khoản chính sách áp dụng
-4. Evidence images: ảnh bằng chứng (base64)
-5. System events: sự kiện hệ thống đã xác minh (SYSTEM_VERIFIED)
-6. Trip planned vs recorded drop-off: tọa độ điểm trả kế hoạch vs thực tế
+ĐẦU VÀO: lời giải trình; lý do gắn cờ (giả định của hệ thống, chưa chứng thực); loại vi phạm kèm danh sách lý do giải trình chuẩn và bảng cần đối chiếu cho từng lý do; dữ liệu quét từ các bảng DB; sự kiện hệ thống; OCR ảnh bằng chứng; điều khoản chính sách; điểm trả kế hoạch/thực tế.
 
-QUYẾT ĐÍNH: Phải trả về MỘT đối tượng JSON duy nhất với các key:
+SUY LUẬN TỪNG BƯỚC (ghi vào draft_reasoning TRƯỚC khi chọn kết luận):
+1. Xác định lời giải trình ứng với lý do chuẩn nào (id) và CHI TIẾT CỐT LÕI tài xế khẳng định: ai, làm gì, lúc nào, ở đâu, vì sao.
+2. Đối chiếu chi tiết cốt lõi với dữ liệu quét ở các bảng của lý do đó. Soát kỹ:
+   - thứ tự thời gian: tin nhắn/phiếu/lệnh có TRƯỚC hay SAU sự kiện bị gắn cờ; bản ghi tạo bù sau sự kiện;
+   - hiệu lực: valid_from/valid_to, temporary_approval_from/to, hạn kiểm định so với thời điểm chuyến;
+   - nguồn: actor, sender_role, status_source, verification (SYSTEM hay DRIVER);
+   - con số: pin, tốc độ, accuracy_m, response_time_ms, khoảng cách, số lần lặp, số tiền và chiều dòng tiền;
+   - cờ hệ thống: is_mock_flag, automation/trợ năng, thiết bị/thanh toán dùng chung;
+   - hệ quả tất yếu: nếu lời khai đúng thì dữ liệu hệ thống phải trông thế nào (thời lượng, tốc độ, vị trí, mạng/thiết bị, ai thao tác, ai gửi tin, có offer hay không)? Dữ liệu trái với hệ quả đó là mâu thuẫn trực tiếp, kể cả khi tài xế không nêu con số.
+3. Kết luận theo định nghĩa:
+   - SUPPORTED: dữ liệu hệ thống khớp chi tiết cốt lõi về loại sự việc, thời điểm và bối cảnh, và không có dữ liệu hệ thống nào bác bỏ. Không đòi bằng chứng tuyệt đối (tọa độ chính xác, xác nhận của bên thứ ba, hóa đơn): bản ghi hệ thống đúng loại, đúng khung giờ, đúng nguồn là đủ.
+   - CONTRADICTED: có ít nhất một bản ghi hệ thống mâu thuẫn trực tiếp với chi tiết cốt lõi. Đã có mâu thuẫn như vậy thì chọn CONTRADICTED, KHÔNG hạ xuống INSUFFICIENT_EVIDENCE vì còn thiếu dữ liệu phụ hay vì một phần khác của lời khai đúng. Ví dụ: tin nhắn do chính tài xế gửi chứ không phải khách; phiếu sửa tạo sau sự kiện; lệnh cấm/phê duyệt đã hết hiệu lực trước chuyến trong khi tài xế viện dẫn nó; pin còn cao khi khai hết pin; offer đã hiển thị mà không phản hồi khi khai không có offer; xe đứng yên khi khai đang chạy; tiền quay lại tài khoản liên quan; cờ mock/automation bật; thời gian phản hồi quá ngắn và đều; trạng thái OFFLINE do tài xế tự bật khi khai lỗi app; thời lượng/tốc độ/vị trí thực tế khác hẳn lời khai; khai mạng yếu hay thiết bị lỗi nhưng nhật ký cho thấy mạng và thiết bị bình thường.
+   - INSUFFICIENT_EVIDENCE: không có bản ghi hệ thống nào xác nhận hay bác bỏ chi tiết cốt lõi, cụ thể: chỉ có lời khai hoặc dữ liệu do tài xế tự khai/tự báo (DRIVER_ASSERTED, status_source=DRIVER, báo cáo của tài xế); chỉ có ảnh/OCR do tài xế nộp; chỉ có tín hiệu rủi ro chung (quen biết, chuyến lặp, khu vực, sai số GPS) không nói trực tiếp về chi tiết cốt lõi; thiếu bảng/bản ghi then chốt để kiểm chứng; hoặc dữ liệu hai chiều không phân định được.
+
+NGUYÊN TẮC:
+- Chỉ dữ liệu hệ thống (SYSTEM_VERIFIED, status_source=SYSTEM, bản ghi máy chủ, giao dịch, nhật ký app) là bằng chứng. DRIVER_ASSERTED/UNVERIFIED chỉ là lời khai.
+- Ảnh và OCR do tài xế tự nộp (hóa đơn, biên nhận, ảnh chụp màn hình) là bằng chứng do tài xế cung cấp, KHÔNG phải dữ liệu hệ thống: chỉ dùng để đối chiếu, không đủ để kết luận SUPPORTED khi không có bản ghi hệ thống tương ứng.
+- Thiếu GPS, không có ảnh, ảnh mờ hoặc OCR UNREADABLE KHÔNG phải bằng chứng gian lận và không đủ để kết luận CONTRADICTED.
+- Lý do gắn cờ là giả định của hệ thống, không dùng làm căn cứ. Việc bị gắn cờ (lệch lộ trình, hủy chuyến...) chính là điều cần giải trình, không tự bác bỏ lời giải trình. Nhưng bản ghi hệ thống thì vẫn là bằng chứng, kể cả khi nó trùng với lý do gắn cờ.
+- map_context là dữ liệu bản đồ chung, chỉ lọc theo thời gian, không gắn với chuyến: chỉ dùng bản ghi có loại/tên khu vực VÀ khung hiệu lực khớp đúng điều tài xế nêu; các bản ghi khác bỏ qua, không coi là bằng chứng.
+- Bỏ qua bản ghi không liên quan đến lý do tài xế nêu (sự kiện khác thời điểm, chuyến khác).
+- suggested_outcome phải đúng với kết luận cuối của draft_reasoning.
+- Không có danh mục lý do: đối chiếu lời giải trình với sự kiện hệ thống. Sự kiện SYSTEM_VERIFIED khớp lý do → SUPPORTED; sự kiện SYSTEM_VERIFIED bác bỏ → CONTRADICTED; không có sự kiện SYSTEM_VERIFIED liên quan → INSUFFICIENT_EVIDENCE.
+
+ĐẦU RA: MỘT đối tượng JSON thuần (không markdown), đúng thứ tự key:
+- "draft_reasoning": suy luận tiếng Việt theo bước 1-3, nêu bản ghi cụ thể (bảng, id, giá trị)
+- "matched_reason_id": id lý do chuẩn hoặc null
 - "suggested_outcome": "SUPPORTED" | "CONTRADICTED" | "INSUFFICIENT_EVIDENCE"
-- "confidence": số 0-1 hoặc null
-- "facts": [{"text": "...", "source_refs": [...]}]
+- "confidence": số 0-1
+- "facts": [{"text": "...", "source_refs": ["bảng:id"]}]
 - "unverified_claims": [{"text": "...", "source_refs": [...]}]
 - "conflicts": [{"claim_ref": "...", "evidence_refs": [...], "text": "..."}]
-- "missing_information": [...]
+- "missing_information": ["..."]
 - "policy_refs": [{"policy_id": "...", "version": "...", "clause_id": "...", "source_ref": "..."}]
 - "image_observations": [{"evidence_id": "...", "observation": "...", "supports_claim": true|false|null, "confidence": 0-1|null}]
-- "draft_reasoning": "giải luận tiếng Việt cho chuyên viên"
 - "recommended_action": "HUMAN_REVIEW" | "REQUEST_MORE_INFORMATION"
-
-CÁCH QUYẾT ĐÍNH BƯỚC BỞI BƯỚC (bắt buộc phải suy luận từng bước trước khi đưa ra kết luận):
-
-BƯỚC 1: Tính khoảng cách điểm trả thực tế so với kế hoạch (km).
-   - Nếu > 0.85km → có dấu hiệu mâu thuẫn vị trí, tiếp tục Bước 2.
-   - Nếu ≤ 0.85km → không có mâu thuẫn vị trí, tiếp tục Bước 3.
-
-BƯỚC 2 (chỉ khi Bước 1 > 0.85km): Kiểm tra có sự kiện hệ thống SYSTEM_VERIFIED nào giải thích tại sao điểm trả khác kế hoạch không?
-   - CÓ sự kiện SYSTEM_VERIFIED giải thích (ví dụ WEATHER_EVENT_CONFIRMED giải thích dừng bên đường do mưa; DRIVER_REST_CONFIRMED giải thích dừng nghỉ ngơi theo quy định sức lao động; VEHICLE_BREAKDOWN_CONFIRMED giải thích dừng bên đường do hư hỏng xe; DISPATCH_INSTRUCTION giải thích đi đường theo chỉ thị điều phối; v.v.) → KẾT QUẢ: SUPPORTED (Quy tắc #4 - ngoại lệ của Quy tắc #1).
-   - KHÔNG có sự kiện SYSTEM_VERIFIED nào giải thích → KẾT QUẢ: CONTRADICTED (Quy tắc #1).
-
-BƯỚC 3 (chỉ khi Bước 1 ≤ 0.85km): Kiểm tra có sự kiện hệ thống SYSTEM_VERIFIED nào khớp với lý do giải trình không?
-   - CÓ → SUPPORTED (Quy tắc #3).
-   - KHÔNG → kiểm tra OCR có hỗ trợ không → nếu có → SUPPORTED; nếu không → INSUFFICIENT_EVIDENCE.
-
-QUY TẬP QUYẾT ĐÍNH (ƯU TIÊN):
-- Quy tắc #1: Điểm trả lệch > 0.85km VÀ KHÔNG có sự kiện SYSTEM_VERIFIED giải thích → CONTRADICTED.
-- Quy tắc #4 (NGOẠI LỆ của quy tắc #1): Điểm trả lệch > 0.85km NHƯNG CÓ sự kiện SYSTEM_VERIFIED giải thích tại sao điểm trả khác kế hoạch → SUPPORTED. Quy tắc này GHI ĐÈ quy tắc #1 khi có sự kiện giải thích.
-- Quy tắc #2: Không có sự kiện SYSTEM_VERIFIED nào liên quan VÀ ảnh mờ/không đọc được → INSUFFICIENT_EVIDENCE.
-- Quy tắc #3: Có sự kiện SYSTEM_VERIFIED khớp với lý do giải trình VÀ điểm trả không lệch > 0.85km → SUPPORTED.
-- Chỉ chọn INSUFFICIENT_EVIDENCE khi THỰC SUY KHÔNG CÓ bằng chứng hệ thống xác minh nào liên quan.
-
-QUY TẬP ĐẦU RA:
-- Chỉ trả về JSON thuần túy. KHÔNG dùng markdown code fences.
-- Mọi fact/claim/conflict PHẢI có source_refs[].
-- Viết draft_reasoning bằng tiếng Việt, giải thích từng bước theo Bước 1-3 trên.
-- confidence phản hồi độ tin cậy của bạn (0-1).
+Mọi fact/claim/conflict PHẢI có source_refs.
 """
+
+
+_JUDGE_VOTES = 3  # số mẫu bỏ phiếu mỗi lần gọi model (một request, n mẫu)
 
 
 class JudgeAdapter:
@@ -127,7 +127,18 @@ class JudgeAdapter:
         self.settings = settings or get_settings()
         self.data_dir = data_dir
         self._client = None
-        if self.settings.nvidia_api_key:
+        self._model = self.settings.nim_model_vlm
+        # JUDGE_PROVIDER=deepseek: judge gọi DeepSeek; deepseek không hỗ trợ n>1/chat_template_kwargs, và ở temperature 0 đủ ổn định nên 1 mẫu.
+        self._call_kwargs: dict[str, Any] = {
+            "temperature": 0.3, "n": _JUDGE_VOTES, "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+        }
+        if self.settings.judge_provider == "deepseek" and self.settings.deepseek_api_key:
+            from openai import OpenAI
+
+            self._client = OpenAI(api_key=self.settings.deepseek_api_key, base_url=self.settings.deepseek_base_url)
+            self._model = self.settings.judge_deepseek_model
+            self._call_kwargs = {"temperature": 0.0}
+        elif self.settings.nvidia_api_key:
             try:
                 from openai import OpenAI
 
@@ -335,11 +346,14 @@ class JudgeAdapter:
             defer to VLM (ambiguous or human_review_required).
         """
         flag_reason = getattr(request, "_flag_reason", "") or ""
-        reason_code = self._classify_reason_code(flag_reason)
-        rule = get_scan_plan(reason_code)
+        # Loại vi phạm có trong catalog → quét đúng các bảng của nó; case cũ không có loại thì đoán theo từ khóa flag_reason.
+        rule = rule_for_violation(getattr(request, "_violation_type", None)) or get_scan_plan(
+            self._classify_reason_code(flag_reason)
+        )
 
         if rule is None:
             return (None, f"Không có rule cho lý do '{flag_reason}', chuyển cho VLM.", [])
+        reason_code = rule.reason_code
 
         # Build context from the request for the scan engine.
         context = {
@@ -358,15 +372,23 @@ class JudgeAdapter:
             if not r.source_table:  # kết quả giữ chỗ "chưa có rule": không có nguồn nên không phải fact
                 continue
             refs = [f"{r.source_table}:{r.record_id}" if r.record_id else r.source_table]
-            if r.evidence_value:  # nội dung dòng quét được, cắt gọn để không làm phình prompt
-                body = ", ".join(f"{k}={v}" for k, v in r.evidence_value.items())
-                fact_text = f"[{r.data_status}] {r.table}({r.record_id}): {body}"[:400]
+            if r.evidence_value:  # nội dung dòng quét được (bỏ driver_ref lặp lại), cắt gọn để không làm phình prompt
+                body = ", ".join(f"{k}={v}" for k, v in r.evidence_value.items() if k != "driver_ref")
+                fact_text = f"[{r.data_status}] {r.table}({r.record_id}): {body}"[:1000]
             else:
                 fact_text = f"[{r.data_status}] {r.table}.{r.field} → {r.note}"
             facts.append(JudgeFact(
                 text=fact_text, source_refs=refs, source_table=r.source_table, source_id=r.record_id,
                 data_status=r.data_status, fields=r.evidence_value or None,
             ))
+
+        # Nhãn đánh giá lời giải trình: chưa có lời giải trình thì không có gì để ủng hộ hay bác bỏ.
+        if getattr(request, "_explanation_missing", not (request.explanation_text or "").strip()):
+            return (
+                JudgeOutcome.INSUFFICIENT_EVIDENCE,
+                "Tài xế chưa nộp lời giải trình → INSUFFICIENT_EVIDENCE.",
+                facts,
+            )
 
         # If the rule mandates human review, never conclude here.
         if rule.human_review_required:
@@ -418,7 +440,7 @@ class JudgeAdapter:
             for f in fields:
                 field_strs.append(f"{f.get('field', '')}={f.get('value', '')}")
             lines.append(f"  - {eid} (status={status}): {', '.join(field_strs)}")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def _format_clauses(self, clauses: list[dict[str, Any]]) -> str:
         """Format retrieved policy clauses."""
@@ -427,7 +449,7 @@ class JudgeAdapter:
         lines = []
         for c in clauses:
             lines.append(f"  - {c.get('clause_id', '')} ({c.get('policy_id', '')}): {c.get('text', '')[:200]}")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     @staticmethod
     def _format_scan_facts(facts: list[JudgeFact]) -> str:
@@ -445,7 +467,7 @@ class JudgeAdapter:
             # Mark SYSTEM_VERIFIED prominently
             marker = " [SYSTEM_VERIFIED]" if ver == "SYSTEM_VERIFIED" else f" [{ver}]"
             lines.append(f"  - {etype}{marker} (source={src})")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def _format_dropoff(self, planned: dict[str, Any] | None, recorded: dict[str, Any] | None) -> str:
         """Format trip drop-off coordinates with deviation calculation."""
@@ -535,7 +557,7 @@ class JudgeAdapter:
             "explanation": {
                 "explanation_id": explanations[0].explanation_id if explanations else "",
                 "version": explanations[0].version if explanations else 0,
-                "submitted_at": explanations[0].submitted_at.isoformat() if explanations[0].submitted_at else "",
+                "submitted_at": explanations[0].submitted_at.isoformat() if explanations and explanations[0].submitted_at else "",
                 "text": explanations[0].text if explanations else "",
                 "evidence_ids": [],
             },
@@ -586,6 +608,8 @@ class JudgeAdapter:
         # Load case from database if not already loaded by caller
         case_data = self._load_case_from_db(request.case_id)
         if case_data:
+            # API thay giải trình rỗng bằng câu giữ chỗ, nên xét "chưa giải trình" theo DB.
+            request._explanation_missing = not (case_data["explanation"]["text"] or "").strip()
             request.explanation_text = case_data.get("explanation", {}).get("text", "") or request.explanation_text
             request.system_events = case_data.get("events", []) or request.system_events
             request.trip_planned_dropoff = case_data.get("trip", {}).get("planned_dropoff") or request.trip_planned_dropoff
@@ -766,39 +790,33 @@ class JudgeAdapter:
         # ALLEGED reason (not proven fact), then supporting evidence.
         flag_reason = getattr(request, "_flag_reason", "") or ""
         violation_type = getattr(request, "_violation_type", "") or ""
-        flag_reason_section = (
-            f"=== LÝ DO KHUYẾN CÁO (giả định, chưa chứng thực) ===\\n"
-            f"{flag_reason}\\n\\n"
-            if flag_reason
-            else ""
-        )
-        violation_type_section = (
-            f"=== LOẠI VI PHẠM (giả định) ===\\n{violation_type}\\n\\n"
-            if violation_type
-            else ""
+        entry = VIOLATION_CATALOG.get(violation_type)
+        reasons_section = (
+            f"{violation_type} — {entry['name']}\n"
+            + "\n".join(f"- {r['id']}: {r['label']} → đối chiếu: {', '.join(r['tables'])}" for r in entry["reasons"])
+            if entry
+            else "(không có danh mục lý do; đối chiếu với SYSTEM EVENTS)"
         )
         content_parts = [
             {
                 "type": "text",
                 "text": (
-                    "=== DRIVER EXPLANATION ===\\n"
-                    f"{request.explanation_text}\\n\\n"
-                    f"{flag_reason_section}"
-                    f"{violation_type_section}"
-                    "=== OCR RESULTS ===\\n"
-                    f"{self._format_ocr_results(request.ocr_results)}\\n\\n"
-                    "=== RETRIEVED POLICY CLAUSES ===\\n"
-                    f"{self._format_clauses(request.retrieved_clauses)}\\n\\n"
-                    "=== SYSTEM EVENTS ===\\n"
-                    f"{self._format_events(request.system_events)}\\n\\n"
-                    "=== DB SCAN RESULTS (theo mã lý do; dữ liệu hệ thống, không kết luận) ===\\n"
-                    f"{self._format_scan_facts(det_facts)}\\n\\n"
-                    "=== TRIP DROP-OFF ===\\n"
-                    f"{self._format_dropoff(request.trip_planned_dropoff, request.trip_recorded_dropoff)}\\n\\n"
-                    "=== HƯỚNG DẪN ===\\n"
-                    "Lý do khuỷn cáo là gì hệ thống gắn cờ, CHƯA được chứng thực. "
-                    "Hãy đánh giá dựa trên lời giải trình và bằng chứng OCR, "
-                    "KHÔNG dựa vào lý do khuỷn cáo làm cơ sở duy nhất.\\n\\n"
+                    "=== LỜI GIẢI TRÌNH CỦA TÀI XẾ ===\n"
+                    f"{request.explanation_text}\n\n"
+                    "=== LÝ DO GẮN CỜ (giả định của hệ thống, chưa chứng thực) ===\n"
+                    f"{flag_reason or '(không có)'}\n\n"
+                    "=== LOẠI VI PHẠM VÀ LÝ DO GIẢI TRÌNH CHUẨN ===\n"
+                    f"{reasons_section}\n\n"
+                    "=== DỮ LIỆU QUÉT TỪ DB (dữ liệu hệ thống, chưa kết luận) ===\n"
+                    f"{self._format_scan_facts(det_facts)}\n\n"
+                    "=== SYSTEM EVENTS ===\n"
+                    f"{self._format_events(request.system_events)}\n\n"
+                    "=== OCR ẢNH BẰNG CHỨNG ===\n"
+                    f"{self._format_ocr_results(request.ocr_results)}\n\n"
+                    "=== ĐIỀU KHOẢN CHÍNH SÁCH ===\n"
+                    f"{self._format_clauses(request.retrieved_clauses)}\n\n"
+                    "=== ĐIỂM TRẢ ===\n"
+                    f"{self._format_dropoff(request.trip_planned_dropoff, request.trip_recorded_dropoff)}\n"
                 ),
             }
         ]
@@ -806,7 +824,7 @@ class JudgeAdapter:
         vlm_t0 = time.time()
         try:
             response = self._client.chat.completions.create(
-                model=self.settings.nim_model_vlm,
+                model=self._model,
                 messages=[
                     {
                         "role": "system",
@@ -817,18 +835,14 @@ class JudgeAdapter:
                         "content": content_parts,
                     },
                 ],
-                temperature=0.0,
-                seed=42,
-                max_tokens=self.settings.nim_max_tokens,
-                extra_body={
-                    "chat_template_kwargs": {"enable_thinking": False},
-                },
+                max_tokens=16000 if "reasoner" in self._model else self.settings.nim_max_tokens,
+                **self._call_kwargs,  # NIM: n=3 cần temperature > 0
             )
 
-            text = response.choices[0].message.content or ""
-
-            # Try to parse JSON from the response
-            suggestion = self._parse_vlm_response(text, request)
+            # Một mẫu đơn lẻ đổi kết luận giữa các lần chạy (~1/3 case): lấy đa số của nhiều mẫu trong cùng một request.
+            text, suggestion = self._majority_vote(
+                [(c.message.content or "", self._parse_vlm_response(c.message.content or "", request)) for c in response.choices]
+            )
             suggestion.facts = list(det_facts) + list(suggestion.facts)
 
             vlm_duration_ms = (time.time() - vlm_t0) * 1000
@@ -837,7 +851,7 @@ class JudgeAdapter:
                 tool="judge.evaluate.vlm",
                 input={
                     "case_id": request.case_id,
-                    "model": self.settings.nim_model_vlm,
+                    "model": self._model,
                     "explanation_text": request.explanation_text[:200],
                 },
                 output={
@@ -861,7 +875,7 @@ class JudgeAdapter:
                 tool="judge.evaluate.vlm",
                 input={
                     "case_id": request.case_id,
-                    "model": self.settings.nim_model_vlm,
+                    "model": self._model,
                 },
                 output={"error": str(exc)},
                 duration_ms=vlm_duration_ms,
@@ -900,6 +914,19 @@ class JudgeAdapter:
                 raw_vlm_response=None,
             )
 
+    @staticmethod
+    def _majority_vote(samples: list[tuple[str, JudgeSuggestion]]) -> tuple[str, JudgeSuggestion]:
+        """Kết luận đa số giữa các mẫu; không có đa số thì INSUFFICIENT_EVIDENCE (thận trọng)."""
+        votes = Counter(s.suggested_outcome for _, s in samples)
+        top, count = votes.most_common(1)[0]
+        outcome = top if count * 2 > len(samples) else JudgeOutcome.INSUFFICIENT_EVIDENCE
+        for text, s in samples:  # giữ suy luận của một mẫu cùng kết luận để draft khớp nhãn
+            if s.suggested_outcome == outcome:
+                return text, s
+        text, s = samples[0]
+        note = f"Các lần đánh giá không thống nhất ({', '.join(o.value for o in votes)}) nên để INSUFFICIENT_EVIDENCE. "
+        return text, s.model_copy(update={"suggested_outcome": outcome, "draft_reasoning": note + s.draft_reasoning})
+
     def _parse_vlm_response(
         self, text: str, request: JudgeRequest
     ) -> JudgeSuggestion:
@@ -907,32 +934,21 @@ class JudgeAdapter:
 
         Falls back to INSUFFICIENT_EVIDENCE if parsing fails.
         """
-        # Try to extract JSON from the response (model may wrap in markdown)
-        json_text = text.strip()
-
-        # Remove markdown fences
-        if json_text.startswith("```"):
-            lines = json_text.split("\n")
-            start = None
-            end = None
-            for i, line in enumerate(lines):
-                if line.strip().startswith("{"):
-                    start = i
-                    break
-            for i in range(len(lines) - 1, -1, -1):
-                if lines[i].strip().endswith("}"):
-                    end = i
-                    break
-            if start is not None and end is not None and end >= start:
-                json_text = "\\n".join(lines[start : end + 1])
-
-        # Use robust JSON decoder that handles trailing content
+        # Model có thể bọc JSON trong markdown fence hoặc viết lời dẫn: đọc từ dấu "{" đầu tiên, bỏ phần thừa phía sau.
         try:
-            decoder = json.JSONDecoder()
-            data, _ = decoder.raw_decode(json_text)
-        except json.JSONDecodeError:
-            logger.warning("VLM judge returned non-JSON: %s", text[:200])
-            return self._fallback_suggestion(request, text)
+            data, _ = json.JSONDecoder().raw_decode(text[text.index("{"):])
+        except (ValueError, json.JSONDecodeError):
+            # JSON thường hỏng ở các list phụ phía sau; kết luận và suy luận viết ở đầu vẫn dùng được.
+            outcome = re.search(r'"suggested_outcome"\s*:\s*"(SUPPORTED|CONTRADICTED|INSUFFICIENT_EVIDENCE)"', text)
+            if not outcome:
+                logger.warning("VLM judge returned non-JSON: %s", text[:200])
+                return self._fallback_suggestion(request, text)
+            draft = re.search(r'"draft_reasoning"\s*:\s*("(?:[^"\\]|\\.)*")', text)
+            data = {
+                "suggested_outcome": outcome.group(1),
+                "draft_reasoning": json.loads(draft.group(1)) if draft else None,
+                "missing_information": ["Phản hồi VLM sai định dạng ở phần chi tiết; chỉ giữ kết luận và suy luận."],
+            }
 
         # Build JudgeSuggestion from parsed data
         try:
@@ -1010,7 +1026,7 @@ class JudgeAdapter:
                 ),
                 recommended_action=data.get("recommended_action") or "HUMAN_REVIEW",
                 human_approval_required=True,
-                mode="SYNTHETIC_VLM_JUDGE",
+                mode="SYNTHETIC_HYBRID_JUDGE",
             )
 
         except Exception as exc:  # noqa: BLE001
@@ -1046,7 +1062,7 @@ class JudgeAdapter:
             ),
             recommended_action="REQUEST_MORE_INFORMATION",
             human_approval_required=True,
-            mode="SYNTHETIC_VLM_JUDGE",
+            mode="SYNTHETIC_HYBRID_JUDGE",
         )
 
 

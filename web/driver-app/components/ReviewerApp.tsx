@@ -7,14 +7,15 @@ import ReviewerDashboard from "@/components/ReviewerDashboard";
 import ReviewerQueue from "@/components/ReviewerQueue";
 import ReviewerCaseDetail from "@/components/ReviewerCaseDetail";
 import ReviewerTestCases from "@/components/ReviewerTestCases";
+import ReviewerBenchmark from "@/components/ReviewerBenchmark";
 
-type View = "tong-quan" | "hang-doi" | "case-test";
+type View = "tong-quan" | "hang-doi" | "case-test" | "benchmark";
 
 // Trang đang mở nằm trên URL (?view=&tab=&case=) để F5 giữ nguyên trang thay vì quay về trang chủ.
 function readPageFromUrl(): { view: View; queueTab: string; openCaseId: string | null } {
   const p = new URLSearchParams(window.location.search);
   return {
-    view: p.get("view") === "hang-doi" ? "hang-doi" : p.get("view") === "case-test" ? "case-test" : "tong-quan",
+    view: (["hang-doi", "case-test", "benchmark"] as const).find((v) => v === p.get("view")) ?? "tong-quan",
     queueTab: p.get("tab") ?? "pending",
     openCaseId: p.get("case"),
   };
@@ -72,6 +73,7 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
     { id: "tong-quan", label: "Tổng quan", icon: "dashboard" },
     { id: "hang-doi", label: "Hàng đợi thẩm định", icon: "assignment_late", badge: waiting },
     { id: "case-test", label: "Tạo case test", icon: "science" },
+    { id: "benchmark", label: "Đánh giá mô hình", icon: "monitoring" },
   ];
 
   return (
@@ -143,6 +145,8 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
             <ReviewerDashboard cases={cases} names={names} loading={loading} onOpenQueue={openQueue} onOpenCase={setOpenCaseId} />
           ) : view === "case-test" ? (
             <ReviewerTestCases onCreated={load} />
+          ) : view === "benchmark" ? (
+            <ReviewerBenchmark />
           ) : (
             <>
               <div>

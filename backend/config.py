@@ -62,7 +62,7 @@ class Settings(BaseSettings):
         description="Document/OCR parse model",
     )
     nim_model_embed: str = Field(
-        default="nvidia/nemotron-3.5-embed-8b",
+        default="nvidia/nemotron-3.5-embed-1b",
         description="Embedding model for RAG",
     )
     ssl_verify: bool = Field(
@@ -105,6 +105,8 @@ class Settings(BaseSettings):
     deepseek_api_key: str = Field(default="", description="DeepSeek API Key")
     deepseek_base_url: str = Field(default="https://api.deepseek.com", description="DeepSeek API Base URL")
     deepseek_model: str = Field(default="deepseek-chat", description="deepseek-chat | deepseek-reasoner")
+    judge_provider: str = Field(default="nvidia", description="Model của agent judge: nvidia (NIM VLM) | deepseek")
+    judge_deepseek_model: str = Field(default="deepseek-chat", description="Model DeepSeek khi JUDGE_PROVIDER=deepseek")
     llm_fallback_status_codes: list[int] = Field(
         default=[429, 408, 500, 502, 503, 504, 400, 401, 403, 404],
         description="Danh sách mã HTTP (bao gồm 429 Rate Limit) kích hoạt fallback sang NIM ngay lập tức",
@@ -137,7 +139,7 @@ class Settings(BaseSettings):
 
     # ── Vector DB / In-memory Store ─────────────────────────────────────
     vector_store_type: str = Field(default="in_memory", description="in_memory | sqlite_vec | qdrant")
-    vector_dimension: int = Field(default=4096, description="Dimension of nemotron-3.5-embed-8b")
+    vector_dimension: int = Field(default=2048, description="Dimension of nemotron-3.5-embed-1b")
     vector_index_path: str = Field(default="./data/vector_store", description="Vector index persistence path")
 
     # ── Chatbot RAG (Driver Policy & Appeal Q&A) ────────────────────────
@@ -153,11 +155,15 @@ class Settings(BaseSettings):
     )
     chatbot_dedup_similarity_threshold: float = Field(default=0.85, description="Text similarity threshold for deduplication (0.85)")
     chatbot_score_cutoff: float = Field(default=0.85, description="Score cutoff threshold to prune low-relevance tangential chunks")
-    chatbot_retriever_candidates: int = Field(default=25, description="Initial candidate count from hybrid search (20-30)")
+    chatbot_retriever_candidates: int = Field(default=15, description="Initial candidate count from hybrid search (15 sau khi đo: xem scripts/measure_candidates.py)")
     chatbot_reranker_top_k: int = Field(default=4, description="Top chunks kept after cross-encoder rerank (3-5)")
     chatbot_reranker_threshold: float = Field(default=0.45, description="Minimum rerank score to consider relevant")
     chatbot_max_history_turns: int = Field(default=6, description="Max conversation turns to keep in context")
     chatbot_temperature: float = Field(default=0.3, description="Temperature for driver chatbot responses")
+    chatbot_warm_index: bool = Field(
+        default=True,
+        description="Nạp sẵn index policy khi khởi động backend; tắt trong test để không gọi NIM",
+    )
 
     # ── Assessment RAG (Audit Agent & Fact-Checking) ────────────────────
     rag_top_k: int = Field(default=5)
