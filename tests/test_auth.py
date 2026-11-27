@@ -6,7 +6,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from backend.api import app, login_rate_limiter, settings
+from backend.api import ACTION_STATUSES, app, login_rate_limiter, settings
 from backend.auth import hash_password, make_session_token, read_session_token, verify_password
 from backend.db import session_scope
 from backend.db.models import CaseORM, ReviewerDecisionORM, UserORM
@@ -80,12 +80,30 @@ def test_driver_sees_only_own_data(client):
     c = _as(client, "DEMO_D001")
     cases = c.get("/api/cases?driver_ref=DEMO_D002").json()["cases"]
     assert len(cases) == 20 and {x["driver_ref"] for x in cases} == {"DEMO_D001"}
+    # /api/history chỉ đọc quyết định của reviewer: tự tạo 5 quyết định trên case của DEMO_D001 (không dựa vào DB có sẵn).
+    with session_scope() as s:
+        own = [cid for (cid,) in s.query(CaseORM.case_id).filter_by(driver_ref="DEMO_D001").order_by(CaseORM.case_id)
+               if cid not in {"DEMO_C001", "DEMO_C002", "DEMO_C003", "DEMO_C004", "DEMO_C010", "DEMO_C013"}]  # các test khác dùng
+    decided: list[str] = []
+    reviewer = _as(client, "DEMO_MENTOR")
+    for cid in own:
+        if len(decided) == 5:
+            break
+        if reviewer.post(f"/api/cases/{cid}/decision", json={"decision": "APPROVE", "comment": "Chứng từ khớp thời gian dừng xe."}).status_code == 200:
+            decided.append(cid)
+    assert len(decided) == 5, "không đủ case của DEMO_D001 ở trạng thái có thể quyết định"
+
+    c = _as(client, "DEMO_D001")
     history = c.get("/api/history").json()
-    assert history["total"] == 5 and all(h["driver_ref"] == "DEMO_D001" for h in history["history"])
+    ids = {h["case_id"] for h in history["history"]}
+    assert set(decided) <= ids and history["total"] == len(history["history"]) >= 5
+    assert all(h["driver_ref"] == "DEMO_D001" for h in history["history"])
 
     overview = c.get("/api/overview").json()
     assert overview["kpi"]["total_trips"] == 20
-    assert overview["kpi"]["action_count"] == 8
+    with session_scope() as s:  # số việc cần xử lý phụ thuộc trạng thái DB hiện tại, so với chính DB
+        expected_action = s.query(CaseORM).filter(CaseORM.driver_ref == "DEMO_D001", CaseORM.status.in_(ACTION_STATUSES)).count()
+    assert overview["kpi"]["action_count"] == expected_action
     assert len(overview["daily"]) == 4
     assert overview["top_pending_case"]["case_id"].startswith("DEMO_C")
 

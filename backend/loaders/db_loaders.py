@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import or_
+
 from backend.db import session_scope
 from backend.db.models import (
     CaseORM,
@@ -104,10 +106,12 @@ class DBEventLoader:
     def load_for_case(
         self, case: dict[str, Any], data_dir: Path | None = None
     ) -> list[dict[str, Any]]:
+        # 41/48 dòng trip_event có case_id NULL (sự kiện mức chuyến); trip_id ↔ case là 1:1 nên lọc theo trip_id.
         with session_scope() as session:
             rows = (
                 session.query(TripEventORM)
-                .filter_by(case_id=case["case_id"], trip_id=case["trip_id"])
+                .filter(TripEventORM.trip_id == case["trip_id"])
+                .filter(or_(TripEventORM.case_id.is_(None), TripEventORM.case_id == case["case_id"]))
                 .all()
             )
         return [self._row_to_dict(r) for r in rows]

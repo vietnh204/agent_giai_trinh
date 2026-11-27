@@ -55,7 +55,21 @@ class Ctx:
         self.add("communication_log", customer_ref=self.cu, channel=channel, direction=direction, via_masked=masked, started_at=self.t(hm),
                  duration_sec=dur, answered=answered, attempt_no=attempt, sender_role=role, message_text=text, moderation_flag=flag)
 
+    def trip_fields(self) -> dict:
+        """Điểm đón/trả và loại dịch vụ cho PICKUP/COMPLETE: lấy từ offer đã nhận của chuyến; chuyến có đơn giao hàng là DISPATCH."""
+        row = self.con.execute(
+            "select pickup_lat, pickup_lon, dropoff_lat, dropoff_lon, service_type from trip_offer "
+            "where trip_id=? and response='ACCEPT' order by sent_at limit 1", (self.trip,)).fetchone()
+        if not row:
+            return {}
+        fields = dict(zip(("pickup_lat", "pickup_lon", "dropoff_lat", "dropoff_lon", "service_type"), row))
+        if self.con.execute("select 1 from cases where trip_id=? and order_id is not null", (self.trip,)).fetchone():
+            fields["service_type"] = "DISPATCH"
+        return fields
+
     def event(self, n, hm, etype, actor="SYSTEM", ver="SYSTEM_VERIFIED", **kw):
+        if etype in ("PICKUP", "COMPLETE"):  # đón/trả cần điểm đón, điểm trả và loại dịch vụ; kw truyền tay vẫn được ưu tiên
+            kw = {**self.trip_fields(), **kw}
         self.add("trip_event", event_id=f"TEST_EV{self.i:02d}_{n}", customer_ref=self.cu, event_type=etype, actor=actor, verification=ver,
                  event_created_at=self.t(hm), event_received_at=kw.pop("received", self.t(hm)), case_id=kw.pop("case_id", None), **kw)
 

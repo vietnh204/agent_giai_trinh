@@ -25,6 +25,7 @@ from backend.config import get_settings
 from backend.db import session_scope
 from backend.db.models import CaseORM, EvidenceOcrORM, EvidenceORM, ExplanationORM
 from backend.loaders import CaseAssembler
+from backend.loaders.db_loaders import DBEventLoader
 from backend.ocr import OCRResult
 from backend.rag import PolicyRetriever
 from backend.tracing import log_db_access, log_tool_usage, trace_workflow
@@ -106,6 +107,13 @@ Mọi fact/claim/conflict PHẢI có source_refs.
 
 
 _JUDGE_VOTES = 3  # số mẫu bỏ phiếu mỗi lần gọi model (một request, n mẫu)
+
+
+def _as_refs(v: Any) -> list[str]:
+    """VLM đôi khi trả source_refs là chuỗi thay vì list; ép về list để một trường sai không làm hỏng cả phản hồi."""
+    if not v:
+        return []
+    return [str(x) for x in v] if isinstance(v, list) else [str(v)]
 
 
 class JudgeAdapter:
@@ -536,6 +544,8 @@ class JudgeAdapter:
                 .filter_by(case_id=case_id)
                 .all()
             )
+        # trip_event: đa số dòng có case_id NULL (sự kiện mức chuyến), nên lọc theo trip_id thay vì case_id.
+        events = DBEventLoader().load_for_case({"case_id": case_id, "trip_id": case_orm.trip_id})
         return {
             "case_id": case_orm.case_id,
             "trip_id": case_orm.trip_id,
@@ -561,7 +571,7 @@ class JudgeAdapter:
                 "text": explanations[0].text if explanations else "",
                 "evidence_ids": [],
             },
-            "events": [],
+            "events": events,
             "evidence": [
                 {
                     "evidence_id": e.evidence_id,
@@ -961,7 +971,7 @@ class JudgeAdapter:
             facts = [
                 JudgeFact(
                     text=f.get("text") or "",
-                    source_refs=f.get("source_refs") or [],
+                    source_refs=_as_refs(f.get("source_refs")),
                 )
                 for f in data.get("facts", [])
             ]
@@ -969,7 +979,7 @@ class JudgeAdapter:
             unverified_claims = [
                 JudgeUnverifiedClaim(
                     text=f.get("text") or "",
-                    source_refs=f.get("source_refs") or [],
+                    source_refs=_as_refs(f.get("source_refs")),
                 )
                 for f in data.get("unverified_claims", [])
             ]

@@ -298,6 +298,11 @@ def _startup() -> None:
         import_synthetic_data(str(_resolve_data_dir()))
     except Exception as exc:
         logger.warning("Could not import fixture data into DB: %s", exc)
+    try:  # assembler đọc DB: thiếu trips/events/GPS thì case detail 404 (idempotent)
+        from scripts.load_test_data import load_data
+        load_data(str(_resolve_data_dir()))
+    except Exception as exc:
+        logger.warning("Could not load trips/events/GPS into DB: %s", exc)
 
 
 def _case_or_404(case_id: str) -> CaseORM:
