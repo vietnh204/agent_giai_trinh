@@ -192,9 +192,13 @@ def load_data(data_dir: str = "data/synthetic_100") -> dict[str, int]:
 
         # ── 4. Events (trip_event) ──
         events = _read_jsonl(data_path / "events.jsonl")
-        existing_events = {e.event_id for e in session.query(TripEventORM).all()}
+        existing_events = {e.event_id: e for e in session.query(TripEventORM).all()}
         for e in events:
             if e["event_id"] in existing_events:
+                # Event đã có trong DB từ lần nạp trước: chỉ bổ sung case_id còn thiếu, không ghi đè dữ liệu khác.
+                row = existing_events[e["event_id"]]
+                if row.case_id is None and e.get("case_id"):
+                    row.case_id = e["case_id"]
                 continue
             session.add(
                 TripEventORM(

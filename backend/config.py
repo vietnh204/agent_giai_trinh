@@ -93,7 +93,7 @@ class Settings(BaseSettings):
     # Inference parameters
     nim_temperature: float = Field(default=0.2)
     nim_top_p: float = Field(default=0.95)
-    nim_max_tokens: int = Field(default=2048)
+    nim_max_tokens: int = Field(default=4096)
     nim_reasoning_budget: int = Field(default=16384)
     nim_enable_thinking: bool = Field(default=True)
 

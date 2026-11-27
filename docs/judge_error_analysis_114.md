@@ -7,13 +7,22 @@ Lưu ý: judge dao động giữa các lần chạy (±vài case), nên số li�
 
 ## 1. Data có trong DB nhưng judge không thấy (lỗi pipeline)
 
-| Case | Gold | Bằng chứng có trong DB | Vì sao judge không thấy |
+| Case | Gold | Bằng chứng có trong DB | Trạng thái sau khi kiểm tra lại |
 |---|---|---|---|
-| `DEMO_C107` | SUPPORTED | `trip_event` có `ROAD_CLOSURE_CONFIRMED`, `SYSTEM_VERIFIED` | Rule quét theo flag_reason không đọc `trip_event`; `case["events"] = []` |
-| `TEST_C26111909571609` | CONTRADICTED | `vehicle_registry`: xe 51H-EXP.69 hết kiểm định 2026-12-12, case ngày 2027-01-01 (hết hạn 20 ngày, đúng như gold) | Scan SAFETY_VIOLATION không trả `vehicle_registry` cho case này |
-| `TEST_C26111909570607` | CONTRADICTED | `map_context(12)`: lệnh thi công hết hạn 2026-12-07, chuyến ngày 2026-12-10 | Scan lọc theo cửa sổ thời gian nên dòng đã hết hạn bị loại; judge chỉ thấy "không có sự kiện" rồi abstain |
+| `DEMO_C107` | SUPPORTED | `trip_event` có `ROAD_CLOSURE_CONFIRMED`, `SYSTEM_VERIFIED` | **Pipeline đã sửa**: `case["events"]` giờ nạp được sự kiện. Nhưng judge vẫn IE 3/3 nên chưa cứu được case này. |
+| `TEST_C26111909571609` | CONTRADICTED | `vehicle_registry` record 10: xe 51H-EXP.69, `inspection_valid_until=2026-12-12`, case ngày 2027-01-01 | **Không phải lỗi pipeline** (đã sửa mô tả cũ). Scan có trả đúng dòng này và fact có đủ ngày hết hạn. Judge nhận được dữ liệu nhưng vẫn abstain: lỗi suy luận so sánh ngày. |
+| `TEST_C26111909570607` | CONTRADICTED | `map_context(12)`: lệnh thi công `CONSTRUCTION` hết hạn 2026-12-07, chuyến ngày 2026-12-10 | **Lỗi thiết kế scan**: cửa sổ `valid_from <= to AND valid_to >= from` loại dòng đã hết hạn trước cửa sổ, nên judge không bao giờ thấy nó. Chưa sửa vì cần quyết định: lấy dòng hết hạn gần nhất trước cửa sổ cho mọi bảng có khoảng hiệu lực sẽ thêm nhiều dòng `map_context` không liên quan (bảng này dùng chung toàn hệ thống, không gắn theo case). |
 
-**Nguyên nhân gốc:** `_load_case_from_db` ([backend/judge/adapter.py](../backend/judge/adapter.py)) gán cứng `"events": []`, nên mục SYSTEM EVENTS trong prompt luôn rỗng khi chạy chế độ DB (eval dùng chế độ này). Các sự kiện vẫn nằm ở bảng `trip_event` (ví dụ `DEMO_EV107`, `DEMO_EV112_1/2`) nhưng chỉ xuất hiện nếu một rule quét đúng bảng đó và cửa sổ thời gian bao trùm.
+**Nguyên nhân gốc đã sửa:** `_load_case_from_db` ([backend/judge/adapter.py](../backend/judge/adapter.py)) gán cứng `"events": []`. Đã đổi sang nạp `trip_event` qua `DBEventLoader`. Đồng thời `DBEventLoader.load_for_case` lọc theo `case_id` nên bỏ sót 41/48 dòng có `case_id` NULL; đã đổi sang lọc theo `trip_id` (mỗi `trip_id` ứng với đúng một case, đã kiểm tra).
+
+**Tác động đo được (cùng code, 114 case):**
+- Có sự kiện (đã lọc sự kiện vòng đời `START/STOP/PICKUP/COMPLETE/RATING`): accuracy **0.649**.
+- Đối chứng, tắt hoàn toàn sự kiện: accuracy **0.632**.
+- Baseline cũ 0.728 là một lần chạy trước khi sửa; không tái lập được. Phần lớn 15 case đổi đáp án có danh sách sự kiện rỗng, nên không phải do sự kiện.
+
+Kết luận: sự kiện không làm judge kém đi (chênh 1.7 điểm, trong vùng nhiễu). Chưa có bằng chứng sự kiện cải thiện accuracy; `DEMO_C107` vẫn INSUFFICIENT_EVIDENCE 3/3 dù đã có sự kiện `ROAD_CLOSURE_CONFIRMED`.
+
+**Lưu ý kỹ thuật:** `request.system_events` không còn fallback sang danh sách của assembler. Danh sách này trước đây chưa lọc vòng đời, và sau khi sửa `DBEventLoader` nó sẽ lọt các sự kiện đó vào prompt.
 
 ## 2. Data hỗ trợ đúng nhãn gold, judge sai (lỗi model)
 
