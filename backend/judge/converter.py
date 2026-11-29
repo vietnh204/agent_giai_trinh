@@ -99,7 +99,7 @@ def suggestion_to_assessment(
     # Build the draft narrative: VLM reasoning + image observations
     draft_parts = [suggestion.draft_reasoning]
     if suggestion.image_observations:
-        draft_parts.append("\\n--- Quan sát từ ảnh bằng chứng ---")
+        draft_parts.append("\n--- Quan sát từ ảnh bằng chứng ---")
         for obs in suggestion.image_observations:
             supports = {
                 True: "hỗ trợ",
@@ -110,7 +110,7 @@ def suggestion_to_assessment(
             draft_parts.append(
                 f"- {obs.evidence_id}: {obs.observation} [{supports}{conf}]"
             )
-    draft = "\\n".join(draft_parts)
+    draft = "\n".join(draft_parts)
 
     missing = list(suggestion.missing_information)
     if not suggestion.facts and not suggestion.conflicts:

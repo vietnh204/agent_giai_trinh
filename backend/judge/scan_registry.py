@@ -18,10 +18,12 @@ Connected to backend: imported and used by ``backend/judge/adapter.py`` and
 from __future__ import annotations
 
 import json
+import math
+import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 
 # ── Data structures ─────────────────────────────────────────────────────────
@@ -349,27 +351,342 @@ _SUBJECT_ALIAS = {"vehicle_registry": "assigned_driver_ref", "account_link": "ac
 # Khóa tự nhiên để chuyên viên truy ngược bản ghi (ưu tiên hơn id tự tăng).
 _NATURAL_KEYS = ("event_id", "offer_id", "txn_id", "support_case_id", "media_id", "ticket_id")
 
+# Giới hạn số dòng trả về theo bảng (tránh cắt cụt map_context / chuỗi GPS ping).
+_TABLE_LIMITS = {"map_context": 30, "driver_gps_ping": 50}
+_DEFAULT_TABLE_LIMIT = 25
+_MAP_CONTEXT_EXPIRED_LOOKBACK_DAYS = 7
+_MAP_CONTEXT_MAX_EXPIRED = 2
+_PRIORITY_MAP_CONTEXT_TYPES = frozenset({"ROAD_CLOSURE", "CONSTRUCTION", "RESTRICTION", "SPEED_ZONE"})
+_GPS_COMPACT_THRESHOLD = 6
+_GPS_COMPACT_MAX_ROWS = 6
+_MICROSECOND_ZERO_RE = re.compile(r"(\d{2}:\d{2}:\d{2})\.000000(?=$|[^\d])")
 
-def _norm_time(v: Any) -> str | None:
-    """Đưa mốc thời gian (ISO, có/không múi giờ) về định dạng chuỗi của SQLite để so sánh được."""
+
+def _parse_utc_naive(v: Any) -> datetime | None:
+    """Chuyển mốc thời gian (ISO hoặc datetime) về UTC naive datetime để tính toán/so sánh."""
     if not v:
         return None
     dt = v if isinstance(v, datetime) else datetime.fromisoformat(str(v).replace("Z", "+00:00"))
     if dt.tzinfo:
         dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
-    return dt.strftime("%Y-%m-%d %H:%M:%S.%f")
+    return dt
 
 
-VIOLATION_CATALOG: dict[str, Any] = json.loads(
-    (Path(__file__).resolve().parents[1] / "violation_catalog.json").read_text(encoding="utf-8")
-)
+def _norm_time(v: Any) -> str | None:
+    """Đưa mốc thời gian (ISO, có/không múi giờ) về định dạng chuỗi của SQLite để so sánh được."""
+    dt = _parse_utc_naive(v)
+    return dt.strftime("%Y-%m-%d %H:%M:%S.%f") if dt else None
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Tính khoảng cách đường chim bay (km) giữa hai tọa độ WGS84."""
+    r_km = 6371.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    return 2.0 * r_km * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+
+def _clean_evidence_val(v: Any) -> Any:
+    """Chuẩn hóa giá trị cột cho evidence_value (bỏ phần .000000 ở timestamp để tiết kiệm token)."""
+    if isinstance(v, datetime):
+        return _MICROSECOND_ZERO_RE.sub(r"\1", v.isoformat())
+    if isinstance(v, str) and ".000000" in v:
+        return _MICROSECOND_ZERO_RE.sub(r"\1", v)
+    return v
+
+
+def _row_to_evidence(row: Mapping[str, Any], extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Chuyển một dòng DB thành evidence_value (bỏ cột id và giá trị None)."""
+    ev = {
+        k: _clean_evidence_val(v)
+        for k, v in dict(row).items()
+        if v is not None and k != "id"
+    }
+    if extra:
+        ev.update(extra)
+    return ev
+
+
+def _map_context_validity_status(row: Mapping[str, Any], lo: str | None, hi: str | None) -> str:
+    """Gắn nhãn hiệu lực cho dòng map_context so với cửa sổ chuyến đi."""
+    vf = _norm_time(row.get("valid_from"))
+    vt = _norm_time(row.get("valid_to"))
+    if lo and vt and vt < lo:
+        return "EXPIRED_BEFORE_TRIP"
+    if hi and vf and vf > hi:
+        return "NOT_YET_VALID"
+    return "ACTIVE_IN_WINDOW"
+
+
+def _build_time_filter(
+    table: str,
+    cols: set[str],
+    from_time: Any,
+    to_time: Any,
+) -> tuple[list[str], dict[str, Any], str]:
+    """Tạo điều kiện WHERE/ORDER BY theo đặc thù từng bảng (NULL check_in, expired map_context, vehicle_registry)."""
+    lo_dt = _parse_utc_naive(from_time)
+    hi_dt = _parse_utc_naive(to_time)
+    lo = lo_dt.strftime("%Y-%m-%d %H:%M:%S.%f") if lo_dt else None
+    hi = hi_dt.strftime("%Y-%m-%d %H:%M:%S.%f") if hi_dt else None
+    where: list[str] = []
+    params: dict[str, Any] = {}
+
+    if table == "vehicle_registry":
+        # Không lọc bỏ xe hết hạn/chờ duyệt theo assignment_from/to; judge cần thấy toàn bộ xe của tài xế để đối chiếu ngày.
+        order = " ORDER BY assignment_from" if "assignment_from" in cols else ""
+        return where, params, order
+
+    if table == "depot_repair_order" and "check_in" in cols and "ticket_created_at" in cols:
+        if hi_dt:
+            # Mở rộng +12 giờ sau sự kiện để không bỏ sót phiếu sửa chữa tạo bù trong ngày sau khi lái xe.
+            hi_extended = (hi_dt + timedelta(hours=12)).strftime("%Y-%m-%d %H:%M:%S.%f")
+            where.append("COALESCE(check_in, ticket_created_at) <= :to_time")
+            params["to_time"] = hi_extended
+        if lo:
+            if "check_out" in cols:
+                where.append("COALESCE(check_out, check_in, ticket_created_at) >= :from_time")
+            else:
+                where.append("COALESCE(check_in, ticket_created_at) >= :from_time")
+            params["from_time"] = lo
+        return where, params, " ORDER BY COALESCE(check_in, ticket_created_at)"
+
+    if table == "map_context" and "valid_from" in cols and "valid_to" in cols:
+        active_parts: list[str] = []
+        if hi:
+            active_parts.append("(valid_from IS NULL OR valid_from <= :to_time)")
+            params["to_time"] = hi
+        if lo:
+            active_parts.append("(valid_to IS NULL OR valid_to >= :from_time)")
+            params["from_time"] = lo
+            expired_lo = (lo_dt - timedelta(days=_MAP_CONTEXT_EXPIRED_LOOKBACK_DAYS)).strftime("%Y-%m-%d %H:%M:%S.%f")
+            params["expired_from_time"] = expired_lo
+
+        if lo and hi:
+            active_sql = " AND ".join(active_parts)
+            where.append(
+                f"(({active_sql}) OR (valid_to IS NOT NULL AND valid_to < :from_time AND valid_to >= :expired_from_time))"
+            )
+        elif lo:
+            where.append("(valid_to IS NULL OR valid_to >= :expired_from_time)")
+        elif hi:
+            where.append("(valid_from IS NULL OR valid_from <= :to_time)")
+
+        if active_parts:
+            active_sql = " AND ".join(active_parts)
+            order = (
+                f" ORDER BY CASE WHEN {active_sql} THEN 0 ELSE 1 END ASC, "
+                "COALESCE(valid_to, '9999-12-31 23:59:59.999999') DESC, valid_from ASC"
+            )
+        else:
+            order = " ORDER BY COALESCE(valid_to, '9999-12-31 23:59:59.999999') DESC, valid_from ASC"
+        return where, params, order
+
+    start_col, end_col = _TIME_COLS.get(table, (None, None))
+    if start_col in cols:
+        if end_col:  # bản ghi có khoảng hiệu lực: lấy phần giao với cửa sổ
+            if hi:
+                where.append(f"{start_col} <= :to_time")
+                params["to_time"] = hi
+            if lo:
+                where.append(f"({end_col} IS NULL OR {end_col} >= :from_time)")
+                params["from_time"] = lo
+        else:
+            if hi:
+                where.append(f"{start_col} <= :to_time")
+                params["to_time"] = hi
+            if lo:
+                where.append(f"{start_col} >= :from_time")
+                params["from_time"] = lo
+    order = f" ORDER BY {start_col}" if start_col in cols else ""
+    return where, params, order
+
+
+def _compute_gps_segment_speeds(rows: list[Mapping[str, Any]]) -> tuple[dict[int, float], list[str], list[float]]:
+    """Tính tốc độ Haversine (km/h) giữa các ping GPS liên tiếp có timestamp khác nhau (dt >= 1s, dist > 0)."""
+    implied_by_idx: dict[int, float] = {}
+    segments: list[str] = []
+    kmhs: list[float] = []
+    prev: tuple[datetime, float, float, str] | None = None
+
+    for idx, row in enumerate(rows):
+        lat, lon = row.get("lat"), row.get("lon")
+        dt = _parse_utc_naive(row.get("created_at"))
+        if lat is None or lon is None or dt is None:
+            continue
+        curr_lat, curr_lon = float(lat), float(lon)
+        curr_tstr = dt.strftime("%Y-%m-%d %H:%M:%S")
+        if prev is not None:
+            prev_dt, prev_lat, prev_lon, prev_tstr = prev
+            dt_sec = (dt - prev_dt).total_seconds()
+            if dt_sec > 0:
+                if dt_sec >= 1.0:
+                    dist_km = _haversine_km(prev_lat, prev_lon, curr_lat, curr_lon)
+                    if dist_km > 0:
+                        kmh = round(dist_km / (dt_sec / 3600.0), 1)
+                        implied_by_idx[idx] = kmh
+                        segments.append(f"{prev_tstr}->{curr_tstr}: {round(dist_km * 1000)}m/{round(dt_sec, 1)}s={kmh}km/h")
+                        kmhs.append(kmh)
+                prev = (dt, curr_lat, curr_lon, curr_tstr)
+        else:
+            prev = (dt, curr_lat, curr_lon, curr_tstr)
+
+    return implied_by_idx, segments, kmhs
+
+
+def _filter_map_context_rows(
+    rows: list[Mapping[str, Any]],
+    lo_dt: datetime | None,
+    lo_norm: str | None,
+    hi_norm: str | None,
+) -> list[tuple[Mapping[str, Any], str]]:
+    """Giữ toàn bộ bản ghi còn hiệu lực và tối đa 2 bản ghi hết hạn gần nhất (trong 7 ngày trước from_time)."""
+    active_rows: list[tuple[Mapping[str, Any], str]] = []
+    expired_candidates: list[tuple[Mapping[str, Any], str, datetime]] = []
+    cutoff = lo_dt - timedelta(days=_MAP_CONTEXT_EXPIRED_LOOKBACK_DAYS) if lo_dt else None
+
+    for row in rows:
+        status = _map_context_validity_status(row, lo_norm, hi_norm)
+        if status != "EXPIRED_BEFORE_TRIP":
+            active_rows.append((row, status))
+            continue
+        vt_dt = _parse_utc_naive(row.get("valid_to"))
+        if cutoff is not None and vt_dt is not None and vt_dt >= cutoff:
+            expired_candidates.append((row, status, vt_dt))
+
+    expired_candidates.sort(
+        key=lambda item: (item[0].get("context_type") in _PRIORITY_MAP_CONTEXT_TYPES, item[2]),
+        reverse=True,
+    )
+    kept_expired = [(row, status) for row, status, _ in expired_candidates[:_MAP_CONTEXT_MAX_EXPIRED]]
+    return active_rows + kept_expired
+
+
+def _select_key_gps_indices(
+    rows: list[Mapping[str, Any]],
+    trip_id: str | None,
+    max_rows: int = _GPS_COMPACT_MAX_ROWS,
+) -> list[int]:
+    """Chọn tối đa max_rows ping tiêu biểu (giữ ping đầu/cuối và ưu tiên ping có tín hiệu/khớp trip_id)."""
+    n = len(rows)
+    if n <= _GPS_COMPACT_THRESHOLD or n <= max_rows:
+        return list(range(n))
+
+    selected: set[int] = {0, n - 1}
+    scored: list[tuple[int, int]] = []
+    for idx in range(1, n - 1):
+        row = rows[idx]
+        acc = row.get("accuracy_m")
+        has_signal = (
+            row.get("speed") is not None
+            or row.get("provider") is not None
+            or (acc is not None and acc != 12.0)
+            or bool(row.get("is_mock_flag"))
+            or bool(row.get("gap_seconds"))
+        )
+        matches_trip = bool(trip_id and row.get("trip_id") == trip_id)
+        score = (2 if has_signal else 0) + (1 if matches_trip else 0)
+        scored.append((score, idx))
+
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    for _, idx in scored[: max_rows - len(selected)]:
+        selected.add(idx)
+    return sorted(selected)
+
+
+def _fetch_similar_trip_media(
+    sess,
+    rows: list[Mapping[str, Any]],
+    rule: ScanRule,
+    target: ScanTarget,
+    query_window: dict[str, Any] | None,
+) -> list[ScanResult]:
+    """Truy thêm các bản ghi trip_media được tham chiếu trong similar_media_ids_json (bỏ qua cửa sổ thời gian)."""
+    from sqlalchemy import text
+
+    seen_ids = {str(r["media_id"]) for r in rows if r.get("media_id")}
+    extra_results: list[ScanResult] = []
+
+    for row in rows:
+        raw = row.get("similar_media_ids_json")
+        if not raw:
+            continue
+        try:
+            refs = json.loads(raw) if isinstance(raw, str) else raw
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(refs, list):
+            continue
+        for mid in refs:
+            mid_str = str(mid).strip() if mid else ""
+            if not mid_str or mid_str in seen_ids:
+                continue
+            seen_ids.add(mid_str)
+            ref_rows = sess.execute(
+                text("SELECT * FROM trip_media WHERE media_id = :mid"),
+                {"mid": mid_str},
+            ).mappings().all()
+            for ref_row in ref_rows:
+                rec_id = str(ref_row.get("media_id") or ref_row.get("id") or mid_str)
+                extra_results.append(
+                    ScanResult(
+                        reason_code=rule.reason_code,
+                        table=target.table,
+                        field=target.field,
+                        record_id=rec_id,
+                        source_table=target.table,
+                        query_window=query_window,
+                        data_status="FOUND",
+                        evidence_value=_row_to_evidence(ref_row),
+                        note=f"Tìm thấy {target.table} qua tham chiếu chéo similar_media_ids_json (media_id={mid_str})",
+                    )
+                )
+    return extra_results
+
+
+_CATALOG_JSON = Path(__file__).resolve().parents[1] / "violation_catalog.json"
 # Catalog lẫn tên cột (created_at, sent...) và policy_config (chính sách dùng chung, RAG đã lo) → chỉ quét bảng dữ liệu thật.
 _SCANNABLE_TABLES = set(_TIME_COLS) | {"trip_route", "trip_fare"}
 
 
+def seed_violation_catalog() -> None:
+    """Nạp violation_catalog.json vào bảng violation_catalog nếu loại đó chưa có (DB là nguồn đọc; sửa DB không bị đè)."""
+    from backend.db import session_scope
+    from backend.db.models import ViolationCatalogORM
+
+    catalog = json.loads(_CATALOG_JSON.read_text(encoding="utf-8"))
+    with session_scope() as sess:
+        for vtype, entry in catalog.items():
+            if sess.get(ViolationCatalogORM, vtype) is None:
+                sess.add(ViolationCatalogORM(violation_type=vtype, entry_json=json.dumps(entry, ensure_ascii=False)))
+
+
+def load_violation_catalog() -> dict[str, Any]:
+    """Toàn bộ danh mục loại vi phạm đọc từ DB, cùng cấu trúc với violation_catalog.json."""
+    from backend.db import session_scope
+    from backend.db.models import ViolationCatalogORM
+
+    with session_scope() as sess:
+        return {r.violation_type: json.loads(r.entry_json) for r in sess.query(ViolationCatalogORM).all()}
+
+
+def violation_entry(violation_type: str | None) -> dict[str, Any] | None:
+    """Một loại vi phạm từ DB, hoặc None nếu không có."""
+    from backend.db import session_scope
+    from backend.db.models import ViolationCatalogORM
+
+    if not violation_type:
+        return None
+    with session_scope() as sess:
+        row = sess.get(ViolationCatalogORM, violation_type)
+        return json.loads(row.entry_json) if row else None
+
+
 def rule_for_violation(violation_type: str | None) -> ScanRule | None:
-    """Rule quét hợp các bảng của mọi lý do giải trình thuộc loại vi phạm (theo violation_catalog.json)."""
-    entry = VIOLATION_CATALOG.get(violation_type or "")
+    """Rule quét hợp các bảng của mọi lý do giải trình thuộc loại vi phạm (danh mục trong DB)."""
+    entry = violation_entry(violation_type)
     if not entry:
         return None
     tables = dict.fromkeys(t for r in entry["reasons"] for t in r["tables"] if t in _SCANNABLE_TABLES)
@@ -399,7 +716,7 @@ def execute_scan_rule(
     Args:
         rule: The ScanRule to run (from ``get_scan_plan``).
         context: Must contain at least ``driver_ref`` and optionally ``trip_id``,
-            ``case_id``, ``from_time``, ``to_time``.
+            ``order_id``, ``case_id``, ``from_time``, ``to_time``.
         session: Optional SQLAlchemy session. If None, a short-lived session is
             opened via ``session_scope``.
 
@@ -411,8 +728,12 @@ def execute_scan_rule(
 
     driver_ref = context.get("driver_ref") or context.get("case_id") or ""
     trip_id = context.get("trip_id")
+    order_id = context.get("order_id")
     from_time = context.get("from_time")
     to_time = context.get("to_time")
+    lo_dt = _parse_utc_naive(from_time)
+    lo_norm = lo_dt.strftime("%Y-%m-%d %H:%M:%S.%f") if lo_dt else None
+    hi_norm = _norm_time(to_time)
 
     results: list[ScanResult] = []
 
@@ -426,7 +747,7 @@ def execute_scan_rule(
         try:
             from sqlalchemy import inspect
 
-            cols = {c["name"] for c in inspect(sess.get_bind()).get_columns(target.table)}
+            cols = {c["name"] for c in inspect(sess.connection()).get_columns(target.table)}
             if not cols:
                 raise LookupError(f"bảng {target.table} không tồn tại")
             subject = target.field if target.field in cols else _SUBJECT_ALIAS.get(target.table)
@@ -437,22 +758,15 @@ def execute_scan_rule(
             if trip_id and "trip_id" in cols:  # dòng không gắn chuyến (NULL) là dữ liệu cấp tài xế, vẫn nằm trong cửa sổ
                 where.append("(trip_id = :trip_id OR trip_id IS NULL)")
                 params["trip_id"] = trip_id
-            start_col, end_col = _TIME_COLS.get(target.table, (None, None))
-            if start_col in cols:
-                lo, hi = _norm_time(from_time), _norm_time(to_time)
-                if end_col:  # bản ghi có khoảng hiệu lực: lấy phần giao với cửa sổ
-                    if hi:
-                        where.append(f"{start_col} <= :to_time")
-                    if lo:
-                        where.append(f"({end_col} IS NULL OR {end_col} >= :from_time)")
-                else:
-                    if hi:
-                        where.append(f"{start_col} <= :to_time")
-                    if lo:
-                        where.append(f"{start_col} >= :from_time")
-                params.update({k: v for k, v in (("from_time", lo), ("to_time", hi)) if v})
-            order = f" ORDER BY {start_col}" if start_col in cols else ""
-            sql = f"SELECT * FROM {target.table}{' WHERE ' + ' AND '.join(where) if where else ''}{order} LIMIT 10"
+            if order_id and "order_id" in cols:
+                where.append("(order_id = :order_id OR order_id IS NULL)")
+                params["order_id"] = order_id
+
+            time_where, time_params, order = _build_time_filter(target.table, cols, from_time, to_time)
+            where.extend(time_where)
+            params.update(time_params)
+            limit = _TABLE_LIMITS.get(target.table, _DEFAULT_TABLE_LIMIT)
+            sql = f"SELECT * FROM {target.table}{' WHERE ' + ' AND '.join(where) if where else ''}{order} LIMIT {limit}"
         except Exception as exc:
             rows = exc
         else:
@@ -494,7 +808,31 @@ def execute_scan_rule(
             )
             return
 
-        for row in rows:
+        implied_by_idx: dict[int, float] = {}
+        gps_segments: list[str] = []
+        gps_kmhs: list[float] = []
+        if target.table == "driver_gps_ping" and len(rows) > 1:
+            implied_by_idx, gps_segments, gps_kmhs = _compute_gps_segment_speeds(rows)
+
+        if target.table == "map_context":
+            emit_items: list[tuple[int, Mapping[str, Any], dict[str, Any] | None]] = [
+                (idx, row, {"validity_status": status})
+                for idx, (row, status) in enumerate(_filter_map_context_rows(rows, lo_dt, lo_norm, hi_norm))
+            ]
+        elif target.table == "driver_gps_ping":
+            keep_indices = _select_key_gps_indices(rows, trip_id)
+            emit_items = [
+                (
+                    idx,
+                    rows[idx],
+                    {"implied_segment_kmh": implied_by_idx[idx]} if idx in implied_by_idx else None,
+                )
+                for idx in keep_indices
+            ]
+        else:
+            emit_items = [(idx, row, None) for idx, row in enumerate(rows)]
+
+        for _, row, extra in emit_items:
             results.append(
                 ScanResult(
                     reason_code=rule.reason_code,
@@ -505,14 +843,33 @@ def execute_scan_rule(
                     query_window=query_window,
                     data_status="FOUND",
                     # Toàn bộ cột có giá trị của dòng: judge/chuyên viên cần đọc nội dung, không chỉ biết "có bản ghi".
-                    evidence_value={
-                        k: (v.isoformat() if isinstance(v, datetime) else v)
-                        for k, v in dict(row).items()
-                        if v is not None and k != "id"
-                    },
+                    evidence_value=_row_to_evidence(row, extra),
                     note=f"Tìm thấy {target.table} ({target.field}={driver_ref})",
                 )
             )
+
+        if gps_segments:
+            results.append(
+                ScanResult(
+                    reason_code=rule.reason_code,
+                    table=target.table,
+                    field=target.field,
+                    record_id="gps_implied_speed_summary",
+                    source_table=target.table,
+                    query_window=query_window,
+                    data_status="FOUND",
+                    evidence_value={
+                        "segment_count": len(gps_segments),
+                        "min_implied_kmh": min(gps_kmhs),
+                        "max_implied_kmh": max(gps_kmhs),
+                        "segments": gps_segments[:12],
+                    },
+                    note="Tổng hợp tốc độ Haversine ước tính giữa các ping GPS có timestamp khác nhau",
+                )
+            )
+
+        if target.table == "trip_media":
+            results.extend(_fetch_similar_trip_media(sess, rows, rule, target, query_window))
 
     own_session = session is None
     if own_session:
@@ -552,7 +909,9 @@ __all__ = [
     "get_scan_plan",
     "execute_scan_rule",
     "rule_for_violation",
-    "VIOLATION_CATALOG",
+    "seed_violation_catalog",
+    "load_violation_catalog",
+    "violation_entry",
     "RULE_APP_SYSTEM_ERROR",
     "RULE_CUSTOMER_REQUEST",
     "RULE_DEVICE_ISSUE",

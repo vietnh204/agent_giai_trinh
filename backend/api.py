@@ -73,6 +73,7 @@ from backend.db.repository import CaseRepository
 from backend.db import ticket_service, workflow
 from backend.db.data_importer import import_synthetic_data
 from backend.judge import build_judge_adapter, suggestion_to_assessment
+from backend.judge.scan_registry import load_violation_catalog, seed_violation_catalog
 from backend.loaders import CaseAssembler
 from backend.loaders.common import DATA_DIR, read_jsonl
 from backend.ocr import build_adapter
@@ -294,6 +295,7 @@ def _startup() -> None:
     init_db()
     _seed_cases()
     _seed_users()
+    seed_violation_catalog()  # danh mục loại vi phạm: nạp từ JSON nếu DB chưa có (idempotent)
     try:  # fills explanations / evidence / tickets from the fixture files (idempotent)
         import_synthetic_data(str(_resolve_data_dir()))
     except Exception as exc:
@@ -1268,13 +1270,10 @@ async def submit_case_appeal(
     }
 
 
-_VIOLATION_CATALOG = json.loads((ROOT / "backend" / "violation_catalog.json").read_text(encoding="utf-8"))
-
-
 @app.get("/api/violation-catalog")
 async def violation_catalog(user: UserORM = Depends(current_user)) -> dict[str, Any]:
     """20 loại vi phạm và các lý do giải trình tương ứng (sinh từ 20_case_vi_pham_ly_do_bang_can_quet.md)."""
-    return _VIOLATION_CATALOG
+    return load_violation_catalog()
 
 
 class TestCaseSpec(BaseModel):
