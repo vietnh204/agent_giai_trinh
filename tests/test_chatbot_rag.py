@@ -168,6 +168,34 @@ async def test_guardrail_allows_greetings(offline_settings: Settings) -> None:
         assert "Chào bạn. Tôi là Manucian AI chuyên trách hỗ trợ giải trình cờ vi phạm và giải đáp chính sách, quy chế chuyến đi dành cho đối tác tài xế." in res.answer
 
 
+def test_is_acknowledgement_matches_only_bare_reactions() -> None:
+    from backend.chatbot_rag.pipeline import is_acknowledgement
+
+    for msg in ["thế à", "Thế à?", "ok", "vậy hả?", "ừ", "hiểu rồi ạ"]:
+        assert is_acknowledgement(msg), msg
+    # Có nội dung nghiệp vụ phía sau thì là câu hỏi thật, không được bypass
+    for msg in ["thế à bao lâu phải gửi giải trình", "", "à", "cho hỏi quy định chia ca"]:
+        assert not is_acknowledgement(msg), msg
+
+
+@pytest.mark.asyncio
+async def test_acknowledgement_skips_retrieval(offline_settings: Settings) -> None:
+    """'thế à' là phản hồi xác nhận: trả lời ngắn, không retrieval, không trích điều khoản."""
+    from backend.chatbot_rag.pipeline import ACK_REPLY
+
+    pipeline = ChatbotRAGPipeline(settings=offline_settings)
+
+    async def _no_retrieval(**_: object) -> list:
+        raise AssertionError("retrieval must not run for acknowledgements")
+
+    pipeline.retriever.retrieve_candidates = _no_retrieval  # type: ignore[method-assign]
+
+    res = await pipeline.answer_query(ChatbotQueryRequest(message="thế à"))
+    assert res.answer == ACK_REPLY
+    assert res.citations == []
+    assert res.has_grounding is False
+
+
 @pytest.mark.asyncio
 async def test_query_decomposition_atomic_query(offline_settings: Settings) -> None:
     """Test that atomic single-intent query is preserved without unnecessary split."""

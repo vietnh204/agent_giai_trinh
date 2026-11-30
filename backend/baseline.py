@@ -253,7 +253,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     conflicts = []
 
     if not policies:
-        missing.append("No applicable approved DEMO policy.")
+        missing.append("Không có chính sách DEMO đã duyệt nào áp dụng được.")
 
     FLAG_TO_EVENT_TYPE = {
         "hư hỏng xe": "VEHICLE_BREAKDOWN_CONFIRMED",
@@ -307,7 +307,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     if retrieved_clauses:
         rag_supporting, rag_contradicting, rag_clause_refs = _retrieved_clauses_support_case(retrieved_clauses, case)
 
-    depot_events = [e for e in case["events"] if e.get("source_ref", "").startswith("depot:")]
+    depot_events = [e for e in case["events"] if (e.get("source_ref") or "").startswith("depot:")]
     depots = case.get("depots", {})
     depot_contradicted = False
     depot_confirmed_any = False
@@ -317,7 +317,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
             depot_id = e["source_ref"].split(":", 1)[1]
             depot_claims_by_id.setdefault(depot_id, []).append(e)
             if depot_id not in depots:
-                missing.append(f"Depot reference {depot_id} not found in depot registry.")
+                missing.append(f"Không tìm thấy mã xưởng {depot_id} trong danh mục xưởng.")
         for depot_id, events_at_depot in depot_claims_by_id.items():
             claimed = [e for e in events_at_depot
                        if e["type"] == "DEPOT_VISIT_CLAIMED"
@@ -381,7 +381,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     elif supporting and contradicting:
         # Conflicting verified sources → abstain (human adjudication required).
         label = "INSUFFICIENT_EVIDENCE"
-        missing.append("Conflicting verified sources require human adjudication.")
+        missing.append("Các nguồn đã xác minh mâu thuẫn nhau; cần chuyên viên quyết định.")
     elif contradicting:
         # Any system-verified contradiction → CONTRADICTED
         label = "CONTRADICTED"
@@ -421,7 +421,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
         # RAG supports AND system event supports → SUPPORTED
         label = "SUPPORTED"
     else:
-        missing.append("Independent verified evidence of the requested destination change.")
+        missing.append("Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.")
 
     facts = []
     notes = []  # diễn giải, không phải dữ liệu: UI hiển thị tách khỏi facts
@@ -455,9 +455,9 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
                         if e["type"] == "DEPOT_VISIT_NOT_DETECTED"
                         and e["verification"] == "SYSTEM_VERIFIED"]
         if claimed and not not_detected and not confirmed_depot:
-            missing.append(f"Driver-claimed depot visit at {depot_id} lacks independent system verification.")
+            missing.append(f"Tài xế khai đã ghé xưởng {depot_id} nhưng chưa có xác minh độc lập từ hệ thống.")
     if not case["gps_points"]:
-        missing.append("GPS data is unavailable; absence is not proof of misconduct.")
+        missing.append("Không có dữ liệu GPS; thiếu GPS không phải bằng chứng vi phạm.")
 
     return {
         "case_id": case_id,

@@ -1,0 +1,7 @@
+{
+  "contradicted": [],
+  "supported": [
+    "CUSTOMER_DATA_ABUSE: via_masked=0 chỉ là cờ vi phạm, không bác bỏ nếu DB khớp."
+  ],
+  "insufficient": []
+}

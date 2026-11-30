@@ -93,20 +93,20 @@ class Settings(BaseSettings):
     # Inference parameters
     nim_temperature: float = Field(default=0.2)
     nim_top_p: float = Field(default=0.95)
-    nim_max_tokens: int = Field(default=4096)
+    nim_max_tokens: int = Field(default=8192)
     nim_reasoning_budget: int = Field(default=16384)
     nim_enable_thinking: bool = Field(default=True)
 
     # ── LLM Provider & DeepSeek API ─────────────────────────────────────
     llm_provider: str = Field(
-        default="deepseek",
+        default="nvidia",
         description="deepseek | nvidia (tự động chuyển sang NVIDIA NIM nếu DeepSeek không có hoặc lỗi)",
     )
     deepseek_api_key: str = Field(default="", description="DeepSeek API Key")
     deepseek_base_url: str = Field(default="https://api.deepseek.com", description="DeepSeek API Base URL")
     deepseek_model: str = Field(default="deepseek-chat", description="deepseek-chat | deepseek-reasoner")
-    judge_provider: str = Field(default="nvidia", description="Model của agent judge: nvidia (NIM VLM) | deepseek")
-    judge_deepseek_model: str = Field(default="deepseek-chat", description="Model DeepSeek khi JUDGE_PROVIDER=deepseek")
+    judge_provider: str = Field(default="deepseek", description="Model của agent judge: deepseek | nvidia (NIM VLM, nemotron)")
+    judge_deepseek_model: str = Field(default="deepseek-reasoner", description="Model DeepSeek khi JUDGE_PROVIDER=deepseek")
     llm_fallback_status_codes: list[int] = Field(
         default=[429, 408, 500, 502, 503, 504, 400, 401, 403, 404],
         description="Danh sách mã HTTP (bao gồm 429 Rate Limit) kích hoạt fallback sang NIM ngay lập tức",

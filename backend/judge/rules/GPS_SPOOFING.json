@@ -1,0 +1,7 @@
+{
+  "contradicted": [
+    "max_implied_kmh > 150 km/h (vd >1000 km/h trong 10s, provider=GPS) không có TUNNEL/GPS_QUALITY_ZONE hiệu lực trong map_context (kể cả mock_location=0)."
+  ],
+  "supported": [],
+  "insufficient": []
+}

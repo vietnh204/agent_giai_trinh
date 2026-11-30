@@ -173,6 +173,15 @@ class AnalysisResultORM(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class ViolationCatalogORM(Base):
+    """Một loại vi phạm trong danh mục (lý do giải trình + bảng cần quét). Seed từ violation_catalog.json lần đầu."""
+
+    __tablename__ = "violation_catalog"
+
+    violation_type: Mapped[str] = mapped_column(String(64), primary_key=True)
+    entry_json: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class ReviewORM(Base):
     __tablename__ = "reviews"
     __row_class__ = ReviewsRow

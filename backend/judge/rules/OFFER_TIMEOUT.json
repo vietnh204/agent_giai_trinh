@@ -1,0 +1,7 @@
+{
+  "contradicted": [],
+  "supported": [
+    "OFFER_TIMEOUT: speed ~55 km/h lúc offer hoặc PUSH_NOT_DELIVERED/FCM_UNAVAILABLE/notification_permission=DENIED — không bác bỏ vì offer khác được ACCEPT hay lệch chi tiết phụ."
+  ],
+  "insufficient": []
+}

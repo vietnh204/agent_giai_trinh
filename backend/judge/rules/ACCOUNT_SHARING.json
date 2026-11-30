@@ -1,0 +1,7 @@
+{
+  "contradicted": [],
+  "supported": [],
+  "insufficient": [
+    "ACCOUNT_SHARING.2: có LOW_LIGHT + liveness cao nhưng face_match_score ~0.31 và không đăng nhập thành phố khác."
+  ]
+}

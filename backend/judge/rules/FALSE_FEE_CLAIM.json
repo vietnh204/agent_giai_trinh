@@ -1,0 +1,9 @@
+{
+  "contradicted": [
+    "Ảnh tái sử dụng: hash hoặc perceptual hash trùng ảnh cũ, hoặc metadata/thời điểm tải không khớp đúng chuyến."
+  ],
+  "supported": [],
+  "insufficient": [
+    "Tỷ lệ khiếu nại cao không tự chứng minh gian dối; cơ sở ngoài hệ thống không xác minh được thì cần xác minh thủ công."
+  ]
+}

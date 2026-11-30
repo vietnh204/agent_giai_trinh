@@ -21,6 +21,7 @@ sys.modules[_stub.__name__] = _stub
 from langchain_openai import ChatOpenAI  # noqa: E402
 from ragas import EvaluationDataset, evaluate  # noqa: E402
 from ragas.llms import LangchainLLMWrapper  # noqa: E402
+from ragas.run_config import RunConfig  # noqa: E402
 from ragas.metrics import (  # noqa: E402
     Faithfulness,
     LLMContextPrecisionWithoutReference,
@@ -69,6 +70,8 @@ async def collect(rows: list[dict], pipeline: ChatbotRAGPipeline) -> list[dict]:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--limit", type=int, default=20)
+    ap.add_argument("--offset", type=int, default=0)
+    ap.add_argument("--samples", default="", help="Bỏ qua bước thu thập, chấm lại từ file samples đã lưu")
     ap.add_argument("--out", default="data/ragas_report.json")
     args = ap.parse_args()
 
@@ -77,9 +80,14 @@ def main() -> None:
         sys.exit("Cần DEEPSEEK_API_KEY trong .env để làm judge cho RAGAS.")
 
     rows = [json.loads(line) for line in QUERIES.read_text(encoding="utf-8").splitlines() if line.strip()]
-    rows = [r for r in rows if r["type"] in ("single", "compound")][: args.limit]
+    rows = [r for r in rows if r["type"] in ("single", "compound")][args.offset : args.offset + args.limit]
 
-    samples = asyncio.run(collect(rows, ChatbotRAGPipeline(settings=s)))
+    if args.samples:
+        samples = json.loads(Path(args.samples).read_text(encoding="utf-8"))
+    else:
+        samples = asyncio.run(collect(rows, ChatbotRAGPipeline(settings=s)))
+        # Lưu trước khi chấm: nếu bước RAGAS treo hoặc lỗi thì không phải thu thập lại
+        Path(args.out + ".samples.json").write_text(json.dumps(samples, ensure_ascii=False, indent=2), encoding="utf-8")
     # câu bị từ chối/không có context thì RAGAS không chấm được
     scored = [x for x in samples if x["retrieved_contexts"]]
     hit = sum(x["_hit"] for x in samples) / max(len(samples), 1)  # retrieval hit-rate, không cần LLM
@@ -87,11 +95,13 @@ def main() -> None:
 
     judge = LangchainLLMWrapper(ChatOpenAI(
         model=s.deepseek_model, api_key=s.deepseek_api_key, base_url=s.deepseek_base_url, temperature=0,
+        timeout=60, max_retries=2,  # shortcut: lệnh gọi judge không có timeout nên có thể treo vô hạn; tăng nếu judge chậm
     ))
     result = evaluate(
         EvaluationDataset.from_list(scored),
         metrics=[Faithfulness(), LLMContextPrecisionWithoutReference(), LLMContextRecall()],
         llm=judge,
+        run_config=RunConfig(timeout=120, max_retries=2),
     )
     df = result.to_pandas()
     summary = {k: float(v) for k, v in df.select_dtypes("number").mean().items()}

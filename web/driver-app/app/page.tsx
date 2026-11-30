@@ -13,6 +13,7 @@ import SuccessModal from "@/components/SuccessModal";
 import FloatingChatbot from "@/components/FloatingChatbot";
 import LoginView from "@/components/LoginView";
 import ReviewerApp from "@/components/ReviewerApp";
+import { getHostContext, hasNativeBridge, notifySubmissionCompleted } from "@/lib/bridge";
 import type { Overview, SessionUser } from "@/lib/types";
 
 export default function Home() {
@@ -46,6 +47,16 @@ export default function Home() {
   useEffect(() => {
     if (user?.role === "DRIVER") loadOverview();
   }, [user, loadOverview]);
+
+  useEffect(() => {
+    if (!user || user.role !== "DRIVER" || !hasNativeBridge()) return;
+    getHostContext().then((ctx) => {
+      if (ctx?.case_id) {
+        setSelectedCaseId(ctx.case_id);
+        setActiveTab("danh-sach-vi-pham");
+      }
+    });
+  }, [user]);
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -81,6 +92,9 @@ export default function Home() {
     setReceiptId(explanationId);
     setAppealModalOpen(false);
     setSuccessModalOpen(true);
+    if (selectedCaseId && explanationId) {
+      void notifySubmissionCompleted(selectedCaseId, explanationId, 1);
+    }
     loadOverview();
   };
 

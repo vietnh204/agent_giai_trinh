@@ -1,0 +1,9 @@
+{
+  "contradicted": [],
+  "supported": [
+    "DELIVERY_FALSE_CONFIRM.4: MISSING_ITEM + merchant_complaint_logged=1 dù support_case trống."
+  ],
+  "insufficient": [
+    "Tín hiệu hai chiều: có SYNC_409 cùng giờ nhưng giao lệch xa/NOT_VERIFIED."
+  ]
+}

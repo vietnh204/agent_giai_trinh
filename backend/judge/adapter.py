@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import random
 import re
 import time
 from collections import Counter
@@ -23,7 +24,7 @@ from typing import Any
 
 from backend.config import get_settings
 from backend.db import session_scope
-from backend.db.models import CaseORM, EvidenceOcrORM, EvidenceORM, ExplanationORM
+from backend.db.models import CaseORM, EvidenceOcrORM, EvidenceORM, ExplanationORM, TripsORM
 from backend.loaders import CaseAssembler
 from backend.loaders.db_loaders import DBEventLoader
 from backend.ocr import OCRResult
@@ -43,13 +44,14 @@ from schemas.judge import (
     JudgeUnverifiedClaim,
 )
 
+from backend.judge.rule_base import rules_text
 from backend.judge.scan_registry import (
     SCAN_REGISTRY,
-    VIOLATION_CATALOG,
     ScanResult,
     execute_scan_rule,
     get_scan_plan,
     rule_for_violation,
+    violation_entry,
 )
 
 logger = logging.getLogger(__name__)
@@ -61,52 +63,59 @@ logger = logging.getLogger(__name__)
 #   * Few-shot examples: concrete cases for each decision boundary.
 #   * Non-repeating, unambiguous rules: Rule #4 is an explicit exception to Rule #1.
 #   * Single output section: output rules stated once, not repeated.
-_JUDGE_SYSTEM_PROMPT = """Bạn là chuyên viên thẩm định giải trình tài xế. Bạn chỉ ĐỀ XUẤT cho chuyên viên người duyệt, không quyết định cuối cùng.
-Bạn đánh giá LỜI GIẢI TRÌNH của tài xế (dữ liệu hệ thống ủng hộ, bác bỏ hay chưa đủ để kết luận), KHÔNG đánh giá tài xế có vi phạm hay không.
+_JUDGE_SYSTEM_PROMPT = """Bạn là chuyên viên thẩm định giải trình tài xế (chỉ ĐỀ XUẤT, không quyết định cuối).
+Đánh giá tính ĐÚNG/SAI thực tế của LỜI GIẢI TRÌNH theo DB (SUPPORTED | CONTRADICTED | INSUFFICIENT_EVIDENCE), KHÔNG kết luận CONTRADICTED chỉ vì vi phạm chính sách/quy trình.
 
-ĐẦU VÀO: lời giải trình; lý do gắn cờ (giả định của hệ thống, chưa chứng thực); loại vi phạm kèm danh sách lý do giải trình chuẩn và bảng cần đối chiếu cho từng lý do; dữ liệu quét từ các bảng DB; sự kiện hệ thống; OCR ảnh bằng chứng; điều khoản chính sách; điểm trả kế hoạch/thực tế.
+CHỐNG ẢO GIÁC:
+- Chỉ dùng dữ kiện có trong các khối dữ liệu của tin nhắn (bảng [FOUND], SYSTEM EVENTS, OCR, điểm trả, thời điểm vụ việc). Không suy đoán bản ghi, giá trị hay quy tắc không được cung cấp.
+- Kết luận phải dựa trên khối "QUY TẮC ÁP DỤNG": mỗi quy tắc có mã (vd OFFLINE_MOVEMENT:C1). Ghi mã quy tắc đã áp dụng cùng bản ghi cụ thể (bảng:id) vào "draft_reasoning".
+- Không có quy tắc nào khớp rõ ràng, hoặc thiếu bằng chứng hệ thống độc lập → INSUFFICIENT_EVIDENCE. Không tự tạo quy tắc mới.
 
-SUY LUẬN TỪNG BƯỚC (ghi vào draft_reasoning TRƯỚC khi chọn kết luận):
-1. Xác định lời giải trình ứng với lý do chuẩn nào (id) và CHI TIẾT CỐT LÕI tài xế khẳng định: ai, làm gì, lúc nào, ở đâu, vì sao.
-2. Đối chiếu chi tiết cốt lõi với dữ liệu quét ở các bảng của lý do đó. Soát kỹ:
-   - thứ tự thời gian: tin nhắn/phiếu/lệnh có TRƯỚC hay SAU sự kiện bị gắn cờ; bản ghi tạo bù sau sự kiện;
-   - hiệu lực: valid_from/valid_to, temporary_approval_from/to, hạn kiểm định so với thời điểm chuyến;
-   - nguồn: actor, sender_role, status_source, verification (SYSTEM hay DRIVER);
-   - con số: pin, tốc độ, accuracy_m, response_time_ms, khoảng cách, số lần lặp, số tiền và chiều dòng tiền;
-   - cờ hệ thống: is_mock_flag, automation/trợ năng, thiết bị/thanh toán dùng chung;
-   - hệ quả tất yếu: nếu lời khai đúng thì dữ liệu hệ thống phải trông thế nào (thời lượng, tốc độ, vị trí, mạng/thiết bị, ai thao tác, ai gửi tin, có offer hay không)? Dữ liệu trái với hệ quả đó là mâu thuẫn trực tiếp, kể cả khi tài xế không nêu con số.
-3. Kết luận theo định nghĩa:
-   - SUPPORTED: dữ liệu hệ thống khớp chi tiết cốt lõi về loại sự việc, thời điểm và bối cảnh, và không có dữ liệu hệ thống nào bác bỏ. Không đòi bằng chứng tuyệt đối (tọa độ chính xác, xác nhận của bên thứ ba, hóa đơn): bản ghi hệ thống đúng loại, đúng khung giờ, đúng nguồn là đủ.
-   - CONTRADICTED: có ít nhất một bản ghi hệ thống mâu thuẫn trực tiếp với chi tiết cốt lõi. Đã có mâu thuẫn như vậy thì chọn CONTRADICTED, KHÔNG hạ xuống INSUFFICIENT_EVIDENCE vì còn thiếu dữ liệu phụ hay vì một phần khác của lời khai đúng. Ví dụ: tin nhắn do chính tài xế gửi chứ không phải khách; phiếu sửa tạo sau sự kiện; lệnh cấm/phê duyệt đã hết hiệu lực trước chuyến trong khi tài xế viện dẫn nó; pin còn cao khi khai hết pin; offer đã hiển thị mà không phản hồi khi khai không có offer; xe đứng yên khi khai đang chạy; tiền quay lại tài khoản liên quan; cờ mock/automation bật; thời gian phản hồi quá ngắn và đều; trạng thái OFFLINE do tài xế tự bật khi khai lỗi app; thời lượng/tốc độ/vị trí thực tế khác hẳn lời khai; khai mạng yếu hay thiết bị lỗi nhưng nhật ký cho thấy mạng và thiết bị bình thường.
-   - INSUFFICIENT_EVIDENCE: không có bản ghi hệ thống nào xác nhận hay bác bỏ chi tiết cốt lõi, cụ thể: chỉ có lời khai hoặc dữ liệu do tài xế tự khai/tự báo (DRIVER_ASSERTED, status_source=DRIVER, báo cáo của tài xế); chỉ có ảnh/OCR do tài xế nộp; chỉ có tín hiệu rủi ro chung (quen biết, chuyến lặp, khu vực, sai số GPS) không nói trực tiếp về chi tiết cốt lõi; thiếu bảng/bản ghi then chốt để kiểm chứng; hoặc dữ liệu hai chiều không phân định được.
+THỨ TỰ QUYẾT ĐỊNH (viết vào "draft_reasoning" TRƯỚC khi chọn "suggested_outcome", súc tích, đi thẳng vào bằng chứng):
+1. Đối chiếu NGUYÊN NHÂN CỐT LÕI của lời giải trình với TOÀN BỘ bảng [FOUND], SYSTEM EVENTS, điểm trả và THỜI ĐIỂM VỤ VIỆC.
+2. Kiểm tra quy tắc [CONTRADICTED] (mã :C) trước: khớp → CONTRADICTED, không hạ xuống INSUFFICIENT_EVIDENCE.
+3. Nếu không có mâu thuẫn, kiểm tra quy tắc [SUPPORTED] (mã :S): khớp VÀ có bằng chứng DB/hệ thống độc lập → SUPPORTED.
+4. Quy tắc [INSUFFICIENT_EVIDENCE] (mã :I) và mọi trường hợp còn lại → INSUFFICIENT_EVIDENCE.
 
-NGUYÊN TẮC:
-- Chỉ dữ liệu hệ thống (SYSTEM_VERIFIED, status_source=SYSTEM, bản ghi máy chủ, giao dịch, nhật ký app) là bằng chứng. DRIVER_ASSERTED/UNVERIFIED chỉ là lời khai.
-- Ảnh và OCR do tài xế tự nộp (hóa đơn, biên nhận, ảnh chụp màn hình) là bằng chứng do tài xế cung cấp, KHÔNG phải dữ liệu hệ thống: chỉ dùng để đối chiếu, không đủ để kết luận SUPPORTED khi không có bản ghi hệ thống tương ứng.
-- Thiếu GPS, không có ảnh, ảnh mờ hoặc OCR UNREADABLE KHÔNG phải bằng chứng gian lận và không đủ để kết luận CONTRADICTED.
-- Lý do gắn cờ là giả định của hệ thống, không dùng làm căn cứ. Việc bị gắn cờ (lệch lộ trình, hủy chuyến...) chính là điều cần giải trình, không tự bác bỏ lời giải trình. Nhưng bản ghi hệ thống thì vẫn là bằng chứng, kể cả khi nó trùng với lý do gắn cờ.
-- map_context là dữ liệu bản đồ chung, chỉ lọc theo thời gian, không gắn với chuyến: chỉ dùng bản ghi có loại/tên khu vực VÀ khung hiệu lực khớp đúng điều tài xế nêu; các bản ghi khác bỏ qua, không coi là bằng chứng.
-- Bỏ qua bản ghi không liên quan đến lý do tài xế nêu (sự kiện khác thời điểm, chuyến khác).
-- suggested_outcome phải đúng với kết luận cuối của draft_reasoning.
-- Không có danh mục lý do: đối chiếu lời giải trình với sự kiện hệ thống. Sự kiện SYSTEM_VERIFIED khớp lý do → SUPPORTED; sự kiện SYSTEM_VERIFIED bác bỏ → CONTRADICTED; không có sự kiện SYSTEM_VERIFIED liên quan → INSUFFICIENT_EVIDENCE.
-
-ĐẦU RA: MỘT đối tượng JSON thuần (không markdown), đúng thứ tự key:
-- "draft_reasoning": suy luận tiếng Việt theo bước 1-3, nêu bản ghi cụ thể (bảng, id, giá trị)
+ĐẦU RA: MỘT JSON thuần (không markdown), đúng thứ tự key:
+- "draft_reasoning": chuỗi string (KHÔNG phải list), <= 80 từ tiếng Việt nêu bản ghi cụ thể (bảng:id) và kết luận
 - "matched_reason_id": id lý do chuẩn hoặc null
 - "suggested_outcome": "SUPPORTED" | "CONTRADICTED" | "INSUFFICIENT_EVIDENCE"
 - "confidence": số 0-1
-- "facts": [{"text": "...", "source_refs": ["bảng:id"]}]
+- "facts": tối đa 6 mục chính [{"text": "...", "source_refs": ["bảng:id"]}]
 - "unverified_claims": [{"text": "...", "source_refs": [...]}]
 - "conflicts": [{"claim_ref": "...", "evidence_refs": [...], "text": "..."}]
 - "missing_information": ["..."]
-- "policy_refs": [{"policy_id": "...", "version": "...", "clause_id": "...", "source_ref": "..."}]
+- "policy_refs": tối đa 2 điều khoản [{"policy_id": "...", "version": "...", "clause_id": "...", "source_ref": "..."}]
 - "image_observations": [{"evidence_id": "...", "observation": "...", "supports_claim": true|false|null, "confidence": 0-1|null}]
 - "recommended_action": "HUMAN_REVIEW" | "REQUEST_MORE_INFORMATION"
-Mọi fact/claim/conflict PHẢI có source_refs.
-"""
+Mọi fact/claim/conflict PHẢI có source_refs."""
 
 
 _JUDGE_VOTES = 3  # số mẫu bỏ phiếu mỗi lần gọi model (một request, n mẫu)
+_NON_TABLE_TOKENS = frozenset({"created_at", "received_at", "sent", "delivered", "displayed", "policy_config"})
+_NOISY_FACT_COLS = frozenset({
+    "driver_ref", "currency", "source", "map_version", "app_version",
+    "os_version", "vehicle_color", "evidence_ref", "offer_ttl_sec",
+    "is_background", "satellite_count",
+})
+_TRUNCATE_JSON_COLS = frozenset({"alternative_routes_json", "eta_series_json", "repair_items_json"})
+_MAP_RELEVANCE_KEYWORDS = (
+    "đường", "ngập", "tắc", "thi công", "hầm", "tòa nhà", "sạc",
+    "cao ốc", "tốc độ", "khu dân cư", "bến xe", "xăng", "cấm", "phân luồng",
+)
+
+
+def _format_fact_kv(k: str, v: Any) -> str:
+    s = re.sub(r"(\d{2}:\d{2}:\d{2})\.000000\b", r"\1", str(v))
+    if k in _TRUNCATE_JSON_COLS and len(s) > 120:
+        s = s[:120] + "..."
+    return f"{k}={s}"
+
+
+def _is_parse_failed(suggestion: JudgeSuggestion) -> bool:
+    """Return True if this suggestion was produced by the non-JSON fallback parser."""
+    return bool(getattr(suggestion, "_parse_failed", False))
 
 
 def _as_refs(v: Any) -> list[str]:
@@ -138,14 +147,25 @@ class JudgeAdapter:
         self._model = self.settings.nim_model_vlm
         # JUDGE_PROVIDER=deepseek: judge gọi DeepSeek; deepseek không hỗ trợ n>1/chat_template_kwargs, và ở temperature 0 đủ ổn định nên 1 mẫu.
         self._call_kwargs: dict[str, Any] = {
-            "temperature": 0.3, "n": _JUDGE_VOTES, "extra_body": {"chat_template_kwargs": {"enable_thinking": False}},
+            "temperature": 0.1,
+            "n": 1,
+            "extra_body": {
+                "chat_template_kwargs": {"enable_thinking": True},
+                "reasoning_budget": 1024,
+            },
         }
+        self._is_deepseek = False
         if self.settings.judge_provider == "deepseek" and self.settings.deepseek_api_key:
             from openai import OpenAI
 
             self._client = OpenAI(api_key=self.settings.deepseek_api_key, base_url=self.settings.deepseek_base_url)
             self._model = self.settings.judge_deepseek_model
-            self._call_kwargs = {"temperature": 0.0}
+            self._is_deepseek = True
+            self._call_kwargs = (
+                {"temperature": 0.0}
+                if "reasoner" in self._model
+                else {"temperature": 0.0, "response_format": {"type": "json_object"}}
+            )
         elif self.settings.nvidia_api_key:
             try:
                 from openai import OpenAI
@@ -154,6 +174,7 @@ class JudgeAdapter:
                 self._client = OpenAI(
                     api_key=self.settings.nvidia_api_key,
                     base_url=f"{vlm_base_url}/v1",
+                    max_retries=6,  # NIM hay trả 429 khi nhiều case chạy song song; SDK tự lùi theo Retry-After
                 )
             except ImportError:
                 self._client = None
@@ -355,7 +376,7 @@ class JudgeAdapter:
         """
         flag_reason = getattr(request, "_flag_reason", "") or ""
         # Loại vi phạm có trong catalog → quét đúng các bảng của nó; case cũ không có loại thì đoán theo từ khóa flag_reason.
-        rule = rule_for_violation(getattr(request, "_violation_type", None)) or get_scan_plan(
+        rule = rule_for_violation(getattr(request, "_violation_type", None), getattr(request, "_reason_id", None)) or get_scan_plan(
             self._classify_reason_code(flag_reason)
         )
 
@@ -368,6 +389,7 @@ class JudgeAdapter:
             "driver_ref": getattr(request, "_driver_ref", "") or "",
             "case_id": request.case_id,
             "trip_id": getattr(request, "_trip_id", "") or "",
+            "order_id": getattr(request, "_order_id", "") or "",
             "from_time": getattr(request, "_from_time", None),
             "to_time": getattr(request, "_to_time", None),
         }
@@ -380,9 +402,13 @@ class JudgeAdapter:
             if not r.source_table:  # kết quả giữ chỗ "chưa có rule": không có nguồn nên không phải fact
                 continue
             refs = [f"{r.source_table}:{r.record_id}" if r.record_id else r.source_table]
-            if r.evidence_value:  # nội dung dòng quét được (bỏ driver_ref lặp lại), cắt gọn để không làm phình prompt
-                body = ", ".join(f"{k}={v}" for k, v in r.evidence_value.items() if k != "driver_ref")
-                fact_text = f"[{r.data_status}] {r.table}({r.record_id}): {body}"[:1000]
+            if r.evidence_value:  # giữ JudgeFact.fields nguyên vẹn; nén fact_text đưa vào prompt
+                body = ", ".join(
+                    _format_fact_kv(k, v)
+                    for k, v in r.evidence_value.items()
+                    if k not in _NOISY_FACT_COLS
+                )
+                fact_text = f"[{r.data_status}] {r.table}({r.record_id}): {body}"[:1600]
             else:
                 fact_text = f"[{r.data_status}] {r.table}.{r.field} → {r.note}"
             facts.append(JudgeFact(
@@ -398,19 +424,30 @@ class JudgeAdapter:
                 facts,
             )
 
+        # If no scanned DB evidence found, only defer to VLM when SYSTEM_VERIFIED events or contradicting OCR exist.
+        # Must run BEFORE rule.human_review_required so OTHER_UNKNOWN with zero DB/system evidence abstains cleanly.
+        has_verified_event = any(
+            (e or {}).get("verification") == "SYSTEM_VERIFIED"
+            for e in (request.system_events or [])
+        )
+        has_contradicting_ocr = self._ocr_contradicts_explanation(
+            request.ocr_results or [], request.explanation_text or ""
+        )
+        if (
+            not facts
+            or all(r.data_status in ("NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED") for r in results)
+        ) and not (has_verified_event or has_contradicting_ocr):
+            return (
+                JudgeOutcome.INSUFFICIENT_EVIDENCE,
+                "Không có bằng chứng hệ thống xác minh từ các bảng quét → INSUFFICIENT_EVIDENCE.",
+                facts,
+            )
+
         # If the rule mandates human review, never conclude here.
         if rule.human_review_required:
             return (
                 None,
                 f"Rule {reason_code} yêu cầu xem xét chuyên viên ({rule.group}).",
-                facts,
-            )
-
-        # If no evidence found at all, abstain.
-        if not facts or all(r.data_status in ("NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED") for r in results):
-            return (
-                JudgeOutcome.INSUFFICIENT_EVIDENCE,
-                "Không có bằng chứng hệ thống xác minh từ các bảng quét → INSUFFICIENT_EVIDENCE.",
                 facts,
             )
 
@@ -422,6 +459,25 @@ class JudgeAdapter:
             facts,
         )
 
+
+    def _match_reason(self, explanation: str, entry: dict[str, Any]) -> dict[str, Any] | None:
+        """Bước nhẹ: chọn lý do chuẩn khớp lời giải trình để chỉ đưa các bảng liên quan vào prompt chính (ít token, ít nhiễu)."""
+        listing = "\n".join(f"{r['id']}: {r['label']}" for r in entry["reasons"])
+        extra = self._call_kwargs.get("extra_body")
+        try:
+            resp = self._client.chat.completions.create(
+                model=self._model,
+                messages=[
+                    {"role": "system", "content": "Chọn đúng MỘT id lý do giải trình chuẩn khớp nhất với lời giải trình của tài xế. Chỉ trả về id (ví dụ ABC.1), không giải thích."},
+                    {"role": "user", "content": f"Lời giải trình: {explanation}\n\nDanh sách lý do:\n{listing}"},
+                ],
+                max_tokens=16, temperature=0.0, **({"extra_body": extra} if extra else {}),
+            )
+            m = re.search(r"[A-Z_]+\.\d+", resp.choices[0].message.content or "")
+        except Exception:  # noqa: BLE001 — không chọn được thì dùng toàn bộ dữ liệu quét
+            logger.warning("Reason matching failed for %s", entry.get("name"), exc_info=True)
+            return None
+        return next((r for r in entry["reasons"] if m and r["id"] == m.group(0)), None)
 
     def _b64_image(self, file_path: Path) -> str:
         """Encode an image file as a base64 data URL."""
@@ -456,17 +512,73 @@ class JudgeAdapter:
             return "Không có điều khoản chính sách áp dụng."
         lines = []
         for c in clauses:
-            lines.append(f"  - {c.get('clause_id', '')} ({c.get('policy_id', '')}): {c.get('text', '')[:200]}")
+            lines.append(f"  - {c.get('clause_id', '')} ({c.get('policy_id', '')}): {c.get('text', '')[:140]}")
         return "\n".join(lines)
 
     @staticmethod
-    def _format_scan_facts(facts: list[JudgeFact]) -> str:
-        return "\n".join(f"- {f.text} [{', '.join(f.source_refs)}]" for f in facts) or "(không có)"
+    def _format_scan_facts(facts: list[JudgeFact], query_text: str = "") -> str:
+        if not facts:
+            return "(không có)"
+        found_facts: list[JudgeFact] = []
+        empty_tables: list[str] = []
+        for f in facts:
+            status = f.data_status
+            if not status:
+                m = re.match(r"^\[([A-Z_]+)\]", f.text or "")
+                status = m.group(1) if m else "FOUND"
+            if status in ("NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"):
+                tbl = f.source_table or (f.source_refs[0] if f.source_refs else f.text)
+                if tbl and tbl not in empty_tables:
+                    empty_tables.append(tbl)
+            else:
+                found_facts.append(f)
+
+        map_indices = [i for i, f in enumerate(found_facts) if f.source_table == "map_context"]
+        keep_map_indices: set[int] | None = None
+        if len(map_indices) > 4:
+            q_lower = (query_text or "").lower()
+            q_words = {w for w in re.findall(r"\w+", q_lower) if len(w) >= 2}
+            matched_kws = [kw for kw in _MAP_RELEVANCE_KEYWORDS if kw in q_lower]
+
+            def _map_score(idx: int) -> tuple[int, int, int]:
+                mf = found_facts[idx]
+                fields = mf.fields or {}
+                txt_lower = (mf.text or "").lower()
+                is_active = int(
+                    fields.get("validity_status") == "ACTIVE_IN_WINDOW"
+                    or "validity_status=active_in_window" in txt_lower
+                )
+                kw_hits = sum(1 for kw in matched_kws if kw in txt_lower)
+                meta_text = f"{fields.get('area_name', '')} {fields.get('context_type', '')}".lower()
+                word_hits = len(q_words & set(re.findall(r"\w+", meta_text)))
+                return (is_active, kw_hits, word_hits)
+
+            ranked = sorted(map_indices, key=_map_score, reverse=True)
+            keep_map_indices = set(ranked[:4])
+
+        found_lines: list[str] = []
+        for i, f in enumerate(found_facts):
+            if keep_map_indices is not None and f.source_table == "map_context" and i not in keep_map_indices:
+                continue
+            found_lines.append(f"- {f.text} [{', '.join(f.source_refs)}]")
+        if empty_tables:
+            found_lines.append(f"- [NO_EVENT / KHÔNG CÓ BẢN GHI]: {', '.join(empty_tables)}")
+        return "\n".join(found_lines) or "(không có)"
 
     def _format_events(self, events: list[dict[str, Any]]) -> str:
         """Format system events, highlighting SYSTEM_VERIFIED ones."""
         if not events:
             return "Không có sự kiện hệ thống."
+        meta_keys = (
+            "actor",
+            "cancel_by",
+            "cancel_reason_code",
+            "lat",
+            "lon",
+            "pickup_lat",
+            "pickup_lon",
+            "event_created_at",
+        )
         lines = []
         for e in events:
             etype = e.get("type", "")
@@ -474,7 +586,11 @@ class JudgeAdapter:
             src = e.get("source_ref", "")
             # Mark SYSTEM_VERIFIED prominently
             marker = " [SYSTEM_VERIFIED]" if ver == "SYSTEM_VERIFIED" else f" [{ver}]"
-            lines.append(f"  - {etype}{marker} (source={src})")
+            extras = [f"{k}={e[k]}" for k in meta_keys if e.get(k) is not None and e.get(k) != ""]
+            if not e.get("event_created_at") and e.get("occurred_at"):
+                extras.append(f"occurred_at={e['occurred_at']}")
+            meta_str = f" | {', '.join(extras)}" if extras else ""
+            lines.append(f"  - {etype}{marker} (source={src}){meta_str}")
         return "\n".join(lines)
 
     def _format_dropoff(self, planned: dict[str, Any] | None, recorded: dict[str, Any] | None) -> str:
@@ -544,11 +660,38 @@ class JudgeAdapter:
                 .filter_by(case_id=case_id)
                 .all()
             )
+            trip_orm = (
+                session.query(TripsORM).filter_by(trip_id=case_orm.trip_id).first()
+                if case_orm.trip_id
+                else None
+            )
+        trip_data: dict[str, Any] = {}
+        if trip_orm is not None:
+            trip_data = {
+                "trip_id": trip_orm.trip_id,
+                "driver_ref": trip_orm.driver_ref,
+                "started_at": trip_orm.started_at.isoformat() if trip_orm.started_at else None,
+                "ended_at": trip_orm.ended_at.isoformat() if trip_orm.ended_at else None,
+                "planned_dropoff": (
+                    {"lat": trip_orm.planned_dropoff_lat, "lon": trip_orm.planned_dropoff_lon}
+                    if trip_orm.planned_dropoff_lat is not None or trip_orm.planned_dropoff_lon is not None
+                    else None
+                ),
+                "recorded_dropoff": (
+                    {"lat": trip_orm.recorded_dropoff_lat, "lon": trip_orm.recorded_dropoff_lon}
+                    if trip_orm.recorded_dropoff_lat is not None or trip_orm.recorded_dropoff_lon is not None
+                    else None
+                ),
+                "status": trip_orm.status,
+                "source_ref": trip_orm.source_ref,
+            }
         # trip_event: đa số dòng có case_id NULL (sự kiện mức chuyến), nên lọc theo trip_id thay vì case_id.
         events = DBEventLoader().load_for_case({"case_id": case_id, "trip_id": case_orm.trip_id})
         return {
             "case_id": case_orm.case_id,
             "trip_id": case_orm.trip_id,
+            "order_id": case_orm.order_id,
+            "account_id": case_orm.account_id,
             "driver_ref": case_orm.driver_ref,
             "tenant_id": case_orm.tenant_id,
             "market": case_orm.market,
@@ -564,11 +707,13 @@ class JudgeAdapter:
             "explanation_version": case_orm.explanation_version,
             "gps_availability": case_orm.gps_availability,
             "status": case_orm.status,
+            "trip": trip_data,
             "explanation": {
                 "explanation_id": explanations[0].explanation_id if explanations else "",
                 "version": explanations[0].version if explanations else 0,
                 "submitted_at": explanations[0].submitted_at.isoformat() if explanations and explanations[0].submitted_at else "",
                 "text": explanations[0].text if explanations else "",
+                "reason_code": explanations[0].reason_code if explanations else None,
                 "evidence_ids": [],
             },
             "events": events,
@@ -586,6 +731,32 @@ class JudgeAdapter:
                 for e in evidence
             ],
         }
+
+    def _create_chat_completion(self, **kwargs: Any) -> Any:
+        """Call chat.completions.create with exponential backoff on 429 and transient 502/503/504."""
+        backoffs = (10.0, 20.0, 40.0, 60.0)
+        for attempt in range(len(backoffs) + 1):
+            try:
+                return self._client.chat.completions.create(**kwargs)
+            except Exception as exc:
+                status = getattr(exc, "status_code", None)
+                if status is None:
+                    resp = getattr(exc, "response", None)
+                    status = getattr(resp, "status_code", None)
+                is_rate_limit = status == 429 or type(exc).__name__ == "RateLimitError" or "429" in str(exc)
+                is_transient_5xx = status in (502, 503, 504)
+                if attempt >= len(backoffs) or not (is_rate_limit or is_transient_5xx):
+                    raise
+                delay = backoffs[attempt] + random.uniform(0.0, 2.0)
+                logger.warning(
+                    "Judge LLM transient error (attempt %d/%d, status=%s), retrying in %.1fs: %s",
+                    attempt + 1,
+                    len(backoffs),
+                    status,
+                    delay,
+                    exc,
+                )
+                time.sleep(delay)
 
     @observe(name="judge.evaluate", as_type="span")
     def evaluate(self, request: JudgeRequest) -> JudgeResponse:
@@ -622,20 +793,26 @@ class JudgeAdapter:
             request._explanation_missing = not (case_data["explanation"]["text"] or "").strip()
             request.explanation_text = case_data.get("explanation", {}).get("text", "") or request.explanation_text
             request.system_events = case_data.get("events", []) or request.system_events
-            request.trip_planned_dropoff = case_data.get("trip", {}).get("planned_dropoff") or request.trip_planned_dropoff
-            request.trip_recorded_dropoff = case_data.get("trip", {}).get("recorded_dropoff") or request.trip_recorded_dropoff
+            trip_data = case_data.get("trip") or {}
+            request.trip_planned_dropoff = trip_data.get("planned_dropoff") or request.trip_planned_dropoff
+            request.trip_recorded_dropoff = trip_data.get("recorded_dropoff") or request.trip_recorded_dropoff
             # Context for registry-based scan (table/field to scan per reason code)
             request._driver_ref = case_data.get("driver_ref", "")
             request._trip_id = case_data.get("trip_id", "")
+            request._order_id = case_data.get("order_id") or ""
+            request._flag_reason = getattr(request, "_flag_reason", "") or case_data.get("flag_reason", "")
             # Cửa sổ quét = violation_from..violation_to; case cũ chưa có thì lùi về occurred_at..flagged_at.
+            request._occurred_at = case_data.get("occurred_at")
+            request._flagged_at = case_data.get("flagged_at")
             request._from_time = case_data.get("violation_from") or case_data.get("occurred_at")
             request._to_time = case_data.get("violation_to") or case_data.get("flagged_at")
             request._violation_type = case_data.get("violation_type", "")
+            request._reason_id = case_data.get("explanation", {}).get("reason_code") or None
 
         # Load policy clauses via RAG retriever from database
         try:
             retriever = PolicyRetriever(settings=self.settings, data_dir=self.data_dir, use_db=True)
-            retriever_result = retriever.retrieve(case_data or {}, query=request.explanation_text, top_k=5)
+            retriever_result = retriever.retrieve(case_data or {}, query=request.explanation_text, top_k=3)
             request.retrieved_clauses = [
                 {
                     "clause_id": c.clause_id,
@@ -684,8 +861,8 @@ class JudgeAdapter:
                     ],
                     conflicts=[],
                     missing_information=[
-                        "NVIDIA_API_KEY not configured; cannot run VLM judge.",
-                        "Independent verified evidence of the requested destination change.",
+                        "Chưa cấu hình NVIDIA_API_KEY; không thể chạy VLM judge.",
+                        "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
                     ],
                     policy_refs=[],
                     image_observations=[],
@@ -800,13 +977,20 @@ class JudgeAdapter:
         # ALLEGED reason (not proven fact), then supporting evidence.
         flag_reason = getattr(request, "_flag_reason", "") or ""
         violation_type = getattr(request, "_violation_type", "") or ""
-        entry = VIOLATION_CATALOG.get(violation_type)
-        reasons_section = (
-            f"{violation_type} — {entry['name']}\n"
-            + "\n".join(f"- {r['id']}: {r['label']} → đối chiếu: {', '.join(r['tables'])}" for r in entry["reasons"])
-            if entry
-            else "(không có danh mục lý do; đối chiếu với SYSTEM EVENTS)"
-        )
+        entry = violation_entry(violation_type)
+        # Không lọc cứng det_facts theo một _match_reason đơn lẻ: giữ toàn bộ dữ liệu quét để VLM đối chiếu cả bằng chứng chéo bảng.
+        scan_facts = det_facts
+        if entry:
+            reasons_section = f"{violation_type} — {entry['name']}\n" + "\n".join(
+                f"- {r['id']}: {r['label']} → đối chiếu: {', '.join(t for t in r['tables'] if t not in _NON_TABLE_TOKENS) or '(không có)'}"
+                for r in entry["reasons"]
+            )
+        else:
+            reasons_section = "(không có danh mục lý do; đối chiếu với SYSTEM EVENTS)"
+        occurred_at = getattr(request, "_occurred_at", None) or "(không có)"
+        from_time = getattr(request, "_from_time", None) or "(không có)"
+        to_time = getattr(request, "_to_time", None) or "(không có)"
+        flagged_at = getattr(request, "_flagged_at", None) or "(không có)"
         content_parts = [
             {
                 "type": "text",
@@ -815,10 +999,14 @@ class JudgeAdapter:
                     f"{request.explanation_text}\n\n"
                     "=== LÝ DO GẮN CỜ (giả định của hệ thống, chưa chứng thực) ===\n"
                     f"{flag_reason or '(không có)'}\n\n"
+                    "=== THỜI ĐIỂM VỤ VIỆC / CHUYẾN ===\n"
+                    f"occurred_at={occurred_at} | violation_from={from_time} | violation_to={to_time} | flagged_at={flagged_at}\n\n"
                     "=== LOẠI VI PHẠM VÀ LÝ DO GIẢI TRÌNH CHUẨN ===\n"
                     f"{reasons_section}\n\n"
+                    "=== QUY TẮC ÁP DỤNG (rule base) ===\n"
+                    f"{rules_text(violation_type)}\n\n"
                     "=== DỮ LIỆU QUÉT TỪ DB (dữ liệu hệ thống, chưa kết luận) ===\n"
-                    f"{self._format_scan_facts(det_facts)}\n\n"
+                    f"{self._format_scan_facts(scan_facts, query_text=f'{request.explanation_text} {flag_reason}')}\n\n"
                     "=== SYSTEM EVENTS ===\n"
                     f"{self._format_events(request.system_events)}\n\n"
                     "=== OCR ẢNH BẰNG CHỨNG ===\n"
@@ -832,8 +1020,20 @@ class JudgeAdapter:
         ]
 
         vlm_t0 = time.time()
+        is_deepseek = getattr(self, "_is_deepseek", False) or (
+            self.settings.judge_provider == "deepseek" and "deepseek" in (self._model or "").lower()
+        )
+        if "reasoner" in self._model:
+            vlm_max_tokens = 6144 if is_deepseek else 16000
+            retry_max_tokens = 8192 if is_deepseek else 16000
+        elif is_deepseek:
+            vlm_max_tokens = 1536
+            retry_max_tokens = 2048
+        else:
+            vlm_max_tokens = max(self.settings.nim_max_tokens, 10240)
+            retry_max_tokens = max(self.settings.nim_max_tokens, 12288)
         try:
-            response = self._client.chat.completions.create(
+            response = self._create_chat_completion(
                 model=self._model,
                 messages=[
                     {
@@ -845,14 +1045,42 @@ class JudgeAdapter:
                         "content": content_parts,
                     },
                 ],
-                max_tokens=16000 if "reasoner" in self._model else self.settings.nim_max_tokens,
-                **self._call_kwargs,  # NIM: n=3 cần temperature > 0
+                max_tokens=vlm_max_tokens,
+                **self._call_kwargs,  # NIM: n=1 + enable_thinking=True
             )
 
-            # Một mẫu đơn lẻ đổi kết luận giữa các lần chạy (~1/3 case): lấy đa số của nhiều mẫu trong cùng một request.
-            text, suggestion = self._majority_vote(
-                [(c.message.content or "", self._parse_vlm_response(c.message.content or "", request)) for c in response.choices]
-            )
+            # Một mẫu đơn lẻ đổi kết luận giữa các lần chạy: lấy đa số nếu n>1, hoặc giữ 1 mẫu có thinking.
+            parsed_samples = [
+                (c.message.content or "", self._parse_vlm_response(c.message.content or "", request))
+                for c in response.choices
+            ]
+            if not any(not _is_parse_failed(s) for _, s in parsed_samples):
+                retry_kwargs = dict(self._call_kwargs)
+                retry_kwargs["n"] = 1
+                retry_kwargs["temperature"] = 0.0
+                retry_response = self._create_chat_completion(
+                    model=self._model,
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": _JUDGE_SYSTEM_PROMPT,
+                        },
+                        {
+                            "role": "user",
+                            "content": content_parts,
+                        },
+                    ],
+                    max_tokens=retry_max_tokens,
+                    **retry_kwargs,
+                )
+                retry_samples = [
+                    (c.message.content or "", self._parse_vlm_response(c.message.content or "", request))
+                    for c in retry_response.choices
+                ]
+                if any(not _is_parse_failed(s) for _, s in retry_samples):
+                    parsed_samples = retry_samples
+
+            text, suggestion = self._majority_vote(parsed_samples)
             suggestion.facts = list(det_facts) + list(suggestion.facts)
 
             vlm_duration_ms = (time.time() - vlm_t0) * 1000
@@ -908,8 +1136,8 @@ class JudgeAdapter:
                     ],
                     conflicts=[],
                     missing_information=[
-                        f"Judge VLM error: {str(exc)}",
-                        "Independent verified evidence of the requested destination change.",
+                        f"Lỗi VLM judge: {str(exc)}",
+                        "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
                     ],
                     policy_refs=[],
                     image_observations=[],
@@ -926,14 +1154,16 @@ class JudgeAdapter:
 
     @staticmethod
     def _majority_vote(samples: list[tuple[str, JudgeSuggestion]]) -> tuple[str, JudgeSuggestion]:
-        """Kết luận đa số giữa các mẫu; không có đa số thì INSUFFICIENT_EVIDENCE (thận trọng)."""
-        votes = Counter(s.suggested_outcome for _, s in samples)
+        """Kết luận đa số giữa các mẫu hợp lệ; loại bỏ mẫu lỗi phân tích JSON nếu còn ít nhất 1 mẫu hợp lệ."""
+        valid_samples = [(t, s) for t, s in samples if not _is_parse_failed(s)]
+        pool = valid_samples if valid_samples else samples
+        votes = Counter(s.suggested_outcome for _, s in pool)
         top, count = votes.most_common(1)[0]
-        outcome = top if count * 2 > len(samples) else JudgeOutcome.INSUFFICIENT_EVIDENCE
-        for text, s in samples:  # giữ suy luận của một mẫu cùng kết luận để draft khớp nhãn
+        outcome = top if count * 2 > len(pool) else JudgeOutcome.INSUFFICIENT_EVIDENCE
+        for text, s in pool:  # giữ suy luận của một mẫu cùng kết luận để draft khớp nhãn
             if s.suggested_outcome == outcome:
                 return text, s
-        text, s = samples[0]
+        text, s = pool[0]
         note = f"Các lần đánh giá không thống nhất ({', '.join(o.value for o in votes)}) nên để INSUFFICIENT_EVIDENCE. "
         return text, s.model_copy(update={"suggested_outcome": outcome, "draft_reasoning": note + s.draft_reasoning})
 
@@ -953,10 +1183,25 @@ class JudgeAdapter:
             if not outcome:
                 logger.warning("VLM judge returned non-JSON: %s", text[:200])
                 return self._fallback_suggestion(request, text)
-            draft = re.search(r'"draft_reasoning"\s*:\s*("(?:[^"\\]|\\.)*")', text)
+            draft = re.search(r'"draft_reasoning"\s*:\s*("(?:[^"\\]|\\.)*"|\[.*?\])', text, re.DOTALL)
+            draft_text = None
+            if draft:
+                try:
+                    parsed_draft = json.loads(draft.group(1))
+                    draft_text = (
+                        "\n".join(str(x) for x in parsed_draft if x is not None)
+                        if isinstance(parsed_draft, list)
+                        else str(parsed_draft)
+                    )
+                except json.JSONDecodeError:
+                    draft_text = None
+            if not draft_text:
+                partial_draft = re.search(r'"draft_reasoning"\s*:\s*"(.*)', text, re.DOTALL)
+                if partial_draft:
+                    draft_text = partial_draft.group(1).rstrip('",} \n\r\t').replace("\\n", "\n") or None
             data = {
                 "suggested_outcome": outcome.group(1),
-                "draft_reasoning": json.loads(draft.group(1)) if draft else None,
+                "draft_reasoning": draft_text,
                 "missing_information": ["Phản hồi VLM sai định dạng ở phần chi tiết; chỉ giữ kết luận và suy luận."],
             }
 
@@ -968,49 +1213,59 @@ class JudgeAdapter:
             except ValueError:
                 outcome = JudgeOutcome.INSUFFICIENT_EVIDENCE
 
+            raw_facts = data.get("facts")
             facts = [
                 JudgeFact(
-                    text=f.get("text") or "",
+                    text=str(f.get("text") or ""),
                     source_refs=_as_refs(f.get("source_refs")),
                 )
-                for f in data.get("facts", [])
+                for f in (raw_facts if isinstance(raw_facts, list) else [])
+                if isinstance(f, dict)
             ]
 
+            raw_claims = data.get("unverified_claims")
             unverified_claims = [
                 JudgeUnverifiedClaim(
-                    text=f.get("text") or "",
+                    text=str(f.get("text") or ""),
                     source_refs=_as_refs(f.get("source_refs")),
                 )
-                for f in data.get("unverified_claims", [])
+                for f in (raw_claims if isinstance(raw_claims, list) else [])
+                if isinstance(f, dict)
             ]
 
+            raw_conflicts = data.get("conflicts")
             conflicts = [
                 JudgeConflict(
-                    claim_ref=c.get("claim_ref") or "",
-                    evidence_refs=c.get("evidence_refs") or [],
-                    text=c.get("text") or "",
+                    claim_ref=str(c.get("claim_ref") or ""),
+                    evidence_refs=_as_refs(c.get("evidence_refs")),
+                    text=str(c.get("text") or ""),
                 )
-                for c in data.get("conflicts", [])
+                for c in (raw_conflicts if isinstance(raw_conflicts, list) else [])
+                if isinstance(c, dict)
             ]
 
+            raw_policy_refs = data.get("policy_refs")
             policy_refs = [
                 JudgePolicyRef(
-                    policy_id=p.get("policy_id") or "",
-                    version=p.get("version") or "",
-                    clause_id=p.get("clause_id") or "",
-                    source_ref=p.get("source_ref") or "",
+                    policy_id=str(p.get("policy_id") or ""),
+                    version=str(p.get("version") or ""),
+                    clause_id=str(p.get("clause_id") or ""),
+                    source_ref=str(p.get("source_ref") or ""),
                 )
-                for p in data.get("policy_refs", [])
+                for p in (raw_policy_refs if isinstance(raw_policy_refs, list) else [])
+                if isinstance(p, dict)
             ]
 
+            raw_image_obs = data.get("image_observations")
             image_observations = [
                 JudgeImageObservation(
-                    evidence_id=o.get("evidence_id") or "",
-                    observation=o.get("observation") or "",
-                    supports_claim=o.get("supports_claim"),
+                    evidence_id=str(o.get("evidence_id") or ""),
+                    observation=str(o.get("observation") or ""),
+                    supports_claim=o.get("supports_claim") if isinstance(o.get("supports_claim"), bool) else None,
                     confidence=o.get("confidence"),
                 )
-                for o in data.get("image_observations", [])
+                for o in (raw_image_obs if isinstance(raw_image_obs, list) else [])
+                if isinstance(o, dict)
             ]
 
             confidence = data.get("confidence")
@@ -1020,6 +1275,21 @@ class JudgeAdapter:
                 except (TypeError, ValueError):
                     confidence = None
 
+            raw_draft = data.get("draft_reasoning")
+            if isinstance(raw_draft, list):
+                draft_reasoning = "\n".join(str(x) for x in raw_draft if x is not None).strip()
+            elif raw_draft is not None:
+                draft_reasoning = str(raw_draft).strip()
+            else:
+                draft_reasoning = ""
+            if not draft_reasoning:
+                draft_reasoning = "Không có lý do từ VLM. Chuyên viên cần xem xét thủ công."
+
+            raw_action = data.get("recommended_action")
+            if isinstance(raw_action, list):
+                raw_action = raw_action[0] if raw_action else None
+            recommended_action = str(raw_action) if raw_action else "HUMAN_REVIEW"
+
             return JudgeSuggestion(
                 case_id=request.case_id,
                 case_version=request.case_version,
@@ -1028,13 +1298,11 @@ class JudgeAdapter:
                 facts=facts,
                 unverified_claims=unverified_claims,
                 conflicts=conflicts,
-                missing_information=data.get("missing_information", []),
+                missing_information=_as_refs(data.get("missing_information")),
                 policy_refs=policy_refs,
                 image_observations=image_observations,
-                draft_reasoning=data.get("draft_reasoning") or (
-                    "Không có lý do từ VLM. Chuyên viên cần xem xét thủ công."
-                ),
-                recommended_action=data.get("recommended_action") or "HUMAN_REVIEW",
+                draft_reasoning=draft_reasoning,
+                recommended_action=recommended_action,
                 human_approval_required=True,
                 mode="SYNTHETIC_HYBRID_JUDGE",
             )
@@ -1047,7 +1315,7 @@ class JudgeAdapter:
         self, request: JudgeRequest, raw_text: str
     ) -> JudgeSuggestion:
         """Build a conservative fallback suggestion when parsing fails."""
-        return JudgeSuggestion(
+        suggestion = JudgeSuggestion(
             case_id=request.case_id,
             case_version=request.case_version,
             suggested_outcome=JudgeOutcome.INSUFFICIENT_EVIDENCE,
@@ -1061,8 +1329,8 @@ class JudgeAdapter:
             ],
             conflicts=[],
             missing_information=[
-                "VLM judge response could not be parsed.",
-                "Independent verified evidence of the requested destination change.",
+                "Không phân tích được phản hồi của VLM judge.",
+                "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
             ],
             policy_refs=[],
             image_observations=[],
@@ -1074,6 +1342,8 @@ class JudgeAdapter:
             human_approval_required=True,
             mode="SYNTHETIC_HYBRID_JUDGE",
         )
+        object.__setattr__(suggestion, "_parse_failed", True)
+        return suggestion
 
 
 def build_judge_adapter(settings=None, data_dir=None) -> JudgeAdapter:

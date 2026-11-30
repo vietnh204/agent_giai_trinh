@@ -1,0 +1,8 @@
+{
+  "contradicted": [
+    "OFFLINE_MOVEMENT.3: driver_status_log status=OFFLINE, status_source=\"DRIVER\" LUÔN bác bỏ \"app tự văng/forced logout/tự nhảy Offline\" (dù có SESSION_LOST/FORCED_LOGOUT). KHÔNG áp dụng bác bỏ này cho lời khai \"thiết bị hỏng/GPS tắt\" khi không có violation_type.",
+    "OFFLINE_MOVEMENT.4: driver_gps_ping chạy liên tục 40–50p (speed 35–45 km/h) trước depot_repair_order (ticket_created_at/check_in tạo sau sự kiện/muộn hàng giờ), hoặc submitted_by=\"DRIVER\" tạo sau sự kiện, hoặc nhận trip_offer mới sau khi hủy."
+  ],
+  "supported": [],
+  "insufficient": []
+}

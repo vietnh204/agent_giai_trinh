@@ -26,6 +26,7 @@ import json
 import math
 import os
 import sys
+import threading
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -186,6 +187,10 @@ def run_full_workflow(
         else:
             judge_adapter = build_judge_adapter(settings=settings, data_dir=data_dir)
 
+    cache_path = Path(os.environ["EVAL_OCR_CACHE"]) if os.environ.get("EVAL_OCR_CACHE") else None
+    ocr_cache: dict[str, Any] = json.loads(cache_path.read_text(encoding="utf-8")) if cache_path and cache_path.exists() else {}
+    ocr_cache_lock = threading.Lock()
+
     def _run_one(case_id: str) -> dict[str, Any]:
         case = assembler.load_case(case_id)
 
@@ -195,11 +200,22 @@ def run_full_workflow(
             file_path = Path(ev.get("file_path", ""))
             if not file_path.exists():
                 continue
+            eid = ev["evidence_id"]
+            # EVAL_OCR_CACHE=<file.json>: dùng lại kết quả OCR của lần chạy trước để khỏi gọi API lặp lại.
+            with ocr_cache_lock:
+                cached_ocr = ocr_cache.get(eid)
+            if cached_ocr is not None:
+                ocr_results.append(cached_ocr)
+                continue
             # Try parse first, fall back to fallback adapter on error
-            ocr_result: OCRResult = ocr_parse.extract(ev["evidence_id"], file_path)
+            ocr_result: OCRResult = ocr_parse.extract(eid, file_path)
             if ocr_result.status == "ERROR":
-                ocr_result = ocr_fallback.extract(ev["evidence_id"], file_path)
-            ocr_results.append(ocr_result.to_dict())
+                ocr_result = ocr_fallback.extract(eid, file_path)
+            ocr_dict = ocr_result.to_dict()
+            ocr_results.append(ocr_dict)
+            if ocr_result.status != "ERROR":
+                with ocr_cache_lock:
+                    ocr_cache[eid] = ocr_dict
 
         # STEP 3: RAG retriever with reranking
         retriever_result = retriever.retrieve(case, query=case["explanation"]["text"])
@@ -245,6 +261,8 @@ def run_full_workflow(
     # EVAL_WORKERS=N: chạy song song N case (mỗi case chờ LLM ~20 s); map giữ nguyên thứ tự case.
     with ThreadPoolExecutor(max_workers=int(os.environ.get("EVAL_WORKERS", "1"))) as pool:
         results = list(pool.map(_run_one, case_ids))
+    if cache_path:
+        cache_path.write_text(json.dumps(ocr_cache, ensure_ascii=False), encoding="utf-8")
 
     return {
         "data_dir": str(data_dir),
