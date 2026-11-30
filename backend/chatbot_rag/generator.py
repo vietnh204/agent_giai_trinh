@@ -355,10 +355,9 @@ class ChatbotGenerator:
                 f"   - Thời gian lưu kho: Tối đa 2 giờ; vượt quá phải ghi rõ lý do ([DEPOT_03] thuộc DEMO_POLICY_02, [DEPOT_06] thuộc DEMO_POLICY_21).\n"
                 f"   - Nội dung giải trình: Nêu đủ Lý do – Mốc thời gian – Địa điểm ([GUIDE_02] thuộc DEMO_POLICY_24).\n"
                 f"   - Chứng từ đính kèm: Tối đa 5 ảnh hợp lệ (ví dụ: tin nhắn khách, hóa đơn cứu hộ/sửa chữa).\n"
-                f"   - Lưu ý: Nếu thiếu chứng từ cốt lõi, hồ sơ sẽ bị yêu cầu bổ sung ([R2] thuộc DEMO_POLICY_01).\n"
                 f"   Chỉ nêu ví dụ chứng từ phù hợp loại hình chuyến đi của tài xế (chở khách: không nêu phiếu kho). Không nhắc lại trạng thái/nội dung hồ sơ nếu đã nêu ở lượt trước.\n\n"
                 f"3. Trích dẫn điều khoản: Bắt buộc theo định dạng ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY). Nếu có nhiều điều khoản cùng ý, gộp chung: ([DEPOT_01] thuộc DEMO_POLICY_02, [DEPOT_04] thuộc DEMO_POLICY_21).\n"
-                f"4. TUYỆT ĐỐI KHÔNG đưa điểm tin cậy hay thông số kỹ thuật nội bộ vào câu trả lời."
+                f"4. TUYỆT ĐỐI KHÔNG đưa điểm tin cậy hay thông số kỹ thuật nội bộ vào câu trả lời. KHÔNG viết dòng 'Lưu ý:' hay lời khuyên ngoài CONTEXT."
             )
         else:
             user_content = (
@@ -371,7 +370,6 @@ class ChatbotGenerator:
                 f"- Trình bày dạng các ý rõ ràng, dạng gạch đầu dòng ngắn: - **<Nhãn>:** <Nội dung> ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY). Chỉ nêu ví dụ chứng từ phù hợp loại chuyến đi; không lặp lại trạng thái hồ sơ đã nêu ở lượt trước.\n"
                 f"- Trích dẫn điều khoản: Bắt buộc theo định dạng ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY).\n"
                 f"- Chỉ in đậm nhãn bằng cặp dấu ** ở hai đầu (ví dụ **Nội dung giải trình:**); nội dung viết văn bản thuần, không in đậm/in nghiêng thêm.\n"
-                f"- Nếu có lưu ý quan trọng, đưa vào dòng: Lưu ý: <Nội dung> ([MÃ_ĐIỀU_KHOẢN] thuộc TÊN_POLICY).\n"
                 f"- TUYỆT ĐỐI KHÔNG đưa bất kỳ tham số kỹ thuật (score, grounded) vào câu trả lời."
             )
 

@@ -1,8 +1,8 @@
 {
   "summary": {
-    "faithfulness": 0.735211038961039,
-    "llm_context_precision_without_reference": 0.9634502923238057,
-    "context_recall": 0.725,
+    "faithfulness": 0.864978354978355,
+    "llm_context_precision_without_reference": 0.9152046782929579,
+    "context_recall": 0.7,
     "clause_hit_rate": 0.75,
     "scored": 20,
     "total": 20
@@ -15,7 +15,7 @@
         "Cờ nghi vấn chỉ tạo hồ sơ rà soát; kết luận cần có căn cứ và người có thẩm quyền duyệt.",
         "Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát."
       ],
-      "response": "- **Bản chất cờ nghi vấn:** Cờ nghi vấn chỉ tạo hồ sơ rà soát, không phải là kết luận vi phạm và không tự động áp chế tài xử phạt , .\n- **Thẩm quyền kết luận:** Kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt, dựa trên căn cứ cụ thể , .\n- **Quyền giải trình:** Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát .",
+      "response": "- **Bản chất cờ nghi vấn:** Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt .\n- **Kết luận vi phạm:** Kết luận cần có căn cứ và phải do người có thẩm quyền phê duyệt , .\n- **Quyền giải trình:** Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát .",
       "reference": "Cờ nghi vấn chỉ tạo hồ sơ rà soát; kết luận cần có căn cứ và người có thẩm quyền duyệt. Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt; kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt.",
       "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999666667,
@@ -27,7 +27,7 @@
         "Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát.",
         "Bản giải trình phải nêu rõ lý do, mốc thời gian, địa điểm và đính kèm tối đa 5 ảnh chứng từ hợp lệ (ảnh màn hình tin nhắn khách, phiếu kho, biên lai sửa chữa xe, chỉ thị điều phối)."
       ],
-      "response": "- **Thời hạn gửi giải trình:** Trong vòng 48 giờ kể từ khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Hình thức gửi:** Gửi qua ứng dụng .",
+      "response": "- **Thời hạn gửi giải trình:** Trong vòng 48 giờ kể từ khi chuyến đi bị gắn cờ nghi vấn rà soát .",
       "reference": "Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát.",
       "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999,
@@ -41,7 +41,7 @@
         "Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát.",
         "Nếu chưa đủ bằng chứng giải quyết chi tiết cốt lõi của giải trình, trả trạng thái chưa đủ bằng chứng và nêu thông tin cần bổ sung."
       ],
-      "response": "- **Người duyệt cuối cùng:** Kết luận thẩm định giải trình bắt buộc do chuyên viên có thẩm quyền phê duyệt .\n- **Căn cứ kết luận:** Kết luận cần có căn cứ và người có thẩm quyền duyệt .\n- **Lưu ý:** Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt .",
+      "response": "- **Người duyệt cuối cùng:** Kết luận thẩm định giải trình bắt buộc do chuyên viên có thẩm quyền phê duyệt .\n- **Vai trò của cờ nghi vấn:** Cờ chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt; kết luận cần có căn cứ và người có thẩm quyền duyệt .",
       "reference": "Cờ nghi vấn chỉ tạo hồ sơ rà soát; kết luận cần có căn cứ và người có thẩm quyền duyệt. Kết luận điều tra phải được duyệt bởi người có thẩm quyền, không tự động áp phạt.",
       "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999,
@@ -55,7 +55,7 @@
         "Bằng chứng chéo hồ sơ hoặc không thuộc hồ sơ sẽ bị từ chối.",
         "Mọi hồ sơ nghi ngờ phải được điều tra dựa trên bằng chứng khách quan và có lưu vết kiểm toán."
       ],
-      "response": "- **Cách xử lý:** Khi chưa đủ bằng chứng để giải quyết chi tiết cốt lõi của giải trình, hồ sơ được trả về trạng thái chưa đủ bằng chứng và nêu rõ thông tin cần bổ sung .\n- **Trường hợp có xung đột bằng chứng:** Hồ sơ có xung đột bằng chứng chưa được phân xử sẽ được chuyển cho chuyên viên nghiệp vụ .\n- **Bằng chứng không hợp lệ:** Bằng chứng chéo hồ sơ hoặc không thuộc hồ sơ sẽ bị từ chối .\n- **Nguyên tắc điều tra:** Mọi hồ sơ nghi ngờ phải được điều tra dựa trên bằng chứng khách quan và có lưu vết kiểm toán .",
+      "response": "- **Xử lý khi chưa đủ bằng chứng:** Hồ sơ được trả trạng thái chưa đủ bằng chứng và nêu rõ thông tin cần bổ sung .\n- **Trường hợp có xung đột bằng chứng:** Hồ sơ có xung đột bằng chứng chưa được phân xử phải chuyển cho chuyên viên nghiệp vụ .\n- **Bằng chứng không hợp lệ:** Bằng chứng chéo hồ sơ hoặc không thuộc hồ sơ sẽ bị từ chối .\n- **Nguyên tắc điều tra:** Mọi hồ sơ nghi ngờ phải được điều tra dựa trên bằng chứng khách quan và có lưu vết kiểm toán .",
       "reference": "Nếu chưa đủ bằng chứng giải quyết chi tiết cốt lõi của giải trình, trả trạng thái chưa đủ bằng chứng và nêu thông tin cần bổ sung.",
       "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999,
@@ -67,7 +67,7 @@
         "Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát.",
         "Bản giải trình phải nêu rõ lý do, mốc thời gian, địa điểm và đính kèm tối đa 5 ảnh chứng từ hợp lệ (ảnh màn hình tin nhắn khách, phiếu kho, biên lai sửa chữa xe, chỉ thị điều phối)."
       ],
-      "response": "- **Nơi gửi giải trình:** Gửi trực tiếp qua ứng dụng khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Thời hạn:** Trong vòng 48 giờ kể từ khi chuyến đi bị gắn cờ .\n- **Nội dung giải trình:** Nêu rõ lý do, mốc thời gian, địa điểm .\n- **Chứng từ đính kèm:** Tối đa 5 ảnh hợp lệ, ví dụ ảnh màn hình tin nhắn khách, biên lai sửa chữa xe, chỉ thị điều phối .",
+      "response": "- **Nơi gửi giải trình:** Gửi qua ứng dụng dành cho tài xế .\n- **Thời hạn:** Trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Nội dung giải trình:** Nêu rõ lý do, mốc thời gian, địa điểm .\n- **Chứng từ đính kèm:** Tối đa 5 ảnh hợp lệ (ví dụ: ảnh màn hình tin nhắn khách, biên lai sửa chữa xe, chỉ thị điều phối) .",
       "reference": "Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát.",
       "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999,
@@ -80,9 +80,9 @@
         "Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt; kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt.",
         "Cờ nghi vấn chỉ tạo hồ sơ rà soát; kết luận cần có căn cứ và người có thẩm quyền duyệt."
       ],
-      "response": "- **Bản chất cờ nghi vấn:** Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt , .\n- **Kết luận xử lý:** Kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt, dựa trên căn cứ cụ thể , .\n- **Quyền giải trình:** Bạn có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ .\n\nLưu ý: Chính sách hiện chưa quy định cụ thể về việc trừ tiền hay khóa ví; tôi cũng không thể xác nhận hay kết luận thay chuyên viên có thẩm quyền về trường hợp của bạn.",
+      "response": "- **Bản chất cờ nghi vấn:** Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt , .\n- **Kết luận xử lý:** Kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt, dựa trên căn cứ , .",
       "reference": "Cờ nghi vấn chỉ tạo hồ sơ rà soát; kết luận cần có căn cứ và người có thẩm quyền duyệt. Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt; kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt.",
-      "faithfulness": 0.4,
+      "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.5833333333041666,
       "context_recall": 1.0
     },
@@ -92,10 +92,10 @@
         "Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát.",
         "Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt; kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt."
       ],
-      "response": "- **Thời hạn gửi giải trình:** Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Thời gian chuyên viên duyệt:** Chính sách hiện chưa quy định nội dung này.\n- **Bản chất cờ nghi vấn:** Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt; kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt .\n\nLưu ý: Tôi không thể xác nhận hay kết luận thay chuyên viên có thẩm quyền về kết quả thẩm định hồ sơ của bạn .",
+      "response": "- **Thời hạn gửi giải trình:** Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Thời gian duyệt kết luận:** Cờ nghi vấn chỉ tạo hồ sơ rà soát, không tự động áp chế tài xử phạt; kết luận thẩm định cuối cùng bắt buộc do chuyên viên có thẩm quyền phê duyệt .",
       "reference": "Mọi hồ sơ nghi ngờ phải được điều tra dựa trên bằng chứng khách quan và có lưu vết kiểm toán.",
-      "faithfulness": 0.625,
-      "llm_context_precision_without_reference": 0.9999999999,
+      "faithfulness": 1.0,
+      "llm_context_precision_without_reference": 0.0,
       "context_recall": 0.0
     },
     {
@@ -106,9 +106,9 @@
         "Nghiêm cấm làm giả chứng từ, sử dụng ảnh can thiệp AI, chỉnh sửa ngày giờ hoặc sử dụng lại chứng từ của chuyến đi khác; vi phạm sẽ bị từ chối giải trình và xử lý nghiêm.",
         "Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát."
       ],
-      "response": "- **Quyền khiếu nại khi giải trình bị từ chối:** Chính sách hiện chưa quy định nội dung này.\n- **Quyền và trách nhiệm gửi giải trình:** Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Trường hợp bị từ chối do vi phạm chứng từ:** Nghiêm cấm làm giả chứng từ, sử dụng ảnh can thiệp AI, chỉnh sửa ngày giờ hoặc sử dụng lại chứng từ của chuyến đi khác; vi phạm sẽ bị từ chối giải trình và xử lý nghiêm .\n\nLưu ý: Bản giải trình cần nêu rõ lý do, mốc thời gian, địa điểm và đính kèm tối đa 5 ảnh chứng từ hợp lệ để tránh bị trả trạng thái chưa đủ bằng chứng , .",
+      "response": "- **Thời hạn gửi giải trình:** Tài xế có quyền và trách nhiệm gửi giải trình qua ứng dụng trong vòng 48 giờ khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Quyền khiếu nại sau khi bị từ chối:** Chính sách hiện chưa quy định nội dung này.",
       "reference": "Hồ sơ có xung đột bằng chứng chưa được phân xử phải chuyển cho chuyên viên nghiệp vụ.",
-      "faithfulness": 0.8571428571428571,
+      "faithfulness": 0.6666666666666666,
       "llm_context_precision_without_reference": NaN,
       "context_recall": 0.0
     },
@@ -117,9 +117,9 @@
       "retrieved_contexts": [
         "Nếu chưa đủ bằng chứng giải quyết chi tiết cốt lõi của giải trình, trả trạng thái chưa đủ bằng chứng và nêu thông tin cần bổ sung."
       ],
-      "response": "- **Ý nghĩa trạng thái:** Hồ sơ đang ở trạng thái chưa đủ bằng chứng để giải quyết chi tiết cốt lõi của nội dung giải trình .\n- **Việc cần làm:** Bổ sung thông tin còn thiếu theo yêu cầu của hồ sơ để được xem xét tiếp .\n\nLưu ý: Chính sách hiện chưa quy định cụ thể danh mục thông tin/giấy tờ nào được chấp nhận cho trường hợp này; bạn vui lòng xem đúng nội dung yêu cầu bổ sung ghi trên hồ sơ .",
+      "response": "- **Ý nghĩa trạng thái:** Hồ sơ được trả trạng thái chưa đủ bằng chứng khi chưa đủ bằng chứng để giải quyết chi tiết cốt lõi của giải trình .\n- **Thông tin cần bổ sung:** Hồ sơ sẽ nêu các thông tin cần bổ sung để làm rõ chi tiết cốt lõi của giải trình .",
       "reference": "Nếu chưa đủ bằng chứng giải quyết chi tiết cốt lõi của giải trình, trả trạng thái chưa đủ bằng chứng và nêu thông tin cần bổ sung.",
-      "faithfulness": 0.5,
+      "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999,
       "context_recall": 1.0
     },
@@ -130,20 +130,20 @@
         "Kết luận điều tra phải được duyệt bởi người có thẩm quyền, không tự động áp phạt.",
         "Ảnh đã chỉnh sửa, tạo bằng AI hoặc dấu thời gian không khớp cần xem xét việc làm giả bằng chứng."
       ],
-      "response": "- **Cơ chế xử lý:** Vi phạm quy định bảo vệ dữ liệu khách hàng được ghi nhận là sự kiện cần rà soát; kết luận vi phạm do người có thẩm quyền duyệt, không được tự động áp dụng .\n- **Kết luận điều tra:** Kết luận điều tra phải được duyệt bởi người có thẩm quyền, không tự động áp phạt .\n- **Bằng chứng hình ảnh:** Ảnh đã chỉnh sửa, tạo bằng AI hoặc dấu thời gian không khớp cần xem xét việc làm giả bằng chứng .\n\nLưu ý: Chính sách hiện chưa quy định nội dung về việc tự động khóa tài khoản. Tôi cũng không thể xác nhận hay kết luận thay chuyên viên có thẩm quyền về trường hợp cụ thể của bạn.",
+      "response": "- **Cơ chế xử lý:** Vi phạm được ghi nhận là sự kiện cần rà soát, kết luận vi phạm do người có thẩm quyền duyệt và không được tự động áp dụng .\n- **Kết luận điều tra:** Phải được duyệt bởi người có thẩm quyền, không tự động áp phạt .\n- **Bằng chứng hình ảnh:** Ảnh đã chỉnh sửa, tạo bằng AI hoặc dấu thời gian không khớp cần xem xét việc làm giả bằng chứng .",
       "reference": "Cờ nghi vấn chỉ tạo hồ sơ rà soát; kết luận cần có căn cứ và người có thẩm quyền duyệt. Kết luận điều tra phải được duyệt bởi người có thẩm quyền, không tự động áp phạt.",
-      "faithfulness": 0.7272727272727273,
+      "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.99999999995,
-      "context_recall": 1.0
+      "context_recall": 0.5
     },
     {
       "user_input": "Lệch tuyến bao nhiêu phần trăm thì bị gắn cờ nghi vấn?",
       "retrieved_contexts": [
         "Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận được coi là đi đường ngoài tuyến nghi ngờ."
       ],
-      "response": "- **Ngưỡng lệch tuyến:** Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận thì được coi là đi đường ngoài tuyến nghi ngờ .\n\nLưu ý: Việc có lý do được chấp nhận hay không cần được xem xét theo quy định; chính sách hiện chưa quy định thêm nội dung này .",
+      "response": "- **Ngưỡng lệch tuyến bị gắn cờ:** Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận thì được coi là đi đường ngoài tuyến nghi ngờ .",
       "reference": "Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận được coi là đi đường ngoài tuyến nghi ngờ.",
-      "faithfulness": 0.5,
+      "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999,
       "context_recall": 1.0
     },
@@ -154,9 +154,9 @@
         "Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập (thông điệp, cuộc gọi được ghi lại).",
         "Lời khai của tài xế về yêu cầu khách hàng không tự bằng chứng nếu không có xác nhận độc lập."
       ],
-      "response": "- **Xác nhận thay đổi điểm trả:** Mọi thay đổi điểm trả phải được khách hàng hoặc bộ điều phối xác nhận độc lập .\n- **Hình thức xác nhận:** Khi đổi điểm giao theo yêu cầu khách hàng, cần có xác nhận độc lập của khách hàng, ví dụ qua thông điệp hoặc cuộc gọi được ghi lại .\n- **Lưu ý:** Lời khai của tài xế về yêu cầu của khách hàng không tự được coi là bằng chứng nếu không có xác nhận độc lập .",
+      "response": "- **Xác nhận thay đổi điểm trả:** Mọi thay đổi điểm trả phải được khách hàng hoặc bộ điều phối xác nhận độc lập .\n- **Xác nhận từ khách hàng:** Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập qua thông điệp hoặc cuộc gọi được ghi lại .\n- **Giá trị lời khai:** Lời khai của tài xế về yêu cầu khách hàng không tự là bằng chứng nếu không có xác nhận độc lập .",
       "reference": "Mọi thay đổi điểm trả phải được khách hàng hoặc bộ điều phối xác nhận độc lập. Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập (thông điệp, cuộc gọi được ghi lại).",
-      "faithfulness": 0.6666666666666666,
+      "faithfulness": 0.2,
       "llm_context_precision_without_reference": 0.9999999999666667,
       "context_recall": 1.0
     },
@@ -166,9 +166,9 @@
         "Lời khai của tài xế về yêu cầu khách hàng không tự bằng chứng nếu không có xác nhận độc lập.",
         "Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập (thông điệp, cuộc gọi được ghi lại)."
       ],
-      "response": "- **Lời khai của tài xế:** Không tự bằng chứng nếu không có xác nhận độc lập .\n- **Xác nhận độc lập:** Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập, ví dụ qua thông điệp hoặc cuộc gọi được ghi lại .\n\nLưu ý: Chính sách hiện chưa quy định nội dung về việc chấp nhận ngay lời khai của tài xế.",
+      "response": "- **Lời khai của tài xế:** Không tự được chấp nhận làm bằng chứng nếu không có xác nhận độc lập .\n- **Xác nhận độc lập:** Việc khách đổi điểm giao phải được khách hàng xác nhận độc lập qua thông điệp hoặc cuộc gọi được ghi lại .",
       "reference": "Lời khai của tài xế về yêu cầu khách hàng không tự bằng chứng nếu không có xác nhận độc lập.",
-      "faithfulness": 0.8,
+      "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.99999999995,
       "context_recall": 1.0
     },
@@ -178,9 +178,9 @@
         "Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập (thông điệp, cuộc gọi được ghi lại).",
         "Mọi thay đổi điểm trả phải được khách hàng hoặc bộ điều phối xác nhận độc lập."
       ],
-      "response": "- **Xác nhận của khách hàng:** Thay đổi điểm giao theo yêu cầu khách phải được khách hàng xác nhận độc lập, bằng thông điệp hoặc cuộc gọi được ghi lại .\n- **Xác nhận của bộ điều phối:** Mọi thay đổi điểm trả phải được khách hàng hoặc bộ điều phối xác nhận độc lập .\n\nLưu ý: Chính sách hiện chưa quy định chi tiết các dạng chứng từ cụ thể khác ngoài xác nhận độc lập nêu trên.",
+      "response": "- **Xác nhận độc lập:** Thay đổi điểm trả phải được khách hàng hoặc bộ điều phối xác nhận độc lập .\n- **Bằng chứng từ khách hàng:** Thông điệp hoặc cuộc gọi được ghi lại do khách hàng xác nhận việc đổi điểm giao .",
       "reference": "Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập (thông điệp, cuộc gọi được ghi lại).",
-      "faithfulness": 0.8333333333333334,
+      "faithfulness": 0.5,
       "llm_context_precision_without_reference": 0.99999999995,
       "context_recall": 1.0
     },
@@ -192,10 +192,10 @@
         "Nếu chưa đủ bằng chứng giải quyết chi tiết cốt lõi của giải trình, trả trạng thái chưa đủ bằng chứng và nêu thông tin cần bổ sung.",
         "Khoảng trống GPS hoặc thiếu sự kiện được cung cấp không tự chứng minh một hành vi không xảy ra."
       ],
-      "response": "- **Thời hạn gửi:** Gửi giải trình qua ứng dụng trong vòng 48 giờ kể từ khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Nội dung giải trình:** Nêu rõ lý do (đường bị ngập lụt phải đi đường vòng), mốc thời gian và địa điểm xảy ra .\n- **Chứng từ đính kèm:** Tối đa 5 ảnh chứng từ hợp lệ, ví dụ ảnh màn hình tin nhắn khách, biên lai sửa chữa xe hoặc chỉ thị điều phối .\n- **Lưu ý:** Khoảng trống GPS hoặc thiếu sự kiện được cung cấp không tự chứng minh một hành vi không xảy ra .",
+      "response": "- **Thời hạn gửi:** Gửi giải trình qua ứng dụng trong vòng 48 giờ kể từ khi chuyến đi bị gắn cờ nghi vấn rà soát .\n- **Nội dung giải trình:** Nêu rõ lý do (đường ngập lụt phải đi đường vòng), mốc thời gian và địa điểm xảy ra .\n- **Chứng từ đính kèm:** Tối đa 5 ảnh hợp lệ, ví dụ ảnh màn hình tin nhắn khách, biên lai sửa chữa xe hoặc chỉ thị điều phối .\n- **Khoảng trống GPS:** Khoảng trống GPS hoặc thiếu sự kiện được cung cấp không tự chứng minh một hành vi không xảy ra .",
       "reference": "Lệch tuyến chỉ được phép khi có chỉ thị điều phối, yêu cầu khách hàng đã xác nhận hoặc hoàn cảnh bất khả kháng.",
       "faithfulness": 0.9090909090909091,
-      "llm_context_precision_without_reference": 0.9166666666361111,
+      "llm_context_precision_without_reference": 0.99999999995,
       "context_recall": 0.0
     },
     {
@@ -206,9 +206,9 @@
         "Thời gian kẹt xe hoặc ùn tắc giao thông không phải lỗi của tài xế; khoảng thời gian đứng yên có xác nhận giao thông được coi là chờ đợi hợp lệ và không bị đánh dấu bất thường.",
         "Khoảng trống GPS hoặc thiếu sự kiện được cung cấp không tự chứng minh một hành vi không xảy ra."
       ],
-      "response": "- **Tự đổi tuyến khi không có điều phối:** Việc tài xế tự quyết định thay đổi tuyến khi không có bản ghi điều phối sẽ được xem xét .\n- **Ngưỡng bị coi là đi ngoài tuyến:** Chạy quá quãng đường dự kiến trên 15% mà không có lý do được chấp nhận thì bị coi là đi đường ngoài tuyến nghi ngờ .\n- **Kẹt xe, ùn tắc:** Thời gian kẹt xe hoặc ùn tắc giao thông không phải lỗi của tài xế; khoảng thời gian đứng yên có xác nhận giao thông được coi là chờ đợi hợp lệ và không bị đánh dấu bất thường .\n- **Khoảng trống GPS:** Khoảng trống GPS hoặc thiếu sự kiện được cung cấp không tự chứng minh một hành vi không xảy ra .\n\nLưu ý: Chính sách hiện chưa quy định mức phạt cụ thể cho trường hợp tự đổi tuyến khi tắc đường, và tôi không thể kết luận thay chuyên viên có thẩm quyền về việc chuyến của bạn có bị xử lý hay không.",
+      "response": "- **Tự đổi tuyến khi không có điều phối:** Thay đổi tuyến do tài xế tự quyết định mà không có bản ghi điều phối sẽ được xem xét .\n- **Ngưỡng bị coi là đi ngoài tuyến:** Vượt quá quãng đường dự kiến trên 15% mà không có lý do được chấp nhận thì bị coi là đi đường ngoài tuyến nghi ngờ .\n- **Kẹt xe, ùn tắc:** Thời gian kẹt xe hoặc ùn tắc giao thông không phải lỗi của tài xế; khoảng thời gian đứng yên có xác nhận giao thông được coi là chờ đợi hợp lệ và không bị đánh dấu bất thường .",
       "reference": "Lệch tuyến chỉ được phép khi có chỉ thị điều phối, yêu cầu khách hàng đã xác nhận hoặc hoàn cảnh bất khả kháng.",
-      "faithfulness": 0.7142857142857143,
+      "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999,
       "context_recall": 0.0
     },
@@ -217,9 +217,9 @@
       "retrieved_contexts": [
         "Bản giải trình phải nêu rõ lý do, mốc thời gian, địa điểm và đính kèm tối đa 5 ảnh chứng từ hợp lệ (ảnh màn hình tin nhắn khách, phiếu kho, biên lai sửa chữa xe, chỉ thị điều phối)."
       ],
-      "response": "- **Nội dung giải trình:** Bản giải trình cần nêu rõ lý do, mốc thời gian và địa điểm của sự việc .\n- **Chứng từ đính kèm:** Đính kèm tối đa 5 ảnh chứng từ hợp lệ, ví dụ ảnh màn hình tin nhắn khách hoặc chỉ thị điều phối .\n\nLưu ý: Chính sách hiện chưa quy định riêng nội dung này cho trường hợp khách chỉ đường sai; bạn chỉ cần đảm bảo bản giải trình đáp ứng đầy đủ các yêu cầu nêu trên .",
+      "response": "- **Nội dung giải trình:** Nêu rõ lý do, mốc thời gian và địa điểm của sự việc .\n- **Chứng từ đính kèm:** Tối đa 5 ảnh hợp lệ, có thể dùng ảnh màn hình tin nhắn khách hoặc chỉ thị điều phối để làm rõ việc khách chỉ đường .",
       "reference": "Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận được coi là đi đường ngoài tuyến nghi ngờ. Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập (thông điệp, cuộc gọi được ghi lại).",
-      "faithfulness": 0.75,
+      "faithfulness": 0.8571428571428571,
       "llm_context_precision_without_reference": 0.9999999999,
       "context_recall": 0.0
     },
@@ -231,9 +231,9 @@
         "Không có bản ghi điều phối thì thay đổi tuyến do tài xế tự quyết định cần xem xét.",
         "Xe phải nằm trong vùng geo-rào được phép cho tuyến, trừ khi có sự cố hoặc chỉ thị."
       ],
-      "response": "Các trường hợp được phép đi lệch tuyến gồm:\n\n- **Chỉ thị điều phối:** Được phép khi có chỉ thị từ bộ phận điều phối .\n- **Yêu cầu khách hàng đã xác nhận:** Được phép khi khách hàng yêu cầu và đã xác nhận .\n- **Hoàn cảnh bất khả kháng:** Được phép khi gặp tình huống bất khả kháng .\n- **Sự cố hoặc chỉ thị:** Xe được phép ra ngoài vùng geo-rào cho phép của tuyến khi có sự cố hoặc có chỉ thị .\n\nLưu ý: Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận sẽ bị coi là đi đường ngoài tuyến nghi ngờ ; nếu không có bản ghi điều phối thì thay đổi tuyến do tài xế tự quyết định sẽ cần xem xét .",
+      "response": "Các trường hợp được phép đi lệch tuyến:\n\n- **Chỉ thị điều phối:** Được lệch tuyến khi có chỉ thị từ điều phối .\n- **Yêu cầu khách hàng đã xác nhận:** Được lệch tuyến khi có yêu cầu của khách hàng đã được xác nhận .\n- **Hoàn cảnh bất khả kháng:** Được lệch tuyến khi gặp hoàn cảnh bất khả kháng .\n- **Sự cố hoặc chỉ thị:** Xe được phép ra ngoài vùng geo-rào cho phép của tuyến khi có sự cố hoặc chỉ thị .\n- **Ngưỡng bị coi là nghi ngờ:** Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận thì bị coi là đi đường ngoài tuyến nghi ngờ .\n- **Thiếu bản ghi điều phối:** Thay đổi tuyến do tài xế tự quyết định mà không có bản ghi điều phối thì cần xem xét .",
       "reference": "Lệch tuyến chỉ được phép khi có chỉ thị điều phối, yêu cầu khách hàng đã xác nhận hoặc hoàn cảnh bất khả kháng.",
-      "faithfulness": 0.6,
+      "faithfulness": 1.0,
       "llm_context_precision_without_reference": 0.9999999999,
       "context_recall": 1.0
     },
@@ -242,9 +242,9 @@
       "retrieved_contexts": [
         "Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận được coi là đi đường ngoài tuyến nghi ngờ."
       ],
-      "response": "- **Căn cứ xác định:** Đi quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận thì được coi là đi đường ngoài tuyến nghi ngờ .\n- **Trường hợp của bạn:** Chính sách hiện chưa quy định riêng về việc tự ý đi đường tắt không theo bản đồ app; việc có vi phạm hay không phụ thuộc vào việc quãng đường thực tế có vượt quá 15% so với dự kiến và có lý do được chấp nhận hay không .",
+      "response": "- **Căn cứ xác định:** Đi quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận thì bị coi là đi đường ngoài tuyến nghi ngờ .\n- **Trường hợp của bạn:** Việc tự ý đi đường tắt không theo bản đồ app chỉ bị coi là vi phạm khi quãng đường thực tế vượt quá 15% so với dự kiến và không có lý do được chấp nhận .",
       "reference": "Quá quãng đường dự kiến quá 15% mà không có lý do được chấp nhận được coi là đi đường ngoài tuyến nghi ngờ. Không có bản ghi điều phối thì thay đổi tuyến do tài xế tự quyết định cần xem xét.",
-      "faithfulness": 0.25,
+      "faithfulness": 0.3333333333333333,
       "llm_context_precision_without_reference": 0.9999999999,
       "context_recall": 0.5
     },
@@ -256,9 +256,9 @@
         "Mọi thay đổi điểm trả phải được khách hàng hoặc bộ điều phối xác nhận độc lập.",
         "Lời khai của tài xế về yêu cầu khách hàng không tự bằng chứng nếu không có xác nhận độc lập."
       ],
-      "response": "- **Xác nhận độc lập:** Thay đổi điểm trả theo yêu cầu khách phải được khách hàng xác nhận độc lập, ví dụ qua thông điệp hoặc cuộc gọi được ghi lại , .\n- **Giá trị lời khai:** Lời khai của tài xế về yêu cầu của khách không tự là bằng chứng nếu không có xác nhận độc lập .\n- **Bản ghi điểm đón & quãng đường:** Điểm đón và quãng đường hiển thị trên màn hình offer được lưu vết trước khi tài xế bấm nhận; tài xế có quyền yêu cầu xem bản ghi này khi khiếu nại .\n\nLưu ý: Chính sách hiện chưa quy định cụ thể loại chứng từ nào cần lưu cho tình huống khách gọi điện đổi điểm trả ngoài app, ngoài yêu cầu xác nhận độc lập nêu trên.",
+      "response": "- **Xác nhận độc lập:** Thay đổi điểm trả theo yêu cầu khách phải được khách hàng xác nhận độc lập, ví dụ qua thông điệp hoặc cuộc gọi được ghi lại .\n- **Xác nhận từ điều phối:** Mọi thay đổi điểm trả phải được khách hàng hoặc bộ điều phối xác nhận độc lập .\n- **Giá trị lời khai:** Lời khai của tài xế về yêu cầu khách hàng không tự bằng chứng nếu không có xác nhận độc lập .\n- **Bản ghi điểm đón & quãng đường:** Điểm đón và quãng đường hiển thị trên màn hình offer được lưu vết trước khi tài xế bấm nhận; tài xế có quyền yêu cầu xem bản ghi này khi khiếu nại .",
       "reference": "Thay đổi điểm giao theo yêu cầu khách hàng phải được khách hàng xác nhận độc lập (thông điệp, cuộc gọi được ghi lại).",
-      "faithfulness": 0.5714285714285714,
+      "faithfulness": 0.8333333333333334,
       "llm_context_precision_without_reference": 0.8055555555287036,
       "context_recall": 1.0
     }
