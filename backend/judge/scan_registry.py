@@ -684,16 +684,21 @@ def violation_entry(violation_type: str | None) -> dict[str, Any] | None:
         return json.loads(row.entry_json) if row else None
 
 
-def rule_for_violation(violation_type: str | None) -> ScanRule | None:
-    """Rule quét hợp các bảng của mọi lý do giải trình thuộc loại vi phạm (danh mục trong DB)."""
+def rule_for_violation(violation_type: str | None, reason_id: str | None = None) -> ScanRule | None:
+    """Rule quét theo bảng của lý do giải trình (``reason_id``, vd SELECTIVE_CANCEL.1); không có thì quét hợp các lý do của loại vi phạm."""
     entry = violation_entry(violation_type)
     if not entry:
         return None
-    tables = dict.fromkeys(t for r in entry["reasons"] for t in r["tables"] if t in _SCANNABLE_TABLES)
+    matched = [r for r in entry["reasons"] if reason_id and r["id"] == reason_id]
+    reasons = matched or entry["reasons"]  # shortcut: lý do lạ/rỗng → gộp như cũ, không để rule rỗng
+    tables = dict.fromkeys(t for r in reasons for t in r["tables"] if t in _SCANNABLE_TABLES)
     return ScanRule(
         reason_code=violation_type,
         group=entry["name"],
-        description="Quét các bảng đối chiếu cho mọi lý do giải trình chuẩn của loại vi phạm.",
+        description=(
+            f"Quét các bảng của lý do {reason_id}." if matched
+            else "Quét các bảng đối chiếu cho mọi lý do giải trình chuẩn của loại vi phạm."
+        ),
         targets=tuple(ScanTarget(t, "driver_ref") for t in tables),
     )
 

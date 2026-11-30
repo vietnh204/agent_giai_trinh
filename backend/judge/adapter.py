@@ -392,7 +392,7 @@ class JudgeAdapter:
         """
         flag_reason = getattr(request, "_flag_reason", "") or ""
         # Loại vi phạm có trong catalog → quét đúng các bảng của nó; case cũ không có loại thì đoán theo từ khóa flag_reason.
-        rule = rule_for_violation(getattr(request, "_violation_type", None)) or get_scan_plan(
+        rule = rule_for_violation(getattr(request, "_violation_type", None), getattr(request, "_reason_id", None)) or get_scan_plan(
             self._classify_reason_code(flag_reason)
         )
 
@@ -729,6 +729,7 @@ class JudgeAdapter:
                 "version": explanations[0].version if explanations else 0,
                 "submitted_at": explanations[0].submitted_at.isoformat() if explanations and explanations[0].submitted_at else "",
                 "text": explanations[0].text if explanations else "",
+                "reason_code": explanations[0].reason_code if explanations else None,
                 "evidence_ids": [],
             },
             "events": events,
@@ -822,6 +823,7 @@ class JudgeAdapter:
             request._from_time = case_data.get("violation_from") or case_data.get("occurred_at")
             request._to_time = case_data.get("violation_to") or case_data.get("flagged_at")
             request._violation_type = case_data.get("violation_type", "")
+            request._reason_id = case_data.get("explanation", {}).get("reason_code") or None
 
         # Load policy clauses via RAG retriever from database
         try:
@@ -875,8 +877,8 @@ class JudgeAdapter:
                     ],
                     conflicts=[],
                     missing_information=[
-                        "NVIDIA_API_KEY not configured; cannot run VLM judge.",
-                        "Independent verified evidence of the requested destination change.",
+                        "Chưa cấu hình NVIDIA_API_KEY; không thể chạy VLM judge.",
+                        "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
                     ],
                     policy_refs=[],
                     image_observations=[],
@@ -1148,8 +1150,8 @@ class JudgeAdapter:
                     ],
                     conflicts=[],
                     missing_information=[
-                        f"Judge VLM error: {str(exc)}",
-                        "Independent verified evidence of the requested destination change.",
+                        f"Lỗi VLM judge: {str(exc)}",
+                        "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
                     ],
                     policy_refs=[],
                     image_observations=[],
@@ -1341,8 +1343,8 @@ class JudgeAdapter:
             ],
             conflicts=[],
             missing_information=[
-                "VLM judge response could not be parsed.",
-                "Independent verified evidence of the requested destination change.",
+                "Không phân tích được phản hồi của VLM judge.",
+                "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
             ],
             policy_refs=[],
             image_observations=[],
