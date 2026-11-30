@@ -107,8 +107,13 @@ export default function AppealModal({
   };
 
   const fromNative = async (action: "takePhoto" | "pickPhoto") => {
-    const { file, error: err } = await nativePhoto(action);
+    const { file, uploadedEvidence, error: err } = await nativePhoto(action, caseId);
     if (err) setError(err);
+    if (uploadedEvidence) {
+      setEvidence((prev) =>
+        prev.some((e) => e.evidence_id === uploadedEvidence.evidence_id) ? prev : [...prev, uploadedEvidence]
+      );
+    }
     if (file) addFiles([file]);
   };
 

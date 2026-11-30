@@ -40,6 +40,24 @@ logger = logging.getLogger(__name__)
 FOLLOWUP_MARK = re.compile(r"(?<!\w)(đó|này|ấy|kia|vậy|thế|còn|nữa|trên)(?!\w)")
 CASE_FOLLOWUP =re.compile(r"(lỗi|vi phạm|hồ sơ|cờ|sự cố|chuyến|cuốc|trường hợp)\s+(này|đó|ấy|kia)")
 
+# Phản hồi xác nhận không phải câu hỏi ("thế à", "ok"): trả lời ngắn, không retrieval, tránh dump điều khoản.
+ACK_PARTICLES = {"à", "ạ", "hả", "nhé", "nha", "nhỉ", "ha", "ơi"}
+ACK_PHRASES = {
+    "thế", "vậy", "ừ", "ừm", "ờ", "ồ", "ok", "oke", "okay", "vâng", "dạ", "được",
+    "hiểu", "hiểu rồi", "rõ", "rõ rồi", "ra vậy", "ừ hiểu", "ừ vậy", "vậy thì", "thế thì", "thật",
+}
+ACK_REPLY = (
+    "Em vẫn đang nghe ạ. Bác tài cần làm rõ thông tin gì nữa không ạ?"
+)
+
+
+def is_acknowledgement(message: str) -> bool:
+    """Câu chỉ là phản hồi xác nhận, không có nội dung nghiệp vụ (khớp toàn bộ, không khớp một phần)."""
+    words = re.sub(r"[?!.,~…]+", " ", message.casefold()).split()
+    while words and words[-1] in ACK_PARTICLES:
+        words.pop()
+    return bool(words) and " ".join(words) in ACK_PHRASES
+
 
 class ChatbotRAGPipeline:
     """Orchestrator for the two-stage driver policy & appeal chatbot RAG.
@@ -79,6 +97,31 @@ class ChatbotRAGPipeline:
                 self.chat_repo = ChatRepository()
             except Exception:
                 self.chat_repo = None
+
+    async def _stream_fixed_response(
+        self,
+        message: str,
+        resp: ChatbotResponse,
+        session_id: str | None,
+    ) -> AsyncGenerator[ChatbotStreamChunk, None]:
+        """Stream một câu trả lời cố định (từ chối / xác nhận) và lưu phiên hội thoại."""
+        resp.session_id = session_id
+        for token in re.findall(r"\S+|\s+", resp.answer):
+            yield ChatbotStreamChunk(type=ChatbotStreamChunkType.TOKEN, token=token)
+        yield ChatbotStreamChunk(
+            type=ChatbotStreamChunkType.DONE,
+            response=resp,
+            citations=[],
+            suggested_actions=resp.suggested_actions,
+            confidence_score=0.0,
+            has_grounding=False,
+        )
+        if session_id and self.chat_repo:
+            try:
+                self.chat_repo.add_message(session_id, role="user", content=message)
+                self.chat_repo.add_message(session_id, role="assistant", content=resp.answer)
+            except Exception as exc:
+                logger.warning("Failed to persist fixed session message: %s", exc)
 
     async def answer_query_stream(
         self,
@@ -152,6 +195,19 @@ class ChatbotRAGPipeline:
                     logger.warning("Failed to persist greeting session message: %s", exc)
             return
 
+        # 0c. Phản hồi xác nhận ("thế à", "ok"): không phải câu hỏi, không retrieval để khỏi dump điều khoản
+        if is_acknowledgement(request.message):
+            ack_resp = ChatbotResponse(
+                answer=ACK_REPLY,
+                citations=[],
+                confidence_score=0.0,
+                has_grounding=False,
+                suggested_actions=self.generator.suggester.get_top_frequent_questions(top_k=4),
+            )
+            async for chunk in self._stream_fixed_response(request.message, ack_resp, session_id):
+                yield chunk
+            return
+
         # 1. Strict Domain Guardrail: Block off-topic / out-of-domain queries immediately
         # Chỉ mượn ngữ cảnh khi câu có dấu hiệu tham chiếu ("đó", "vậy", "còn"...): tránh đề tài lạ lọt qua nhờ lượt trước.
         prior_user_turns = ""
@@ -168,24 +224,8 @@ class ChatbotRAGPipeline:
                 reason=refusal_reason,
                 top_questions=top_questions,
             )
-            refusal_response.session_id = session_id
-            tokens = re.findall(r"\S+|\s+", refusal_response.answer)
-            for token in tokens:
-                yield ChatbotStreamChunk(type=ChatbotStreamChunkType.TOKEN, token=token)
-            yield ChatbotStreamChunk(
-                type=ChatbotStreamChunkType.DONE,
-                response=refusal_response,
-                citations=[],
-                suggested_actions=refusal_response.suggested_actions,
-                confidence_score=0.0,
-                has_grounding=False,
-            )
-            if session_id and self.chat_repo:
-                try:
-                    self.chat_repo.add_message(session_id, role="user", content=request.message)
-                    self.chat_repo.add_message(session_id, role="assistant", content=refusal_response.answer)
-                except Exception as exc:
-                    logger.warning("Failed to persist refusal session message: %s", exc)
+            async for chunk in self._stream_fixed_response(request.message, refusal_response, session_id):
+                yield chunk
             return
 
         # 2. Build mandatory pre-retrieval scope filter with timezone-aware UTC datetime

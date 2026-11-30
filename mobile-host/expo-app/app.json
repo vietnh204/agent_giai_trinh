@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "GSM Driver App",
+    "slug": "gsm-driver-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#00696e"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Ứng dụng cần quyền truy cập camera để chụp ảnh bằng chứng giải trình.",
+        "NSPhotoLibraryUsageDescription": "Ứng dụng cần quyền truy cập thư viện ảnh để đính kèm bằng chứng giải trình."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#00696e",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.READ_MEDIA_IMAGES"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Ứng dụng cần quyền chọn ảnh từ thư viện để đính kèm bằng chứng giải trình.",
+          "cameraPermission": "Ứng dụng cần quyền chụp ảnh bằng chứng cho hồ sơ giải trình."
+        }
+      ],
+      "expo-document-picker",
+      "expo-status-bar"
+    ],
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}

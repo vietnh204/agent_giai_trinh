@@ -443,8 +443,9 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
   );
   const outcome = OUTCOME_LABEL[ai?.assessment ?? ""];
   // GPS và bối cảnh bản đồ đã có ở mục "Dữ liệu đối soát & sơ đồ lộ trình" nên không lặp lại trong FACTS
+  // Chỉ ẩn bản ghi có dữ liệu (FOUND); "không có bản ghi" (NO_EVENT) vẫn phải hiển thị để chuyên viên biết đã tra cứu.
   const HIDDEN_FACT_TABLES = ["map_context", "driver_gps_ping"];
-  const facts = ai?.facts?.filter((f) => !LEGACY_NOTE[f.text.trim()] && !HIDDEN_FACT_TABLES.includes(f.source_table ?? ""));
+  const facts = ai?.facts?.filter((f) => !LEGACY_NOTE[f.text.trim()] && !(HIDDEN_FACT_TABLES.includes(f.source_table ?? "") && (f.data_status ?? "FOUND") === "FOUND"));
   const notes: Ref[] = [
     ...(ai?.notes ?? []),
     ...(ai?.facts ?? []).filter((f) => LEGACY_NOTE[f.text.trim()]).map((f) => ({ ...f, text: LEGACY_NOTE[f.text.trim()] })),
@@ -738,7 +739,6 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                   className="w-full p-3 rounded-xl text-sm border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                 />
                 <div className="flex flex-wrap gap-1.5">
-                  {ai?.draft && <button type="button" onClick={() => setComment(ai.draft!.slice(0, 2000))} className="px-2.5 py-1 rounded-lg bg-primary-container/30 hover:bg-primary-container/50 text-on-primary-container text-xs font-semibold">+ Dùng bản nháp AI</button>}
                   {QUICK_REPLIES.map((q) => (
                     <button key={q} type="button" onClick={() => setComment(q)} className="px-2.5 py-1 rounded-lg bg-surface-container hover:bg-surface-container-high text-slate-700 text-xs text-left">+ {q.split(",")[0].replace(/\.$/, "")}</button>
                   ))}

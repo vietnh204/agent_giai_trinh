@@ -1,0 +1,7 @@
+{
+  "contradicted": [],
+  "supported": [],
+  "insufficient": [
+    "GPS đứng yên trong thời gian ngắn hoặc không có bản ghi cuộc gọi chưa đủ để xác nhận hay bác bỏ; cần xem toàn bộ chuỗi di chuyển, liên lạc và sự kiện hủy."
+  ]
+}

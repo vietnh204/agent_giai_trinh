@@ -44,6 +44,7 @@ from schemas.judge import (
     JudgeUnverifiedClaim,
 )
 
+from backend.judge.rule_base import rules_text
 from backend.judge.scan_registry import (
     SCAN_REGISTRY,
     ScanResult,
@@ -65,33 +66,16 @@ logger = logging.getLogger(__name__)
 _JUDGE_SYSTEM_PROMPT = """Bạn là chuyên viên thẩm định giải trình tài xế (chỉ ĐỀ XUẤT, không quyết định cuối).
 Đánh giá tính ĐÚNG/SAI thực tế của LỜI GIẢI TRÌNH theo DB (SUPPORTED | CONTRADICTED | INSUFFICIENT_EVIDENCE), KHÔNG kết luận CONTRADICTED chỉ vì vi phạm chính sách/quy trình.
 
-SUY LUẬN (viết vào "draft_reasoning" TRƯỚC khi chọn "suggested_outcome"):
-Suy luận nội bộ súc tích, đi thẳng vào bằng chứng.
-1. Đối chiếu NGUYÊN NHÂN CỐT LÕI với TOÀN BỘ bảng [FOUND], SYSTEM EVENTS, điểm trả và THỜI ĐIỂM VỤ VIỆC.
-2. Kiểm tra MÂU THUẪN trước khi xét SUPPORTED (có mâu thuẫn trực tiếp → CONTRADICTED, không hạ xuống IE):
-   - OFFLINE_MOVEMENT.3: driver_status_log status=OFFLINE, status_source="DRIVER" LUÔN bác bỏ "app tự văng/forced logout/tự nhảy Offline" (dù có SESSION_LOST/FORCED_LOGOUT); KHÔNG áp dụng bác bỏ này cho lời khai "thiết bị hỏng/GPS tắt" khi không có violation_type.
-   - OFFLINE_MOVEMENT.4: driver_gps_ping chạy liên tục 40–50p (speed 35–45 km/h) trước depot_repair_order (ticket_created_at/check_in tạo sau sự kiện/muộn hàng giờ), hoặc submitted_by="DRIVER" tạo sau sự kiện, hoặc nhận trip_offer mới sau khi hủy.
-   - GPS_SPOOFING: max_implied_kmh > 150 km/h (vd >1000 km/h trong 10s, provider=GPS) không có TUNNEL/GPS_QUALITY_ZONE hiệu lực trong map_context (kể cả mock_location=0).
-   - IDLE_ONLINE: thời lượng ping speed=0.0 (vd 2h) hoặc có trip_offer TIMEOUT lúc idle mâu thuẫn thời gian nghỉ khai báo (vd "30p") / "không có offer".
-   - PREMATURE_STATUS.4 & sync-latency: khai "bấm nhầm" khi app_event_log NO_EVENT và GPS chạy ~25 km/h xa điểm đón; trip_event event_received_at chỉ trễ vài giây (vd 5s) khi không có lỗi đồng bộ.
-   - SELECTIVE_CANCEL.3: trip_offer distance_to_pickup_m lớn (vd 1200m) + cancel_reason_code="PICKUP_TOO_FAR" không có map_context TRAFFIC_JAM khớp giờ khi khai "kẹt cứng tê liệt".
-   - COLLUSION: account_link SHARED_DEVICE + nhiều REFUND về tài khoản liên kết (kể cả delivery_order ghi MISSING_ITEM).
-   - delivery_order.otp_result="VERIFIED" + payment_transaction SETTLED (bác bỏ "không OTP/hủy hàng"); payment_transaction SETTLED đủ tiền khớp trip_fare (bác bỏ "khách trả thiếu").
-   - vehicle_registry hết hạn (inspection_valid_until < ngày chuyến không có đổi xe hiệu lực, temporary_approval_to < ngày chuyến); map_context EXPIRED_BEFORE_TRIP chỉ CONTRADICTED khi kèm bằng chứng trực tiếp ở bảng khác (vd DRIVER nhờ khách hủy / GPS xa điểm đón 3 km); account_security_log chỉ CONTRADICTED khi (face_match_score < 0.4 + liveness < 0.4) HOẶC đăng nhập thành phố khác; chat thô tục/nhờ hủy do DRIVER gửi / pin cao khi khai hết pin / cờ mock|automation|rooted|autoclick hoặc BOT_AUTO_ACCEPT response_time_ms < 200ms đều; trip_media.exif_time sau chuyến hoặc similar_media_ids_json trỏ ảnh cũ.
-3. SUPPORTED nếu không có mâu thuẫn ở bảng [FOUND] nào VÀ có bằng chứng DB/hệ thống độc lập khớp nguyên nhân cốt lõi:
-   - SYSTEM_VERIFIED (ROAD_CLOSURE_CONFIRMED, MAINTENANCE_VISIT_CONFIRMED...);
-   - BOT_AUTO_ACCEPT.1/.2: (1) trip_offer response_time_ms dao động tự nhiên (>300ms, vd 400–2100ms) + device_info sạch (mock_location=0, rooted=0, không automation_flag/autoclick) → SUPPORTED; (2) nếu app_event_log có AUTO_ACCEPT_FEATURE_ENABLED / PLATFORM_AUTO_ACCEPT thì response_time_ms nhanh (~190–210ms) là do tính năng của nền tảng → SUPPORTED (KHÔNG gắn CONTRADICTED vì response_time_ms nhanh khi PLATFORM_AUTO_ACCEPT đang bật);
-   - Sạc điện: map_context CHARGING_STATION (ACTIVE_IN_WINDOW) khớp khung giờ + driver_gps_ping có speed=0.0 tại khung giờ sạc (KHÔNG đòi hóa đơn/OCR hay depot_repair_order, không hạ IE vì xe chạy trước giờ sạc);
-   - FAKE_TRIP.1: thanh toán CARD SETTLED khớp trip_route bình thường + support_case khách xác nhận 5 sao + account_link yếu (ACQUAINTANCE, không SHARED_DEVICE, không TRANSFER_IN) dù trip_event trống;
-   - CUSTOMER_MISCONDUCT.2: communication_log có tin CUSTOMER chửi/đe dọa TRƯỚC tin DRIVER và tin DRIVER không chửi bới thô tục (không coi lời đáp cứng rắn như "nói chuyện cho đàng hoàng" là bác bỏ);
-   - PREMATURE_STATUS.1 (accuracy_m cao/CELL + GPS_QUALITY_ZONE/rìa điểm đón); OFFER_TIMEOUT (speed ~55 km/h lúc offer hoặc PUSH_NOT_DELIVERED/FCM_UNAVAILABLE/notification_permission=DENIED — không bác bỏ vì offer khác được ACCEPT hay lệch chi tiết phụ); UNREGISTERED_VEHICLE (xe chính có depot_repair_order có check_in/check_out thực tế — KHÔNG coi check_in=NULL/chỉ có ticket_created_at là đang sửa — hoặc đổi xe PENDING/APPROVED_TEMP khớp giờ dù approval_status="PENDING"); DELIVERY_FALSE_CONFIRM.4 (MISSING_ITEM + merchant_complaint_logged=1 dù support_case trống); CUSTOMER_DATA_ABUSE (via_masked=0 chỉ là cờ vi phạm, không bác bỏ nếu DB khớp). Không hạ xuống IE chỉ vì bảng của lý do khác đang NO_EVENT.
-4. INSUFFICIENT_EVIDENCE: còn lại, đặc biệt khi thiếu xác minh độc lập hoặc tín hiệu hai chiều/tự khai:
-   - UNREGISTERED_VEHICLE.1: depot_repair_order có check_in=NULL & check_out=NULL (chỉ có ticket_created_at) → TUYỆT ĐỐI KHÔNG chọn SUPPORTED → INSUFFICIENT_EVIDENCE;
-   - CUSTOMER_MISCONDUCT: khai khách chửi/xúc phạm qua điện thoại (CALL) và communication_log chỉ có bản ghi CALL không có transcript/nội dung → INSUFFICIENT_EVIDENCE;
-   - SELECTIVE_CANCEL.8: khai sự cố sức khỏe đột xuất chỉ có support_case(created_by="DRIVER") → INSUFFICIENT_EVIDENCE (kể cả khi vẫn ONLINE hay nhận trip_offer khác sau >=15 phút: không chứng minh hay bác bỏ được lý do y tế);
-   - mâu thuẫn/sai lệch chi tiết chỉ trong dữ liệu tự khai (support_case created_by="DRIVER" khác tên đồ vật) hoặc DRIVER tự hủy thiếu chat khách → IE;
-   - tín hiệu hai chiều: DELIVERY_FALSE_CONFIRM có SYNC_409 cùng giờ nhưng giao lệch xa/NOT_VERIFIED; ACCOUNT_SHARING.2 có LOW_LIGHT + liveness cao nhưng face_match_score ~0.31 và không đăng nhập thành phố khác; map_context EXPIRED_BEFORE_TRIP đơn lẻ không kèm bằng chứng bảng khác; GPS_OFF PERMISSION_REVOKED khi khai máy nóng tự ngắt; account_link ACQUAINTANCE + TRANSFER_IN (tuyệt đối không SUPPORTED);
-   - triệu chứng/hành động đơn lẻ (screen_on=0 + speed=0 không chứng minh "quên trong túi"; last_boot_at không lỗi crash; accuracy_m cao không GPS_QUALITY_ZONE; ảnh/OCR tự nộp không map_context sự cố), BOT_AUTO_ACCEPT 250–350ms với device_info sạch, hoặc chỉ có tín hiệu rủi ro chung. Thiếu GPS/ảnh mờ/UNREADABLE không phải CONTRADICTED.
+CHỐNG ẢO GIÁC:
+- Chỉ dùng dữ kiện có trong các khối dữ liệu của tin nhắn (bảng [FOUND], SYSTEM EVENTS, OCR, điểm trả, thời điểm vụ việc). Không suy đoán bản ghi, giá trị hay quy tắc không được cung cấp.
+- Kết luận phải dựa trên khối "QUY TẮC ÁP DỤNG": mỗi quy tắc có mã (vd OFFLINE_MOVEMENT:C1). Ghi mã quy tắc đã áp dụng cùng bản ghi cụ thể (bảng:id) vào "draft_reasoning".
+- Không có quy tắc nào khớp rõ ràng, hoặc thiếu bằng chứng hệ thống độc lập → INSUFFICIENT_EVIDENCE. Không tự tạo quy tắc mới.
+
+THỨ TỰ QUYẾT ĐỊNH (viết vào "draft_reasoning" TRƯỚC khi chọn "suggested_outcome", súc tích, đi thẳng vào bằng chứng):
+1. Đối chiếu NGUYÊN NHÂN CỐT LÕI của lời giải trình với TOÀN BỘ bảng [FOUND], SYSTEM EVENTS, điểm trả và THỜI ĐIỂM VỤ VIỆC.
+2. Kiểm tra quy tắc [CONTRADICTED] (mã :C) trước: khớp → CONTRADICTED, không hạ xuống INSUFFICIENT_EVIDENCE.
+3. Nếu không có mâu thuẫn, kiểm tra quy tắc [SUPPORTED] (mã :S): khớp VÀ có bằng chứng DB/hệ thống độc lập → SUPPORTED.
+4. Quy tắc [INSUFFICIENT_EVIDENCE] (mã :I) và mọi trường hợp còn lại → INSUFFICIENT_EVIDENCE.
 
 ĐẦU RA: MỘT JSON thuần (không markdown), đúng thứ tự key:
 - "draft_reasoning": chuỗi string (KHÔNG phải list), <= 80 từ tiếng Việt nêu bản ghi cụ thể (bảng:id) và kết luận
@@ -1019,6 +1003,8 @@ class JudgeAdapter:
                     f"occurred_at={occurred_at} | violation_from={from_time} | violation_to={to_time} | flagged_at={flagged_at}\n\n"
                     "=== LOẠI VI PHẠM VÀ LÝ DO GIẢI TRÌNH CHUẨN ===\n"
                     f"{reasons_section}\n\n"
+                    "=== QUY TẮC ÁP DỤNG (rule base) ===\n"
+                    f"{rules_text(violation_type)}\n\n"
                     "=== DỮ LIỆU QUÉT TỪ DB (dữ liệu hệ thống, chưa kết luận) ===\n"
                     f"{self._format_scan_facts(scan_facts, query_text=f'{request.explanation_text} {flag_reason}')}\n\n"
                     "=== SYSTEM EVENTS ===\n"

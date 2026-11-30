@@ -4,17 +4,17 @@
   "engine": "real",
   "metrics": {
     "n": 114,
-    "accuracy": 0.8684,
-    "macro_precision": 0.8676,
-    "macro_recall": 0.88,
-    "macro_f1": 0.8712,
-    "weighted_f1": 0.8667,
-    "macro_mcc": 0.8051,
+    "accuracy": 0.8596,
+    "macro_precision": 0.8572,
+    "macro_recall": 0.879,
+    "macro_f1": 0.86,
+    "weighted_f1": 0.8593,
+    "macro_mcc": 0.798,
     "confusion_matrix": {
       "SUPPORTED": {
-        "SUPPORTED": 42,
-        "CONTRADICTED": 4,
-        "INSUFFICIENT_EVIDENCE": 4
+        "SUPPORTED": 39,
+        "CONTRADICTED": 6,
+        "INSUFFICIENT_EVIDENCE": 5
       },
       "CONTRADICTED": {
         "SUPPORTED": 0,
@@ -22,40 +22,40 @@
         "INSUFFICIENT_EVIDENCE": 0
       },
       "INSUFFICIENT_EVIDENCE": {
-        "SUPPORTED": 6,
-        "CONTRADICTED": 1,
-        "INSUFFICIENT_EVIDENCE": 28
+        "SUPPORTED": 2,
+        "CONTRADICTED": 3,
+        "INSUFFICIENT_EVIDENCE": 30
       }
     },
     "per_class": {
       "SUPPORTED": {
-        "tp": 42,
-        "fp": 6,
-        "fn": 8,
-        "tn": 58,
-        "precision": 0.875,
-        "recall": 0.84,
+        "tp": 39,
+        "fp": 2,
+        "fn": 11,
+        "tn": 62,
+        "precision": 0.9512,
+        "recall": 0.78,
         "f1": 0.8571,
         "support": 50
       },
       "CONTRADICTED": {
         "tp": 29,
-        "fp": 5,
+        "fp": 9,
         "fn": 0,
-        "tn": 80,
-        "precision": 0.8529,
+        "tn": 76,
+        "precision": 0.7632,
         "recall": 1.0,
-        "f1": 0.9206,
+        "f1": 0.8657,
         "support": 29
       },
       "INSUFFICIENT_EVIDENCE": {
-        "tp": 28,
-        "fp": 4,
-        "fn": 7,
-        "tn": 75,
-        "precision": 0.875,
-        "recall": 0.8,
-        "f1": 0.8358,
+        "tp": 30,
+        "fp": 5,
+        "fn": 5,
+        "tn": 74,
+        "precision": 0.8571,
+        "recall": 0.8571,
+        "f1": 0.8571,
         "support": 35
       }
     },
@@ -167,8 +167,8 @@
       {
         "case_id": "TEST_C26111607275201",
         "true_label": "INSUFFICIENT_EVIDENCE",
-        "pred_label": "INSUFFICIENT_EVIDENCE",
-        "match": true,
+        "pred_label": "CONTRADICTED",
+        "match": false,
         "ocr_items": 3,
         "retrieved_clauses": 5
       },
@@ -383,15 +383,15 @@
       {
         "case_id": "TEST_C26111909565607",
         "true_label": "SUPPORTED",
-        "pred_label": "SUPPORTED",
-        "match": true,
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": false,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
       {
         "case_id": "TEST_C26111909565608",
         "true_label": "SUPPORTED",
-        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "pred_label": "CONTRADICTED",
         "match": false,
         "ocr_items": 1,
         "retrieved_clauses": 5
@@ -455,8 +455,8 @@
       {
         "case_id": "TEST_C26111909565616",
         "true_label": "INSUFFICIENT_EVIDENCE",
-        "pred_label": "SUPPORTED",
-        "match": false,
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
@@ -663,8 +663,8 @@
       {
         "case_id": "TEST_C26111909571602",
         "true_label": "SUPPORTED",
-        "pred_label": "SUPPORTED",
-        "match": true,
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": false,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
@@ -743,8 +743,8 @@
       {
         "case_id": "TEST_C26111909571612",
         "true_label": "INSUFFICIENT_EVIDENCE",
-        "pred_label": "INSUFFICIENT_EVIDENCE",
-        "match": true,
+        "pred_label": "SUPPORTED",
+        "match": false,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
@@ -815,8 +815,8 @@
       {
         "case_id": "TEST_C26111909572601",
         "true_label": "INSUFFICIENT_EVIDENCE",
-        "pred_label": "SUPPORTED",
-        "match": false,
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
@@ -831,16 +831,16 @@
       {
         "case_id": "TEST_C26111909572603",
         "true_label": "INSUFFICIENT_EVIDENCE",
-        "pred_label": "SUPPORTED",
-        "match": false,
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
       {
         "case_id": "TEST_C26111909572604",
         "true_label": "INSUFFICIENT_EVIDENCE",
-        "pred_label": "SUPPORTED",
-        "match": false,
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
@@ -863,8 +863,8 @@
       {
         "case_id": "TEST_C26111909572607",
         "true_label": "SUPPORTED",
-        "pred_label": "SUPPORTED",
-        "match": true,
+        "pred_label": "CONTRADICTED",
+        "match": false,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
@@ -911,8 +911,8 @@
       {
         "case_id": "TEST_C26111909572613",
         "true_label": "INSUFFICIENT_EVIDENCE",
-        "pred_label": "SUPPORTED",
-        "match": false,
+        "pred_label": "INSUFFICIENT_EVIDENCE",
+        "match": true,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
@@ -927,8 +927,8 @@
       {
         "case_id": "TEST_C26111909572615",
         "true_label": "INSUFFICIENT_EVIDENCE",
-        "pred_label": "INSUFFICIENT_EVIDENCE",
-        "match": true,
+        "pred_label": "CONTRADICTED",
+        "match": false,
         "ocr_items": 1,
         "retrieved_clauses": 5
       },
@@ -974,8 +974,8 @@
       }
     ],
     "citation_coverage": {
-      "asserted_with_refs": 2067,
-      "total_assertions": 2067,
+      "asserted_with_refs": 2085,
+      "total_assertions": 2085,
       "coverage_rate": 1.0
     },
     "explainability_issues": [],

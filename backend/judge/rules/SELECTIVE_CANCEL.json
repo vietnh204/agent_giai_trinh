@@ -1,0 +1,9 @@
+{
+  "contradicted": [
+    "SELECTIVE_CANCEL.3: trip_offer distance_to_pickup_m lớn (vd 1200m) + cancel_reason_code=\"PICKUP_TOO_FAR\" không có map_context TRAFFIC_JAM khớp giờ khi khai \"kẹt cứng tê liệt\"."
+  ],
+  "supported": [],
+  "insufficient": [
+    "SELECTIVE_CANCEL.8: khai sự cố sức khỏe đột xuất chỉ có support_case(created_by=\"DRIVER\") → INSUFFICIENT_EVIDENCE (kể cả khi vẫn ONLINE hay nhận trip_offer khác sau >=15 phút: không chứng minh hay bác bỏ được lý do y tế)."
+  ]
+}

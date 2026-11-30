@@ -1,0 +1,7 @@
+{
+  "contradicted": [],
+  "supported": [],
+  "insufficient": [
+    "GPS_OFF: PERMISSION_REVOKED khi khai máy nóng tự ngắt."
+  ]
+}

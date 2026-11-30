@@ -99,13 +99,13 @@ class Settings(BaseSettings):
 
     # ── LLM Provider & DeepSeek API ─────────────────────────────────────
     llm_provider: str = Field(
-        default="deepseek",
+        default="nvidia",
         description="deepseek | nvidia (tự động chuyển sang NVIDIA NIM nếu DeepSeek không có hoặc lỗi)",
     )
     deepseek_api_key: str = Field(default="", description="DeepSeek API Key")
     deepseek_base_url: str = Field(default="https://api.deepseek.com", description="DeepSeek API Base URL")
     deepseek_model: str = Field(default="deepseek-chat", description="deepseek-chat | deepseek-reasoner")
-    judge_provider: str = Field(default="deepseek", description="Model của agent judge: nvidia (NIM VLM) | deepseek")
+    judge_provider: str = Field(default="deepseek", description="Model của agent judge: deepseek | nvidia (NIM VLM, nemotron)")
     judge_deepseek_model: str = Field(default="deepseek-reasoner", description="Model DeepSeek khi JUDGE_PROVIDER=deepseek")
     llm_fallback_status_codes: list[int] = Field(
         default=[429, 408, 500, 502, 503, 504, 400, 401, 403, 404],

@@ -1,0 +1,10 @@
+{
+  "contradicted": [],
+  "supported": [
+    "BOT_AUTO_ACCEPT.1/.2 (1): trip_offer response_time_ms dao động tự nhiên (>300ms, vd 400–2100ms) + device_info sạch (mock_location=0, rooted=0, không automation_flag/autoclick) → SUPPORTED.",
+    "BOT_AUTO_ACCEPT.1/.2 (2): nếu app_event_log có AUTO_ACCEPT_FEATURE_ENABLED / PLATFORM_AUTO_ACCEPT thì response_time_ms nhanh (~190–210ms) là do tính năng của nền tảng → SUPPORTED (KHÔNG gắn CONTRADICTED vì response_time_ms nhanh khi PLATFORM_AUTO_ACCEPT đang bật)."
+  ],
+  "insufficient": [
+    "BOT_AUTO_ACCEPT 250–350ms với device_info sạch."
+  ]
+}

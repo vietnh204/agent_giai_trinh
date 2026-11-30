@@ -1,6 +1,7 @@
 {
-  "status": "PROPOSED_NOT_IMPLEMENTED",
+  "status": "IMPLEMENTED_EXPO_WEBVIEW",
   "version": "1.0",
+  "host_app": "mobile-host/expo-app",
   "request_schema": "../schemas/bridge_request.schema.json",
   "messages": [
     {
@@ -9,7 +10,8 @@
       "response_fields": [
         "case_id",
         "bridge_version",
-        "capabilities"
+        "capabilities",
+        "platform"
       ],
       "notes": "Backend validates session and case permission."
     },
@@ -17,15 +19,21 @@
       "type": "PICK_EVIDENCE",
       "payload": {
         "case_id": "DEMO_C001",
+        "source": "camera",
         "allowed_types": [
           "image/jpeg",
-          "image/png"
+          "image/png",
+          "image/webp",
+          "application/pdf"
         ]
       },
       "response_fields": [
-        "evidence_id"
+        "evidence_id",
+        "name",
+        "mime",
+        "base64"
       ],
-      "notes": "Host uploads using its permitted flow and returns evidence ID; avoid large base64 messages."
+      "notes": "Host may upload directly and return evidence_id, or return compressed base64/name/mime for WebView session upload."
     },
     {
       "type": "SUBMISSION_COMPLETED",
