@@ -13,7 +13,7 @@ export default function Sidebar({ activeTab, onSelectTab, actionCount, historyBa
   return (
     <aside
       id="app-sidebar"
-      className="hidden md:flex fixed left-0 top-16 bottom-0 w-64 bg-white border-r border-slate-200 z-40 flex-col justify-between py-5 px-3"
+      className="hidden md:flex fixed left-0 top-16 bottom-0 w-72 bg-white border-r border-slate-200 z-40 flex-col justify-between py-5 px-3 [&_button>div]:whitespace-nowrap [&_button>span:last-child]:shrink-0"
     >
       <div className="space-y-4">
         {/* Section Heading */}
