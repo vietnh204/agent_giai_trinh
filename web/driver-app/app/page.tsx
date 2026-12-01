@@ -117,7 +117,7 @@ export default function Home() {
         historyBadge={historyBadge}
       />
 
-      <div className="md:pl-64 pt-16 min-h-screen pb-24 md:pb-16 flex-1 flex flex-col">
+      <div className="md:pl-72 pt-16 min-h-screen pb-24 md:pb-16 flex-1 flex flex-col">
         <main className="w-full max-w-7xl mx-auto p-3 sm:p-5 lg:p-8 space-y-6 flex-1">
           {activeTab === "tong-quan" && (
             <OverviewView overview={overview} onNavigateTab={(tab) => setActiveTab(tab)} />

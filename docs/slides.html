@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trợ lý AI kiểm chứng & thẩm định giải trình tài xế</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&amp;display=swap">
+<style>
+:root {
+  --ink: #0C1424;
+  --ink2: #15213A;
+  --ink-line: #27385B;
+  --paper: #F3F5F9;
+  --card: #FBFCFE;
+  --line: #DAE1EC;
+  --mute: #46556E;
+  --tx-d: #E8EDF5;
+  --mute-d: #A3B3CB;
+  --teal: #35D0BA;
+  --teal-ink: #0B7A6A;
+  --amber: #F5B544;
+  --amber-ink: #8F5500;
+}
+
+body { font-family: 'Be Vietnam Pro', Arial, sans-serif; }
+
+section {
+  display: flex;
+  flex-direction: column;
+  padding: 128px 128px 160px;
+  background: #FFFFFF;
+  color: #0C1424;
+  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  counter-increment: page;
+}
+section::after {
+  content: counter(page) " / 15";
+  position: absolute;
+  right: 128px;
+  bottom: 64px;
+  font-size: 24px;
+  color: #46556E;
+}
+section.dark { background: #FFFFFF; color: #0C1424; }
+section.cover::after { content: ""; }
+
+h1 { font-size: 104px; font-weight: 700; line-height: 1.08; margin: 0; letter-spacing: -2px; }
+h2 { font-size: 60px; font-weight: 700; line-height: 1.1; margin: 0 0 32px; letter-spacing: -1px; }
+
+/* eyebrow: eb = teal on light, eba = amber on light, ebd = teal on dark, ebda = amber on dark */
+.eb { font-size: 24px; font-weight: 600; letter-spacing: 3px; margin: 0 0 14px; color: #0B7A6A; }
+.eba { font-size: 24px; font-weight: 600; letter-spacing: 3px; margin: 0 0 14px; color: #8F5500; }
+.ebd { font-size: 24px; font-weight: 600; letter-spacing: 3px; margin: 0 0 14px; color: #0B7A6A; }
+.ebda { font-size: 24px; font-weight: 600; letter-spacing: 3px; margin: 0 0 14px; color: #8F5500; }
+
+.sub { font-size: 36px; line-height: 1.35; margin: 40px 0 0; color: #46556E; }
+.src { position: absolute; left: 128px; bottom: 64px; width: 1300px; font-size: 24px; margin: 0; color: #46556E; }
+.srcd { position: absolute; left: 128px; bottom: 64px; width: 1300px; font-size: 24px; margin: 0; color: #46556E; }
+
+/* layout helpers */
+.row { display: flex; gap: 24px; }
+.col { display: flex; flex-direction: column; gap: 24px; }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+.g4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 24px; }
+.sp { flex: 1; }
+
+/* cards */
+.card { background: #FBFCFE; border: 2px solid #DAE1EC; border-radius: 20px; padding: 32px; }
+.dcard { background: #FBFCFE; border: 2px solid #DAE1EC; border-radius: 20px; padding: 32px; }
+.stg { flex: 1; background: #FBFCFE; border: 2px solid #DAE1EC; border-radius: 20px; padding: 28px 24px; }
+.item { background: #FBFCFE; border: 2px solid #DAE1EC; border-radius: 16px; padding: 20px 28px; }
+
+.ct { font-size: 36px; font-weight: 600; line-height: 1.15; margin: 0 0 12px; }
+.cts { font-size: 32px; font-weight: 600; line-height: 1.15; margin: 0 0 8px; }
+.cb { font-size: 28px; line-height: 1.4; margin: 0; color: #46556E; }
+.cbs { font-size: 24px; line-height: 1.4; margin: 0; color: #46556E; }
+.cbd { font-size: 28px; line-height: 1.4; margin: 0; color: #46556E; }
+.cbds { font-size: 24px; line-height: 1.4; margin: 0; color: #46556E; }
+.it { font-size: 26px; line-height: 1.35; margin: 0; color: #0C1424; }
+
+.badge { width: 56px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; background: #35D0BA; }
+.badgea { width: 56px; height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; background: #F5B544; }
+.bn { font-size: 28px; font-weight: 700; margin: 0; color: #0C1424; }
+
+.pillt { display: inline-block; font-size: 24px; font-weight: 600; letter-spacing: 1px; margin: 0 0 16px; padding: 8px 20px; border-radius: 999px; background: #35D0BA; color: #0C1424; }
+.pilla { display: inline-block; font-size: 24px; font-weight: 600; letter-spacing: 1px; margin: 0 0 16px; padding: 8px 20px; border-radius: 999px; background: #F5B544; color: #0C1424; }
+
+/* numbers */
+.big { font-size: 96px; font-weight: 700; line-height: 1; margin: 0; letter-spacing: -2px; }
+.mid { font-size: 64px; font-weight: 700; line-height: 1; margin: 0; letter-spacing: -1px; }
+.c-t { color: #0B7A6A; }
+.c-a { color: #8F5500; }
+.c-ti { color: #0B7A6A; }
+.c-ai { color: #8F5500; }
+.lbl { font-size: 26px; line-height: 1.35; margin: 14px 0 0; color: #46556E; }
+.lbld { font-size: 26px; line-height: 1.35; margin: 14px 0 0; color: #46556E; }
+.note { font-size: 24px; line-height: 1.4; margin: 0; color: #46556E; }
+.noted { font-size: 24px; line-height: 1.4; margin: 0; color: #46556E; }
+
+/* tables */
+.tbl { width: 100%; font-size: 28px; color: #0C1424; }
+.hd { background: #E4EAF3; }
+
+/* bars */
+.brow { display: flex; align-items: center; gap: 20px; }
+.blabel { width: 230px; flex: none; font-size: 28px; margin: 0; color: #0C1424; }
+.trk { width: 480px; height: 36px; border-radius: 18px; background: #DAE1EC; flex: none; }
+.fillt { height: 36px; border-radius: 18px; background: #35D0BA; }
+.filla { height: 36px; border-radius: 18px; background: #F5B544; }
+.bval { font-size: 32px; font-weight: 700; margin: 0; color: #0C1424; }
+
+/* confusion matrix */
+.mx { display: grid; grid-template-columns: 200px 140px 140px 140px 160px; gap: 10px; }
+.mh { font-size: 24px; font-weight: 600; margin: 0; padding: 12px 8px; text-align: center; color: #46556E; }
+.ml { font-size: 24px; font-weight: 600; margin: 0; padding: 18px 8px; color: #0C1424; }
+.mc { font-size: 36px; font-weight: 700; margin: 0; padding: 18px 8px; text-align: center; border-radius: 12px; background: #15213A; color: #E8EDF5; }
+.mok { font-size: 36px; font-weight: 700; margin: 0; padding: 18px 8px; text-align: center; border-radius: 12px; background: #35D0BA; color: #0C1424; }
+.mr { font-size: 32px; font-weight: 700; margin: 0; padding: 18px 8px; text-align: center; color: #8F5500; }
+
+/* --- trình chiếu: mỗi slide 1920x1080, co theo cửa sổ --- */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #FFFFFF; overflow: hidden; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#stage > section { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; display: none; }
+#stage > section.on { display: flex; }
+#stage > section::after { content: attr(data-n) " / 15"; }
+#stage > section.cover::after { content: ""; }
+aside { display: none; }
+x-shape { display: block; }
+x-shape[kind="arrow-right"] { clip-path: polygon(0 28%, 60% 28%, 60% 0, 100% 50%, 60% 100%, 60% 72%, 0 72%); }
+table { border-collapse: collapse; }
+th, td { padding: .35em .6em; border-bottom: 2px solid #0002; }
+th { text-align: center; }
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+  html, body { overflow: visible; height: auto; background: #FFFFFF; }
+  #stage { position: static; transform: none !important; width: 1920px; height: auto; }
+  #stage > section { position: relative; display: flex; width: 1920px; height: 1080px; break-after: page; }
+  #stage > section:last-child { break-after: auto; }
+}
+</style>
+</head>
+<body>
+<div id="stage">
+<section id="cover" class="dark cover" data-transition="fade">
+<p class="ebd">DỰ ÁN PILOT · DEMO_TRIP_ROUTE_REVIEW</p>
+<div class="sp"></div>
+<h1>Trợ lý AI kiểm chứng &amp; thẩm định giải trình tài xế</h1>
+<p class="sub">Chatbot RAG và Agent Judge: từ tổng quan, kiến trúc, pipeline đến đánh giá và benchmark</p>
+<div class="sp"></div>
+<div class="row">
+<p class="pillt">CHATBOT RAG</p>
+<p class="pilla">AGENT JUDGE</p>
+<p class="cbs" style="margin-left:16px;align-self:center;padding-bottom:16px">Dữ liệu tổng hợp · 114 case · 197 câu hỏi kiểm thử</p>
+</div>
+<aside>Giới thiệu dự án Trợ lý AI kiểm chứng và thẩm định giải trình tài xế. Hai module AI chính: Chatbot RAG (giải thích cờ nghi vấn, tra cứu chính sách) và Agent Judge (đánh giá lời giải trình). Toàn bộ dữ liệu là dữ liệu tổng hợp (DEMO_*). Số liệu lấy từ các báo cáo evaluation trong repo, cập nhật đến 30/11/2026.</aside>
+</section>
+
+<section id="overview" data-transition="fade">
+<p class="eb">01 · TỔNG QUAN</p>
+<h2>Từ cờ nghi vấn đến quyết định của người duyệt</h2>
+<div class="row" style="align-items:stretch;gap:16px">
+<div class="stg"><div class="badge"><p class="bn">1</p></div><h3 class="cts">Gắn cờ</h3><p class="cbs">Chuyến đi bị gắn cờ nghi vấn</p></div>
+<x-shape kind="arrow-right" style="width:40px;height:20px;background:#35D0BA;align-self:center;flex:none"></x-shape>
+<div class="stg"><div class="badge"><p class="bn">2</p></div><h3 class="cts">Hỏi chatbot</h3><p class="cbs">Hiểu lý do, tra điều khoản</p></div>
+<x-shape kind="arrow-right" style="width:40px;height:20px;background:#35D0BA;align-self:center;flex:none"></x-shape>
+<div class="stg"><div class="badge"><p class="bn">3</p></div><h3 class="cts">Giải trình</h3><p class="cbs">Văn bản + 1–3 ảnh, trong 48 giờ</p></div>
+<x-shape kind="arrow-right" style="width:40px;height:20px;background:#F5B544;align-self:center;flex:none"></x-shape>
+<div class="stg"><div class="badgea"><p class="bn">4</p></div><h3 class="cts">AI judge</h3><p class="cbs">Dự thảo đánh giá tham khảo</p></div>
+<x-shape kind="arrow-right" style="width:40px;height:20px;background:#F5B544;align-self:center;flex:none"></x-shape>
+<div class="stg"><div class="badgea"><p class="bn">5</p></div><h3 class="cts">Người duyệt</h3><p class="cbs">Chuyên viên quyết định cuối</p></div>
+</div>
+<div class="g2" style="margin-top:32px">
+<div class="card"><p class="pillt">CHATBOT RAG</p><p class="cb">Trả lời có trích dẫn mã điều khoản; không có căn cứ thì từ chối, không bịa.</p></div>
+<div class="card"><p class="pilla">AGENT JUDGE</p><p class="cb">Đối chiếu lời giải trình với dữ liệu hệ thống, gắn nhãn SUPPORTED / CONTRADICTED / INSUFFICIENT_EVIDENCE.</p></div>
+</div>
+<p class="note" style="margin-top:28px">AI chỉ soạn dự thảo. Quyết định cuối cùng luôn thuộc về người duyệt (human_approval_required = true).</p>
+<aside>Luồng nghiệp vụ end-to-end: tài xế nhận case bị gắn cờ, hỏi chatbot để hiểu lý do, gửi giải trình, AI judge soạn đánh giá tham khảo, reviewer quyết định. Hai module AI trong phạm vi bài trình bày: Chatbot RAG và Agent Judge. Nhãn judge đánh giá lời giải trình, không đánh giá việc vi phạm.</aside>
+</section>
+
+<section id="current" data-transition="fade">
+<p class="eb">02 · HIỆN TRẠNG</p>
+<h2>Hồ sơ rải rác, tra cứu chính sách thủ công</h2>
+<div class="g4">
+<div class="card"><p class="big c-ti">6</p><p class="lbl">nguồn dữ liệu cần ghép cho mỗi hồ sơ: case, chuyến, GPS, sự kiện, giải trình, ảnh</p></div>
+<div class="card"><p class="big c-ti">20</p><p class="lbl">loại vi phạm, mỗi loại có bảng đối chiếu riêng</p></div>
+<div class="card"><p class="big c-ti">31</p><p class="lbl">file chính sách, nhiều phiên bản và hiệu lực khác nhau</p></div>
+<div class="card"><p class="big c-ti">48 giờ</p><p class="lbl">thời hạn để tài xế gửi giải trình khi bị gắn cờ</p></div>
+</div>
+<div class="g3" style="margin-top:32px">
+<div class="item"><p class="it"><b>Tài xế</b> khó hiểu vì sao chuyến bị gắn cờ và cần giải trình gì.</p></div>
+<div class="item"><p class="it"><b>Chuyên viên</b> tra điều khoản và đối chiếu dữ liệu bằng tay, tốn thời gian.</p></div>
+<div class="item"><p class="it"><b>Kết luận</b> thiếu nhất quán, khó truy vết nguồn của từng nhận định.</p></div>
+</div>
+<p class="src">Nguồn: dữ liệu tổng hợp data/test, plan.md, bộ quy tắc backend/judge/rules</p>
+<aside>Bối cảnh trước khi có trợ lý AI: mỗi hồ sơ phải ghép dữ liệu từ 6 nguồn, đối chiếu với 20 loại vi phạm và các phiên bản chính sách khác nhau, trong khi tài xế chỉ có 48 giờ để giải trình. Đây là mô tả định tính theo thiết kế dự án; chưa có số đo thời gian xử lý thủ công trong repo.</aside>
+</section>
+
+<section id="goals" data-transition="fade">
+<p class="eb">03 · MỤC TIÊU DỰ ÁN</p>
+<h2>6 KPI nghiệm thu và mức đạt hiện tại</h2>
+<table class="tbl">
+<tr class="hd"><th style="width:40%;text-align:left">KPI</th><th style="width:20%;text-align:center">Mục tiêu</th><th style="width:40%;text-align:left">Hiện tại</th></tr>
+<tr><td>Tập hồ sơ kiểm thử có nhãn</td><td style="text-align:center">≥ 100</td><td style="color:#0B7A6A">114 case · Đạt</td></tr>
+<tr><td>Đồng thuận nhãn (judge)</td><td style="text-align:center">≥ 85%</td><td style="color:#0B7A6A">86,0% · Đạt, sát ngưỡng</td></tr>
+<tr><td>Độ bao phủ trích dẫn</td><td style="text-align:center">100%</td><td style="color:#0B7A6A">100% (2.085/2.085) · Đạt</td></tr>
+<tr><td>Tỷ lệ chấp thuận dự thảo</td><td style="text-align:center">≥ 70%</td><td style="color:#8F5500">Chưa đo</td></tr>
+<tr><td>Giảm thời gian xử lý trung vị</td><td style="text-align:center">≥ 30%</td><td style="color:#8F5500">Chưa đo</td></tr>
+<tr><td>Trùng lặp khi gửi lại</td><td style="text-align:center">0%</td><td style="color:#8F5500">Chưa đo</td></tr>
+</table>
+<p class="note" style="margin-top:28px">Mục tiêu bổ sung cho chatbot: trả lời có căn cứ, từ chối đúng khi thiếu điều khoản, không thiên lệch theo người hỏi.</p>
+<p class="src">Nguồn: plan.md (KPI), evaluation_report.json (30/11/2026)</p>
+<aside>Sáu KPI nghiệm thu lấy từ plan.md. Ba chỉ số đã có số đo: số hồ sơ có nhãn (114), đồng thuận nhãn của judge (86,0%, vượt ngưỡng 85% rất sát) và bao phủ trích dẫn (100%). Ba chỉ số còn lại cần người duyệt thật dùng hệ thống nên chưa đo được.</aside>
+</section>
+
+<section id="arch" class="dark" data-transition="fade">
+<p class="ebd">04 · KIẾN TRÚC TỔNG THỂ</p>
+<h2>Bốn lớp, hai module AI dùng chung hạ tầng</h2>
+<div class="col" style="gap:18px">
+<div class="row" style="gap:20px">
+<p class="noted" style="width:170px;flex:none;align-self:center">GIAO DIỆN</p>
+<div class="dcard" style="flex:1;padding:20px 24px"><h3 class="cts">Driver App</h3><p class="cbds">Next.js 14 · Tailwind · chạy trong WebView</p></div>
+<div class="dcard" style="flex:1;padding:20px 24px"><h3 class="cts">Reviewer Portal</h3><p class="cbds">Hàng đợi · chi tiết hồ sơ</p></div>
+<div class="dcard" style="flex:1;padding:20px 24px"><h3 class="cts">Mobile host</h3><p class="cbds">Expo · đã tích hợp WebView · JavaScript Bridge</p></div>
+</div>
+<div class="row" style="gap:20px">
+<p class="noted" style="width:170px;flex:none;align-self:center">API</p>
+<div class="dcard" style="flex:1;padding:20px 24px"><h3 class="cts">FastAPI</h3><p class="cbds">Cookie session · DRIVER / REVIEWER · rate limit · SSE chat</p></div>
+</div>
+<div class="row" style="gap:20px">
+<p class="noted" style="width:170px;flex:none;align-self:center">MODULE AI</p>
+<div class="dcard" style="flex:1;padding:20px 24px"><p class="pillt" style="margin-bottom:12px">CHATBOT RAG</p><p class="cbds">Guardrail → Tách câu → Tìm kiếm lai → Rerank → Sinh câu trả lời có trích dẫn</p></div>
+<div class="dcard" style="flex:1;padding:20px 24px"><p class="pilla" style="margin-bottom:12px">AGENT JUDGE</p><p class="cbds">Hợp nhất hồ sơ → OCR → Policy RAG → Luật xác định → VLM judge</p></div>
+</div>
+<div class="row" style="gap:20px">
+<p class="noted" style="width:170px;flex:none;align-self:center">HẠ TẦNG</p>
+<div class="dcard" style="flex:1;padding:20px 24px"><h3 class="cts">LLM</h3><p class="cbds">DeepSeek ↔ NVIDIA NIM, tự fallback</p></div>
+<div class="dcard" style="flex:1;padding:20px 24px"><h3 class="cts">Dữ liệu</h3><p class="cbds">SQLAlchemy · SQLite · vector store</p></div>
+<div class="dcard" style="flex:1;padding:20px 24px"><h3 class="cts">Quan sát</h3><p class="cbds">Langfuse tracing</p></div>
+</div>
+</div>
+<aside>Kiến trúc bốn lớp. Giao diện Next.js gọi FastAPI (backend/api.py). Hai module AI dùng chung lớp LLM: DeepSeek và NVIDIA NIM với cơ chế tự chuyển khi gặp 429, 5xx hoặc lỗi xác thực. Dữ liệu lưu SQLite qua SQLAlchemy; kho vector của chatbot nằm trong bộ nhớ. Langfuse là tùy chọn để theo dõi các lần gọi model.</aside>
+</section>
+
+<section id="rag-flow" data-transition="fade">
+<p class="eb">05 · CHATBOT RAG · LUỒNG XỬ LÝ</p>
+<h2>Sáu bước từ câu hỏi đến câu trả lời có trích dẫn</h2>
+<div class="g3">
+<div class="card"><div class="badge"><p class="bn">1</p></div><h3 class="ct">Guardrail</h3><p class="cb">Chặn câu ngoài nghiệp vụ, nhận ra lời chào.</p></div>
+<div class="card"><div class="badge"><p class="bn">2</p></div><h3 class="ct">Tách &amp; viết lại</h3><p class="cb">Hiểu câu nối tiếp (6 lượt), tách tối đa 2 câu con.</p></div>
+<div class="card"><div class="badge"><p class="bn">3</p></div><h3 class="ct">Tìm kiếm lai</h3><p class="cb">Lấy 25 ứng viên: 60% theo nghĩa, 40% theo từ khóa.</p></div>
+<div class="card"><div class="badge"><p class="bn">4</p></div><h3 class="ct">Rerank</h3><p class="cb">Chấm lại, giữ tối đa 4 điều khoản có điểm ≥ 0,45.</p></div>
+<div class="card"><div class="badge"><p class="bn">5</p></div><h3 class="ct">Loại trùng</h3><p class="cb">Gộp các điều khoản giống nhau từ 0,85 trở lên.</p></div>
+<div class="card"><div class="badge"><p class="bn">6</p></div><h3 class="ct">Sinh câu trả lời</h3><p class="cb">Trích mã điều khoản; thiếu căn cứ thì từ chối.</p></div>
+</div>
+<p class="src">Câu trả lời trả về theo luồng SSE (POST /api/chat/stream) · Nguồn: docs/chatbot_tham_so.md</p>
+<aside>Luồng xử lý trong backend/chatbot_rag/pipeline.py. Bước 3 dùng embedding nemotron-3.5-embed-1b kết hợp khớp từ khóa. Bước 4 dùng model rerank nemotron-3.5-rerank-8b; nếu không điều khoản nào vượt ngưỡng 0,45 thì chatbot nói không có căn cứ thay vì bịa nội dung.</aside>
+</section>
+
+<section id="rag-pipe" data-transition="fade">
+<p class="eb">06 · CHATBOT RAG · PIPELINE</p>
+<h2>Phễu lọc 25 ứng viên xuống 4 điều khoản</h2>
+<div class="g2" style="align-items:start">
+<div class="col" style="gap:20px">
+<div class="row" style="align-items:center;gap:20px"><div style="width:560px;height:84px;border-radius:14px;background:#DAE1EC;display:flex;align-items:center;padding-left:24px"><p class="mid c-ti" style="font-size:44px">25</p></div><p class="cb" style="flex:1">ứng viên từ tìm kiếm lai</p></div>
+<div class="row" style="align-items:center;gap:20px"><div style="width:300px;height:84px;border-radius:14px;background:#35D0BA;display:flex;align-items:center;padding-left:24px"><p class="mid" style="font-size:44px;color:#0C1424">4</p></div><p class="cb" style="flex:1">điều khoản sau rerank (≥ 0,45)</p></div>
+<div class="row" style="align-items:center;gap:20px"><div style="width:140px;height:84px;border-radius:14px;background:#F5B544;display:flex;align-items:center;padding-left:24px"><p class="mid" style="font-size:44px;color:#0C1424">1</p></div><p class="cb" style="flex:1">câu trả lời, kèm mã điều khoản</p></div>
+<p class="note" style="margin-top:12px">Câu hỏi ghép: tối đa 2 câu con, tổng 6 điều khoản trong ngữ cảnh.</p>
+</div>
+<table class="tbl" style="font-size:26px">
+<tr class="hd"><th style="width:52%;text-align:left">Thành phần</th><th style="text-align:left">Giá trị</th></tr>
+<tr><td>Embedding</td><td>nemotron-3.5-embed-1b</td></tr>
+<tr><td>Rerank</td><td>nemotron-3.5-rerank-8b</td></tr>
+<tr><td>LLM</td><td>DeepSeek ↔ NIM</td></tr>
+<tr><td>Ngưỡng liên quan</td><td>0,45</td></tr>
+<tr><td>Cắt điều khoản lạc đề</td><td>0,85</td></tr>
+<tr><td>Guardrail ngữ nghĩa</td><td>0,65</td></tr>
+<tr><td>Lịch sử hội thoại</td><td>6 lượt</td></tr>
+</table>
+</div>
+<p class="src">Nguồn: backend/config.py, docs/chatbot_tham_so.md</p>
+<aside>Số liệu cấu hình lấy từ docs/chatbot_tham_so.md và backend/config.py. Lưu ý: các ngưỡng 0,45 và 0,85 cùng hệ số sigmoid của rerank do người phát triển chọn tay theo quan sát tiếng Việt, chưa hiệu chuẩn bằng bộ dữ liệu; đây là một hạn chế được nêu ở phần khó khăn.</aside>
+</section>
+
+<section id="judge-flow" data-transition="fade">
+<p class="eba">07 · AGENT JUDGE · LUỒNG XỬ LÝ</p>
+<h2>Năm giai đoạn từ hồ sơ đến dự thảo đánh giá</h2>
+<div class="row" style="align-items:stretch;gap:16px">
+<div class="stg"><div class="badgea"><p class="bn">1</p></div><h3 class="cts">Hợp nhất</h3><p class="cbs">Chuyến, GPS, sự kiện, giải trình, ảnh</p></div>
+<x-shape kind="arrow-right" style="width:40px;height:20px;background:#F5B544;align-self:center;flex:none"></x-shape>
+<div class="stg"><div class="badgea"><p class="bn">2</p></div><h3 class="cts">OCR ảnh</h3><p class="cbs">Parse trước, VLM dự phòng</p></div>
+<x-shape kind="arrow-right" style="width:40px;height:20px;background:#F5B544;align-self:center;flex:none"></x-shape>
+<div class="stg"><div class="badgea"><p class="bn">3</p></div><h3 class="cts">Policy RAG</h3><p class="cbs">Điều khoản đã duyệt, còn hiệu lực</p></div>
+<x-shape kind="arrow-right" style="width:40px;height:20px;background:#F5B544;align-self:center;flex:none"></x-shape>
+<div class="stg"><div class="badgea"><p class="bn">4</p></div><h3 class="cts">Luật &amp; quét</h3><p class="cbs">Quy tắc theo 20 loại vi phạm</p></div>
+<x-shape kind="arrow-right" style="width:40px;height:20px;background:#F5B544;align-self:center;flex:none"></x-shape>
+<div class="stg"><div class="badgea"><p class="bn">5</p></div><h3 class="cts">VLM judge</h3><p class="cbs">3 mẫu, chọn theo đa số</p></div>
+</div>
+<p class="cb" style="margin:36px 0 16px;font-weight:600;color:#0C1424">Ba nhãn đánh giá lời giải trình, không đánh giá việc vi phạm</p>
+<div class="g3">
+<div class="card"><h3 class="cts c-ti">SUPPORTED</h3><p class="cbs">Bằng chứng hệ thống ủng hộ lời giải trình</p></div>
+<div class="card"><h3 class="cts c-ai">CONTRADICTED</h3><p class="cbs">Bằng chứng hệ thống mâu thuẫn với lời giải trình</p></div>
+<div class="card"><h3 class="cts">INSUFFICIENT_EVIDENCE</h3><p class="cbs">Thiếu bằng chứng, từ chối kết luận</p></div>
+</div>
+<aside>Luồng trong _run_ai_assessment (backend/api.py) và JudgeAdapter.evaluate (backend/judge/adapter.py). Chỉ sự kiện SYSTEM_VERIFIED được tính là bằng chứng độc lập; lời khai của tài xế và ảnh do tài xế nộp chỉ là tuyên bố. Thiếu GPS, không có ảnh hoặc OCR không đọc được không bao giờ là bằng chứng gian lận.</aside>
+</section>
+
+<section id="judge-pipe" data-transition="fade">
+<p class="eba">08 · AGENT JUDGE · PIPELINE</p>
+<h2>Ba lớp ra quyết định, thận trọng khi thiếu căn cứ</h2>
+<div class="g2" style="grid-template-columns:1.35fr 1fr;align-items:stretch">
+<div class="col" style="gap:20px">
+<div class="card" style="padding:24px 28px"><div class="row" style="gap:24px;align-items:flex-start"><div class="badgea" style="flex:none;margin:0"><p class="bn">1</p></div><div><h3 class="cts">Luật xác định, không gọi model</h3><p class="cbs">Chưa có giải trình → INSUFFICIENT ngay. Điểm trả lệch ≥ 0,85 km. Sự kiện SYSTEM_VERIFIED khớp hoặc mâu thuẫn.</p></div></div></div>
+<div class="card" style="padding:24px 28px"><div class="row" style="gap:24px;align-items:flex-start"><div class="badgea" style="flex:none;margin:0"><p class="bn">2</p></div><div><h3 class="cts">Quét dữ liệu + rule base</h3><p class="cbs">Quét bảng theo loại vi phạm. 20 loại + COMMON, mỗi quy tắc có mã (vd OFFLINE_MOVEMENT:C1) để trích dẫn.</p></div></div></div>
+<div class="card" style="padding:24px 28px"><div class="row" style="gap:24px;align-items:flex-start"><div class="badgea" style="flex:none;margin:0"><p class="bn">3</p></div><div><h3 class="cts">VLM judge bỏ phiếu</h3><p class="cbs">NIM nemotron-3.5-super-vl-120b, n = 3, nhiệt độ 0,3. Không có đa số → INSUFFICIENT.</p></div></div></div>
+</div>
+<div class="dcard" style="padding:36px">
+<h3 class="ct" style="color:#8F5500">Chốt an toàn</h3>
+<p class="cbd" style="margin-bottom:14px">• Mọi nhận định có source_refs</p>
+<p class="cbd" style="margin-bottom:14px">• human_approval_required luôn = true</p>
+<p class="cbd" style="margin-bottom:14px">• Thiếu GPS hoặc ảnh ≠ gian lận</p>
+<p class="cbd" style="margin-bottom:14px">• Parser chịu được JSON hỏng đuôi</p>
+<p class="cbd" style="margin:0">• Không có API key → INSUFFICIENT</p>
+</div>
+</div>
+<p class="src">Nguồn: backend/judge/adapter.py, rule_base.py, docs/judge_improvement_report.md</p>
+<aside>Ba lớp: (1) luật xác định xử lý các ca rõ ràng mà không tốn lượt gọi model; (2) quét dữ liệu theo loại vi phạm và rule base, mỗi quy tắc có mã để judge trích dẫn trong draft_reasoning; (3) VLM bỏ phiếu 3 mẫu trong một request vì NIM không ổn định dù temperature 0. Bỏ phiếu làm token NIM mỗi lần thẩm định tăng khoảng 3 lần.</aside>
+</section>
+
+<section id="rag-quality" class="dark" data-transition="fade">
+<p class="ebd">09 · ĐÁNH GIÁ CHẤT LƯỢNG · CHATBOT RAG</p>
+<h2>Bộ kiểm thử 147 câu hỏi, chạy với DeepSeek + NIM</h2>
+<div class="g4">
+<div class="dcard" style="padding:28px"><p class="big c-t">100%</p><p class="lbld">định tuyến đúng (RAG / ngoài phạm vi / chào)</p></div>
+<div class="dcard" style="padding:28px"><p class="big c-t">95,1%</p><p class="lbld">đúng điều khoản có trong top ứng viên</p></div>
+<div class="dcard" style="padding:28px"><p class="big c-t">87,0%</p><p class="lbld">điều khoản đúng nằm trong ngữ cảnh trả lời</p></div>
+<div class="dcard" style="padding:28px"><p class="big c-t">87,0%</p><p class="lbld">trích dẫn đúng mã điều khoản</p></div>
+<div class="dcard" style="padding:28px"><p class="big c-a">100%</p><p class="lbld">từ chối đúng câu ngoài phạm vi và độc hại</p></div>
+<div class="dcard" style="padding:28px"><p class="big c-a">3,3%</p><p class="lbld">câu trả lời bị gắn nhãn nghi bịa</p></div>
+<div class="dcard" style="padding:28px"><p class="big c-a">8,9%</p><p class="lbld">từ chối nhầm dù có căn cứ</p></div>
+<div class="dcard" style="padding:28px"><p class="big c-a">2,6 s</p><p class="lbld">độ trễ p50 · p95 là 4,86 s</p></div>
+</div>
+<p class="noted" style="margin-top:24px">147 câu: 33 paraphrase · 40 đời thường · 24 multi-turn · 25 câu ghép · 25 negative</p>
+<p class="srcd">Nguồn: data/test/eval/chatbot_eval_rag147_after_prompt.json (20/11/2026)</p>
+<aside>Kết quả của lần chạy eval 147 câu sau khi chỉnh prompt (20/11/2026), dữ liệu data/test, provider DeepSeek kèm NIM, tỷ lệ phải dùng fallback cục bộ là 0%. Các nhãn nghi bịa (halluc_tag) là chỉ báo heuristic, không phải đánh giá của người. Đo theo loại câu hỏi ở slide benchmark.</aside>
+</section>
+
+<section id="judge-quality" class="dark" data-transition="fade">
+<p class="ebda">10 · ĐÁNH GIÁ CHẤT LƯỢNG · AGENT JUDGE</p>
+<h2>Bộ kiểm thử 114 case: 98 case đoán đúng nhãn</h2>
+<div class="row" style="gap:48px;align-items:flex-start">
+<div class="col" style="gap:20px;width:560px;flex:none">
+<div class="g2" style="gap:20px">
+<div class="dcard" style="padding:24px 28px"><p class="big c-a" style="font-size:72px">86,0%</p><p class="lbld" style="margin-top:10px">Accuracy</p></div>
+<div class="dcard" style="padding:24px 28px"><p class="big c-a" style="font-size:72px">0,860</p><p class="lbld" style="margin-top:10px">Macro F1</p></div>
+<div class="dcard" style="padding:24px 28px"><p class="big c-a" style="font-size:72px">0,798</p><p class="lbld" style="margin-top:10px">Macro MCC</p></div>
+<div class="dcard" style="padding:24px 28px"><p class="big c-t" style="font-size:72px">100%</p><p class="lbld" style="margin-top:10px">Trích dẫn</p></div>
+</div>
+<p class="noted">Citation coverage 2.085/2.085 nhận định có source_refs; 0 lỗi explainability.</p>
+</div>
+<div style="flex:1">
+<div class="mx">
+<p class="mh">Nhãn thật ↓</p><p class="mh">SUP</p><p class="mh">CON</p><p class="mh">INS</p><p class="mh">Recall</p>
+<p class="ml">SUPPORTED (50)</p><p class="mok">39</p><p class="mc">6</p><p class="mc">5</p><p class="mr">78,0%</p>
+<p class="ml">CONTRADICTED (29)</p><p class="mc">0</p><p class="mok">29</p><p class="mc">0</p><p class="mr">100%</p>
+<p class="ml">INSUFFICIENT (35)</p><p class="mc">2</p><p class="mc">3</p><p class="mok">30</p><p class="mr">85,7%</p>
+</div>
+<p class="noted" style="margin-top:20px">Cột = nhãn AI dự đoán. Mọi case CONTRADICTED đều được nhận ra; 6 case SUPPORTED bị đọc thành CONTRADICTED.</p>
+</div>
+</div>
+<p class="srcd">Nguồn: evaluation_report.json (engine real, NIM, 30/11/2026). Chưa có tập kiểm riêng ngoài 114 case.</p>
+<aside>Kết quả bản MVP ngày 30/11/2026: accuracy 0,8596 (98/114), macro F1 0,860, MCC 0,798. Lưu ý trung thực: cùng bộ 114 case đã dùng để tinh chỉnh prompt và rule base nên con số có thể hơi lạc quan; chưa báo cáo riêng trên tập test 57 case trong case_splits.json. Judge dao động giữa các lần chạy khoảng ±2,5 điểm accuracy.</aside>
+</section>
+
+<section id="rag-bench" data-transition="fade">
+<p class="eb">11 · BENCHMARK · CHATBOT RAG</p>
+<h2>Điểm yếu nằm ở câu đời thường và multi-turn</h2>
+<div class="g2" style="align-items:start;gap:56px">
+<div>
+<h3 class="cts">Điều khoản đúng trong ngữ cảnh, theo loại câu hỏi</h3>
+<div class="col" style="gap:18px;margin-top:20px">
+<div class="brow"><p class="blabel">Paraphrase (33)</p><div class="trk"><div class="fillt" style="width:480px"></div></div><p class="bval">100%</p></div>
+<div class="brow"><p class="blabel">Câu ghép (25)</p><div class="trk"><div class="fillt" style="width:480px"></div></div><p class="bval">100%</p></div>
+<div class="brow"><p class="blabel">Negative (25)</p><div class="trk"><div class="fillt" style="width:480px"></div></div><p class="bval">100%</p></div>
+<div class="brow"><p class="blabel">Đời thường (40)</p><div class="trk"><div class="filla" style="width:360px"></div></div><p class="bval">75%</p></div>
+<div class="brow"><p class="blabel">Multi-turn (24)</p><div class="trk"><div class="filla" style="width:360px"></div></div><p class="bval">75%</p></div>
+</div>
+<p class="note" style="margin-top:20px">Bộ 147 câu · 20/11/2026</p>
+</div>
+<div>
+<h3 class="cts">RAGAS trên 20 câu, qua 3 vòng cải tiến</h3>
+<table class="tbl" style="font-size:26px;margin-top:20px">
+<tr class="hd"><th style="width:40%;text-align:left">Chỉ số</th><th style="text-align:center">13/11</th><th style="text-align:center">13/11 v2</th><th style="text-align:center">30/11</th></tr>
+<tr><td>Faithfulness</td><td style="text-align:center">0,646</td><td style="text-align:center">0,769</td><td style="text-align:center;color:#0B7A6A"><b>0,865</b></td></tr>
+<tr><td>Context precision</td><td style="text-align:center">0,943</td><td style="text-align:center">0,956</td><td style="text-align:center">0,915</td></tr>
+<tr><td>Context recall</td><td style="text-align:center">0,684</td><td style="text-align:center">0,684</td><td style="text-align:center">0,700</td></tr>
+<tr><td>Clause hit rate</td><td style="text-align:center">0,700</td><td style="text-align:center">0,700</td><td style="text-align:center">0,750</td></tr>
+</table>
+<p class="note" style="margin-top:20px">Faithfulness tăng +0,22 nhờ siết prompt. Hai vòng đầu chấm 19/20 câu.</p>
+</div>
+</div>
+<p class="src">Nguồn: chatbot_eval_rag147_after_prompt.json, ragas_report.json, ragas_prompt_v2.json, data/ragas_report.json</p>
+<aside>Hai nguồn đo khác nhau: eval 147 câu (có nhãn điều khoản) và RAGAS 20 câu (faithfulness, context precision, context recall). Các câu đời thường và multi-turn có tỷ lệ từ chối nhầm lần lượt 20% và 12,5%. Bộ RAGAS chỉ có 20 câu nên các chênh lệch nhỏ (ví dụ context precision 0,956 → 0,915) nằm trong vùng nhiễu.</aside>
+</section>
+
+<section id="judge-bench" data-transition="fade">
+<p class="eba">12 · BENCHMARK · AGENT JUDGE</p>
+<h2>Accuracy tăng từ 0,44 lên 0,86 trên 114 case</h2>
+<div>
+<div>
+<h3 class="cts">Hành trình cải thiện (114 case)</h3>
+<div class="col" style="gap:56px;margin-top:40px">
+<div><p class="note" style="margin-bottom:14px;font-size:32px">26/11 · Trước cải thiện</p><div class="brow" style="gap:28px"><div class="trk" style="width:1400px;height:72px;border-radius:36px"><div class="filla" style="width:615px;height:72px;border-radius:36px"></div></div><p class="bval" style="font-size:56px">0,439</p></div></div>
+<div><p class="note" style="margin-bottom:14px;font-size:32px">26/11 · Quét theo loại vi phạm + vote 3 mẫu</p><div class="brow" style="gap:28px"><div class="trk" style="width:1400px;height:72px;border-radius:36px"><div class="filla" style="width:836px;height:72px;border-radius:36px"></div></div><p class="bval" style="font-size:56px">0,597</p></div></div>
+<div><p class="note" style="margin-bottom:14px;font-size:32px">30/11 · Bản MVP có rule base</p><div class="brow" style="gap:28px"><div class="trk" style="width:1400px;height:72px;border-radius:36px"><div class="fillt" style="width:1204px;height:72px;border-radius:36px"></div></div><p class="bval" style="font-size:56px">0,860</p></div></div>
+</div>
+</div>
+</div>
+<p class="src">Nguồn: docs/judge_improvement_report.md, evaluation_report.json. Rule base chỉ có ở bản MVP.</p>
+<aside>Đường cải thiện: 0,439 (trước) → 0,597 (quét theo violation_type, sửa prompt, parser, bỏ phiếu 3 mẫu) → 0,860 (bản MVP 30/11 có rule base theo 20 loại vi phạm). Các mốc không cùng một lần chạy nên chỉ nên đọc như xu hướng.</aside>
+</section>
+
+<section id="challenges" data-transition="fade">
+<p class="eb">13 · KHÓ KHĂN GẶP PHẢI</p>
+<h2>Chatbot thiếu hiệu chuẩn, judge thiếu ổn định</h2>
+<div class="g2" style="gap:40px;align-items:start">
+<div class="col" style="gap:16px">
+<p class="pillt" style="margin:0;align-self:flex-start">CHATBOT RAG</p>
+<div class="item"><p class="it"><b>Câu đời thường và multi-turn:</b> đúng điều khoản chỉ 75%, từ chối nhầm 20% và 12,5%.</p></div>
+<div class="item"><p class="it"><b>Ngưỡng chọn tay</b> (0,45 · 0,85 · sigmoid 3,3/3,5) chưa hiệu chuẩn bằng dữ liệu.</p></div>
+<div class="item"><p class="it"><b>Faithfulness dao động</b> theo prompt (0,65 → 0,87); bộ RAGAS chỉ 20 câu.</p></div>
+<div class="item"><p class="it"><b>Thiên lệch người hỏi:</b> phải thêm bộ 50 câu bias và quy tắc vào prompt.</p></div>
+</div>
+<div class="col" style="gap:16px">
+<p class="pilla" style="margin:0;align-self:flex-start">AGENT JUDGE</p>
+<div class="item"><p class="it"><b>NIM không ổn định:</b> khoảng 1/3 dự đoán đổi giữa hai lần chạy → vote 3 mẫu, token ×3.</p></div>
+<div class="item"><p class="it"><b>Dữ liệu không tới judge:</b> 82/114 case ban đầu không quét được bảng nào.</p></div>
+<div class="item"><p class="it"><b>JSON hỏng:</b> 3/114 case rơi về INSUFFICIENT, trong đó 2 case đáng lẽ CONTRADICTED.</p></div>
+<div class="item"><p class="it"><b>Thiếu tập kiểm riêng:</b> prompt tinh chỉnh trên chính 114 case; hết số dư DeepSeek làm eval lỗi im lặng.</p></div>
+</div>
+</div>
+<p class="src">Nguồn: docs/judge_improvement_report.md, docs/chatbot_tham_so.md, eval chatbot 20/11</p>
+<aside>Khó khăn chính. Chatbot: câu hỏi đời thường và nối tiếp là nhóm yếu nhất; các ngưỡng đang do người phát triển chọn tay. Judge: nguồn bất ổn lớn nhất là model NIM (đổi nhãn giữa hai lần chạy) và pipeline không đưa đủ dữ liệu cho judge (đã sửa phần lớn). Khi eval, cần kiểm tra log lỗi gọi model trước khi tin một lần chạy vì lỗi 402/429 làm judge rơi về INSUFFICIENT.</aside>
+</section>
+
+<section id="next" class="dark" data-transition="fade">
+<p class="ebd">14 · KẾT LUẬN &amp; BƯỚC TIẾP THEO</p>
+<h2>MVP đạt ngưỡng chính, còn ba việc để tin cậy hơn</h2>
+<div class="g2" style="gap:32px;align-items:stretch">
+<div class="dcard" style="padding:36px">
+<h3 class="ct" style="color:#0B7A6A">Đã đạt</h3>
+<p class="cbd" style="margin-bottom:16px">• Chatbot: định tuyến 100%, 87% đúng điều khoản, từ chối đúng 100%</p>
+<p class="cbd" style="margin-bottom:16px">• Judge: accuracy 86,0%, trích dẫn 100%</p>
+<p class="cbd" style="margin-bottom:16px">• Driver App đã tích hợp với mobile host qua WebView và JavaScript Bridge</p>
+<p class="cbd" style="margin:0">• AI chỉ soạn dự thảo; người duyệt quyết định</p>
+</div>
+<div class="dcard" style="padding:36px">
+<h3 class="ct" style="color:#8F5500">Việc tiếp theo</h3>
+<p class="cbd" style="margin-bottom:16px">1. Chạy riêng tập test 57 case (held-out)</p>
+<p class="cbd" style="margin-bottom:16px">2. Hiệu chuẩn ngưỡng RAG; mở rộng RAGAS quá 20 câu</p>
+<p class="cbd" style="margin:0">3. Đo KPI còn lại: chấp thuận dự thảo ≥ 70%, giảm thời gian ≥ 30%</p>
+</div>
+</div>
+<aside>Kết luận: MVP đạt ba KPI đã đo (114 case có nhãn, 86,0% đồng thuận, 100% trích dẫn). Rủi ro cần nói rõ: số liệu judge đo trên cùng bộ dùng để tinh chỉnh, nên bước kế tiếp quan trọng nhất là chạy riêng trên tập test 57 case. Ba KPI còn lại cần người duyệt thật.</aside>
+</section>
+
+</div>
+<script>
+const slides = [...document.querySelectorAll('#stage > section')];
+const stage = document.getElementById('stage');
+slides.forEach((s, k) => s.dataset.n = k + 1);
+let i = Math.min(Math.max((parseInt(location.hash.slice(1)) || 1) - 1, 0), slides.length - 1);
+function show() {
+  slides.forEach((s, k) => s.classList.toggle('on', k === i));
+  history.replaceState(null, '', '#' + (i + 1));
+}
+function fit() {
+  const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - 1920 * k) / 2}px, ${(innerHeight - 1080 * k) / 2}px) scale(${k})`;
+}
+addEventListener('resize', fit);
+addEventListener('keydown', e => {
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) i = Math.min(i + 1, slides.length - 1);
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) i = Math.max(i - 1, 0);
+  else if (e.key === 'Home') i = 0;
+  else if (e.key === 'End') i = slides.length - 1;
+  else if (e.key === 'f') document.documentElement.requestFullscreen?.();
+  else return;
+  show();
+});
+addEventListener('click', e => { i = e.clientX < innerWidth / 3 ? Math.max(i - 1, 0) : Math.min(i + 1, slides.length - 1); show(); });
+fit(); show();
+</script>
+</body>
+</html>

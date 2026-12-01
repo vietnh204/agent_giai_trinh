@@ -80,7 +80,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
             className="w-full pl-9 pr-3 h-9 rounded-xl bg-surface-container-low text-sm focus:outline-none focus:ring-2 focus:ring-primary/30"
           />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={range}
             onChange={(e) => setRange(e.target.value)}

@@ -50,8 +50,8 @@ export const DECISION_LABEL: Record<DecisionCode, string> = {
 };
 
 export const OUTCOME_LABEL: Record<string, { label: string; className: string }> = {
-  SUPPORTED: { label: "Giải trình phù hợp dữ liệu", className: "bg-emerald-100 text-emerald-800" },
-  CONTRADICTED: { label: "Giải trình mâu thuẫn dữ liệu xác minh", className: "bg-rose-100 text-rose-800" },
+  SUPPORTED: { label: "Không vi phạm", className: "bg-emerald-100 text-emerald-800" },
+  CONTRADICTED: { label: "Vi phạm", className: "bg-rose-100 text-rose-800" },
   INSUFFICIENT_EVIDENCE: { label: "Chưa đủ bằng chứng", className: "bg-amber-100 text-amber-900" },
 };
 

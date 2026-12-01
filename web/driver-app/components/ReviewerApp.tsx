@@ -106,7 +106,7 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
         </div>
       </header>
 
-      <aside className="hidden md:flex fixed left-0 top-16 bottom-0 w-64 bg-white border-r border-slate-200 z-40 flex-col py-5 px-3">
+      <aside className="hidden md:flex fixed left-0 top-16 bottom-0 w-72 bg-white border-r border-slate-200 z-40 flex-col py-5 px-3">
         <p className="px-3 pb-2 text-[11px] font-bold text-slate-600 uppercase tracking-wider">Bảng điều khiển</p>
         <nav className="space-y-1.5">
           {nav.map((n) => {
@@ -119,8 +119,8 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
                 onClick={() => (n.id === "hang-doi" ? openQueue(queueTab) : (setView(n.id), setOpenCaseId(null)))}
                 className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl text-sm transition-all ${active ? "bg-[#59c1c7] text-[#004d50] font-bold shadow-sm" : "text-slate-700 hover:bg-slate-100 font-medium"}`}
               >
-                <span className="flex items-center gap-3"><span className="material-symbols-outlined text-[20px]">{n.icon}</span>{n.label}</span>
-                {!!n.badge && <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200">{n.badge}</span>}
+                <span className="flex items-center gap-3 whitespace-nowrap"><span className="material-symbols-outlined text-[20px]">{n.icon}</span>{n.label}</span>
+                {!!n.badge && <span className="shrink-0 px-2 py-0.5 text-xs font-bold rounded-full bg-amber-100 text-amber-800 border border-amber-200">{n.badge}</span>}
               </button>
             );
           })}
@@ -129,13 +129,13 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
 
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 flex">
         {nav.map((n) => (
-          <button key={n.id} type="button" onClick={() => (n.id === "hang-doi" ? openQueue(queueTab) : (setView(n.id), setOpenCaseId(null)))} className={`flex-1 py-2.5 flex flex-col items-center text-xs ${view === n.id ? "text-primary font-bold" : "text-slate-600"}`}>
+          <button key={n.id} type="button" onClick={() => (n.id === "hang-doi" ? openQueue(queueTab) : (setView(n.id), setOpenCaseId(null)))} className={`flex-1 min-w-0 px-1 py-2.5 flex flex-col items-center text-center leading-tight text-[11px] ${view === n.id ? "text-primary font-bold" : "text-slate-600"}`}>
             <span className="material-symbols-outlined text-[22px]">{n.icon}</span>{n.label}
           </button>
         ))}
       </nav>
 
-      <div className="md:pl-64 pt-16 pb-20 md:pb-8">
+      <div className="md:pl-72 pt-16 pb-20 md:pb-8">
         <main className="w-full max-w-7xl mx-auto p-3 sm:p-5 lg:p-8 space-y-4">
           {loadError && <p role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm font-semibold">{loadError} <button type="button" onClick={load} className="underline font-bold">Thử lại</button></p>}
 
