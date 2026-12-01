@@ -73,6 +73,7 @@ from backend.db.repository import CaseRepository
 from backend.db import ticket_service, workflow
 from backend.db.data_importer import import_synthetic_data
 from backend.judge import build_judge_adapter, suggestion_to_assessment
+from backend.judge.adapter import _missing_from_facts
 from backend.judge.scan_registry import load_violation_catalog, seed_violation_catalog
 from backend.loaders import CaseAssembler
 from backend.loaders.common import DATA_DIR, read_jsonl
@@ -485,7 +486,9 @@ def _facts_from_scan(assessment: dict[str, Any], suggestion: Any, evidence_ids: 
         for f in (suggestion.facts if suggestion else [])
         if _SCAN_FACT.match(f.text) and f.text not in have
     ]
-    return {**assessment, "facts": scan + kept}
+    missing = list(assessment.get("missing_information", []))
+    missing += [m for m in _missing_from_facts(suggestion.facts if suggestion else []) if m not in missing]
+    return {**assessment, "facts": scan + kept, "missing_information": missing}
 
 
 # ── Core Endpoints ───────────────────────────────────────────────────────────
@@ -761,6 +764,9 @@ async def list_cases(
 
     results: list[dict[str, Any]] = []
     decisions = _latest_decisions()
+    with session_scope() as session:  # đã quét = có kết quả đã lưu, hoặc có bản ghi `analyses` (các lần quét trước khi có analysis_results)
+        scanned = {r[0] for r in session.query(AnalysisResultORM.case_id).all()}
+        scanned |= {r[0] for r in session.query(AnalysisORM.case_id).filter_by(status="SUCCEEDED").all()}
 
     for c in _with_db_status(cases):
         cid = c["case_id"]
@@ -821,6 +827,7 @@ async def list_cases(
             "gps_availability": c.get("gps_availability", "AVAILABLE"),
             "status": c_status,
             "reviewer_decision": decision,
+            "ai_scanned": cid in scanned,
             "evidence_needed": evidence_needed,
             "explanation": explanation_text,
             "ai_pre_check": {

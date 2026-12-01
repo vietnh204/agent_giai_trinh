@@ -19,6 +19,7 @@ export interface ReviewerCase {
   submitted_at?: string; // lần tài xế gửi giải trình gần nhất; rỗng nếu chưa gửi
   status: string;
   reviewer_decision?: ReviewerDecision | null;
+  ai_scanned?: boolean; // agent đã quét và có kết quả đã lưu
   ai_pre_check?: { verdict: string; summary: string };
 }
 

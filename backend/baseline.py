@@ -420,8 +420,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     elif rag_supporting and not rag_contradicting and supporting:
         # RAG supports AND system event supports → SUPPORTED
         label = "SUPPORTED"
-    else:
-        missing.append("Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.")
+    # Dữ liệu còn thiếu cụ thể được ghép từ kết quả quét bảng ở api._facts_from_scan, không viết cứng ở đây.
 
     facts = []
     notes = []  # diễn giải, không phải dữ liệu: UI hiển thị tách khỏi facts

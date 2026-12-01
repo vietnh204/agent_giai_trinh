@@ -113,6 +113,14 @@ def _format_fact_kv(k: str, v: Any) -> str:
     return f"{k}={s}"
 
 
+_MISSING_DATA_STATUSES = frozenset({"NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"})
+
+
+def _missing_from_facts(facts: list[JudgeFact]) -> list[str]:
+    """Dữ liệu còn thiếu = các bảng đã quét nhưng DB không có bản ghi / không đọc được (lấy từ kết quả quét, không viết cứng)."""
+    return [f.text.split("→", 1)[-1].strip() for f in facts if f.data_status in _MISSING_DATA_STATUSES]
+
+
 def _is_parse_failed(suggestion: JudgeSuggestion) -> bool:
     """Return True if this suggestion was produced by the non-JSON fallback parser."""
     return bool(getattr(suggestion, "_parse_failed", False))
@@ -860,10 +868,7 @@ class JudgeAdapter:
                         )
                     ],
                     conflicts=[],
-                    missing_information=[
-                        "Chưa cấu hình NVIDIA_API_KEY; không thể chạy VLM judge.",
-                        "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
-                    ],
+                    missing_information=["Chưa cấu hình NVIDIA_API_KEY; không thể chạy VLM judge.", *_missing_from_facts(det_facts)],
                     policy_refs=[],
                     image_observations=[],
                     draft_reasoning=(
@@ -931,7 +936,7 @@ class JudgeAdapter:
                     conflicts=[],
                     missing_information=(
                         [] if outcome != JudgeOutcome.INSUFFICIENT_EVIDENCE
-                        else ["Cần bằng chứng hệ thống xác minh độc lập."]
+                        else _missing_from_facts(facts) or [det_reason]
                     ),
                     policy_refs=[
                         JudgePolicyRef(
@@ -1082,6 +1087,8 @@ class JudgeAdapter:
 
             text, suggestion = self._majority_vote(parsed_samples)
             suggestion.facts = list(det_facts) + list(suggestion.facts)
+            if _is_parse_failed(suggestion):
+                suggestion.missing_information = [*suggestion.missing_information, *_missing_from_facts(det_facts)]
 
             vlm_duration_ms = (time.time() - vlm_t0) * 1000
             log_tool_usage(
@@ -1135,10 +1142,7 @@ class JudgeAdapter:
                         )
                     ],
                     conflicts=[],
-                    missing_information=[
-                        f"Lỗi VLM judge: {str(exc)}",
-                        "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
-                    ],
+                    missing_information=[f"Lỗi VLM judge: {str(exc)}", *_missing_from_facts(det_facts)],
                     policy_refs=[],
                     image_observations=[],
                     draft_reasoning=(
@@ -1328,10 +1332,7 @@ class JudgeAdapter:
                 )
             ],
             conflicts=[],
-            missing_information=[
-                "Không phân tích được phản hồi của VLM judge.",
-                "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
-            ],
+            missing_information=["Không phân tích được phản hồi của VLM judge."],  # dữ liệu thiếu từ DB được nối ở evaluate()
             policy_refs=[],
             image_observations=[],
             draft_reasoning=(

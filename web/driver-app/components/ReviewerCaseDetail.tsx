@@ -12,7 +12,7 @@ import {
   type ReviewerDecision,
 } from "@/lib/reviewer";
 import CaseHistory, { type CaseHistoryData } from "@/components/CaseHistory";
-import { distanceKm, EVENT_TYPE, FLAG_SOURCE, GPS_STATUS, RouteSketch, VERIFICATION } from "@/components/CaseDetailModal";
+import { distanceKm, EVENT_TYPE, GPS_STATUS, RouteSketch, VERIFICATION } from "@/components/CaseDetailModal";
 import { toFactCard, type FactCard, type ScanFact, type Tone } from "@/lib/factFormat";
 
 interface LatLon { lat: number; lon: number }
@@ -430,7 +430,6 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
   const trail: LatLon[] = detail.gps_points.map((p) => ({ lat: Number(p.lat), lon: Number(p.lon) }));
   const deviation = trip.planned_dropoff && trip.recorded_dropoff ? distanceKm(trip.planned_dropoff, trip.recorded_dropoff) : null;
   const gps = GPS_STATUS[c.gps_availability] ?? GPS_STATUS.MISSING;
-  const verified = detail.events.filter((e) => e.verification === "SYSTEM_VERIFIED").length;
   const events = [...detail.events].sort((a, b) => (a.occurred_at ?? "").localeCompare(b.occurred_at ?? ""));
   const duration = formatDuration(trip.started_at, trip.ended_at);
   const pill = STATUS_PILL[c.status] ?? STATUS_PILL.PENDING_REVIEW;
@@ -443,9 +442,12 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
   );
   const outcome = OUTCOME_LABEL[ai?.assessment ?? ""];
   // GPS và bối cảnh bản đồ đã có ở mục "Dữ liệu đối soát & sơ đồ lộ trình" nên không lặp lại trong FACTS
-  // Chỉ ẩn bản ghi có dữ liệu (FOUND); "không có bản ghi" (NO_EVENT) vẫn phải hiển thị để chuyên viên biết đã tra cứu.
+  // Bảng không có bản ghi (NO_EVENT / SOURCE_ERROR / NOT_COLLECTED) không hiện ở FACTS: đã được liệt kê ở mục MISSING.
   const HIDDEN_FACT_TABLES = ["map_context", "driver_gps_ping"];
-  const facts = ai?.facts?.filter((f) => !LEGACY_NOTE[f.text.trim()] && !(HIDDEN_FACT_TABLES.includes(f.source_table ?? "") && (f.data_status ?? "FOUND") === "FOUND"));
+  const EMPTY_STATUS = ["NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"];
+  const facts = ai?.facts?.filter((f) =>
+    !LEGACY_NOTE[f.text.trim()] && !EMPTY_STATUS.includes(f.data_status ?? "") &&
+    !(HIDDEN_FACT_TABLES.includes(f.source_table ?? "") && (f.data_status ?? "FOUND") === "FOUND"));
   const notes: Ref[] = [
     ...(ai?.notes ?? []),
     ...(ai?.facts ?? []).filter((f) => LEGACY_NOTE[f.text.trim()]).map((f) => ({ ...f, text: LEGACY_NOTE[f.text.trim()] })),
@@ -505,15 +507,7 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
           </Section>
 
           <Section icon="warning" title="Nội dung vi phạm ghi nhận">
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Cờ nghi vấn từ hệ thống</p>
-              <p className="text-sm font-semibold">{cleanReason(c.flag_reason)}</p>
-              <p className="text-xs text-amber-900">
-                Nguồn gắn cờ: {FLAG_SOURCE[c.flag_source] ?? c.flag_source}.{" "}
-                {deviation !== null && (deviation >= 0.05 ? `Điểm trả ghi nhận lệch ${deviation < 1 ? `${Math.round(deviation * 1000)} m` : `${deviation.toFixed(2)} km`} so với dự kiến. ` : "Điểm trả ghi nhận trùng điểm trả dự kiến. ")}
-                {verified}/{events.length} sự kiện được hệ thống xác minh.
-              </p>
-            </div>
+            <p className="text-lg font-bold text-on-surface">{cleanReason(c.flag_reason)}</p>
             {policies.length > 0 && (
               <div className="space-y-1">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Quy chế áp dụng ({policies.length})</p>
@@ -644,15 +638,35 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                   <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold">CLAIMS · Tài xế tự khai (chưa xác minh)</span>
                   <RefList items={ai.unverified_claims} tone="text-slate-800 italic" />
                 </div>
-                <div className={`bg-white/95 p-3 rounded-lg border space-y-1.5 ${ai.conflicts?.length ? "border-rose-300" : "border-slate-200"}`}>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${ai.conflicts?.length ? "bg-rose-100 text-rose-800" : "bg-surface-container text-slate-700"}`}>CONFLICTS · Đối chiếu mâu thuẫn</span>
-                  {ai.conflicts?.length ? (
-                    <ul className="space-y-1.5">
-                      {ai.conflicts.map((x, i) => (
-                        <li key={i} className="text-xs leading-relaxed text-slate-800">{x.text}{x.evidence_refs?.length ? <span className="block font-mono text-[11px] text-slate-600">[{x.evidence_refs.join(", ")}]</span> : null}</li>
-                      ))}
-                    </ul>
-                  ) : <p className="text-xs text-slate-600">Không phát hiện mâu thuẫn.</p>}
+                <div className={`rounded-lg border overflow-hidden ${ai.conflicts?.length ? "border-rose-300 bg-rose-50/40" : "border-slate-200 bg-white/95"}`}>
+                  <div className={`flex items-center gap-2 px-3 py-2 ${ai.conflicts?.length ? "bg-rose-100 text-rose-900" : "bg-surface-container text-slate-700"}`}>
+                    <span className="material-symbols-outlined text-[18px]">{ai.conflicts?.length ? "warning" : "check_circle"}</span>
+                    <span className="text-[11px] font-bold flex-1">CONFLICTS · Đối chiếu mâu thuẫn</span>
+                    {!!ai.conflicts?.length && <span className="px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">{ai.conflicts.length}</span>}
+                  </div>
+                  <div className="p-3">
+                    {ai.conflicts?.length ? (
+                      <ul className="space-y-3">
+                        {ai.conflicts.map((x, i) => (
+                          <li key={i} className="space-y-1.5">
+                            {/* Tách câu để dễ đọc; "1.80km" không bị cắt vì sau dấu chấm không có khoảng trắng */}
+                            <ul className="space-y-1">
+                              {x.text.split(/(?<=[.!?])\s+(?=\p{Lu})/u).map((s, j) => (
+                                <li key={j} className="flex gap-2 text-xs leading-relaxed text-slate-800">
+                                  <span className="mt-1.5 w-1.5 h-1.5 shrink-0 rounded-full bg-rose-400"></span><span>{s}</span>
+                                </li>
+                              ))}
+                            </ul>
+                            {!!x.evidence_refs?.length && (
+                              <div className="flex flex-wrap gap-1 pl-3.5">
+                                {x.evidence_refs.map((r) => <span key={r} className="px-1.5 py-0.5 rounded bg-white border border-rose-200 font-mono text-[10px] text-slate-700">{r}</span>)}
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p className="text-xs text-slate-600">Không phát hiện mâu thuẫn.</p>}
+                  </div>
                 </div>
                 <div className={`p-3 rounded-lg border space-y-1.5 ${ai.missing_information?.length ? "border-amber-300 bg-amber-50/60" : "border-slate-200 bg-white/95"}`}>
                   <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">MISSING · Thông tin còn thiếu</span>
