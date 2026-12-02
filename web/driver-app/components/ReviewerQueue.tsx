@@ -108,7 +108,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
+        <table className="w-full min-w-[1000px] text-left text-sm">
           <thead>
             <tr className="bg-surface-container-low text-slate-700 text-[11px] uppercase tracking-wider border-b border-surface-container">
               <th className="py-3 px-4 sm:px-6 font-semibold">Hồ sơ / Chuyến</th>
@@ -116,12 +116,13 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
               <th className="py-3 px-4 font-semibold">Nhóm vi phạm</th>
               <th className="py-3 px-4 font-semibold">Thời gian gửi phiếu</th>
               <th className="py-3 px-4 font-semibold">Trạng thái</th>
+              <th className="py-3 px-4 font-semibold">Agent quét</th>
               <th className="py-3 px-4 sm:px-6 font-semibold text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             {shown.length === 0 && (
-              <tr><td colSpan={6} className="py-12 text-center text-sm text-slate-600">Không có hồ sơ phù hợp bộ lọc.</td></tr>
+              <tr><td colSpan={7} className="py-12 text-center text-sm text-slate-600">Không có hồ sơ phù hợp bộ lọc.</td></tr>
             )}
             {shown.map((c) => {
               const pill = STATUS_PILL[c.status] ?? STATUS_PILL.PENDING_REVIEW;
@@ -136,7 +137,7 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
                     <div className="font-semibold text-on-surface">{names[c.driver_ref] ?? c.driver_ref}</div>
                     <div className="text-xs text-slate-600 font-mono">{c.driver_ref}</div>
                   </td>
-                  <td className="py-3.5 px-4 max-w-xs">
+                  <td className="py-3.5 px-4 min-w-[240px] max-w-xs">
                     <div className="font-semibold text-on-surface">{cleanReason(c.flag_reason)}</div>
                     <div className="text-xs text-slate-600">{FLAG_SOURCE[c.flag_source] ?? c.flag_source}</div>
                   </td>
@@ -145,7 +146,13 @@ export default function ReviewerQueue({ cases, names, initialTab, refreshing, on
                     <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${pill.className}`}>
                       <span className={`w-1.5 h-1.5 rounded-full ${pill.dot}`}></span>{pill.label}
                     </span>
-                    {c.reviewer_decision && <div className="text-xs text-slate-600 mt-1">{DECISION_LABEL[c.reviewer_decision.decision]}</div>}
+                    {/* Quyết định cũ hơn lần gửi giải trình gần nhất thì đã lỗi thời (tài xế vừa bổ sung) */}
+                    {c.reviewer_decision && !(c.reviewer_decision.decided_at && submittedMs(c) > new Date(c.reviewer_decision.decided_at).getTime()) && <div className="text-xs text-slate-600 mt-1">{DECISION_LABEL[c.reviewer_decision.decision]}</div>}
+                  </td>
+                  <td className="py-3.5 px-4">
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap ${c.ai_scanned ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${c.ai_scanned ? "bg-emerald-500" : "bg-slate-400"}`}></span>{c.ai_scanned ? "Đã quét" : "Chưa quét"}
+                    </span>
                   </td>
                   <td className="py-3.5 px-4 sm:px-6 text-right">
                     <button

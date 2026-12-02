@@ -65,15 +65,23 @@ class CaseAssembler:
         )
         if self.use_db:
             # GPS points from driver_gps_ping table
+            from datetime import datetime
+
+            from sqlalchemy import and_, or_
+
             from backend.db import session_scope
             from backend.db.models import DriverGpsPingORM
+            # Ping của chuyến + ping của tài xế trong cửa sổ vi phạm không gắn chuyến (vd xe đứng yên, offline).
+            cond = DriverGpsPingORM.trip_id == case["trip_id"]
+            if case.get("violation_from") and case.get("violation_to"):
+                cond = or_(cond, and_(
+                    DriverGpsPingORM.trip_id.is_(None),
+                    DriverGpsPingORM.driver_ref == case["driver_ref"],
+                    DriverGpsPingORM.created_at >= datetime.fromisoformat(case["violation_from"]),
+                    DriverGpsPingORM.created_at <= datetime.fromisoformat(case["violation_to"]),
+                ))
             with session_scope() as session:
-                gps_rows = (
-                    session.query(DriverGpsPingORM)
-                    .filter_by(trip_id=case["trip_id"])
-                    .order_by(DriverGpsPingORM.created_at)
-                    .all()
-                )
+                gps_rows = session.query(DriverGpsPingORM).filter(cond).order_by(DriverGpsPingORM.created_at).all()
             case["gps_points"] = [
                 {
                     "point_id": f"gps_{r.id}",

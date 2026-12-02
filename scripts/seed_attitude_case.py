@@ -69,7 +69,7 @@ def main(db: str) -> None:
         rows(con, "cases", "case_id trip_id driver_ref tenant_id market use_case_code occurred_at flagged_at flag_reason flag_source "
              "case_version explanation_version gps_availability status violation_type violation_from violation_to".split(),
              [(CASE, TRIP, DRIVER, "DEMO_TENANT", "VN", "DEMO_TRIP_ROUTE_REVIEW", TS("19:05:00"), TS("19:48:00"),
-               "Khách khiếu nại tài xế có thái độ thô lỗ, dùng từ ngữ không phù hợp trong chuyến; đánh giá 1 sao",
+               "Khách phàn nàn tài xế nói năng thô lỗ, chấm 1 sao",
                "customer_complaint", 1, 2, "AVAILABLE", "SUBMITTED", "CUSTOMER_MISCONDUCT", TS("19:05:00"), TS("19:34:00"))])
         rows(con, "case_trips", ["case_id", "trip_id", "order_id"], [(CASE, TRIP, None)])
         rows(con, "explanations", "explanation_id case_id version submitted_at text reason_code".split(), [

@@ -85,7 +85,7 @@ THỨ TỰ QUYẾT ĐỊNH (viết vào "draft_reasoning" TRƯỚC khi chọn "s
 - "facts": tối đa 6 mục chính [{"text": "...", "source_refs": ["bảng:id"]}]
 - "unverified_claims": [{"text": "...", "source_refs": [...]}]
 - "conflicts": [{"claim_ref": "...", "evidence_refs": [...], "text": "..."}]
-- "missing_information": ["..."]
+- "missing_information": chứng từ TÀI XẾ CÒN THIẾU, làm với MỌI suggested_outcome (hệ thống chỉ hiển thị khi kết luận cuối là INSUFFICIENT_EVIDENCE). Duyệt từng "chứng từ" của lý do khớp (matched_reason_id): ĐÃ CÓ nếu ảnh/OCR tài xế nộp thể hiện nó, hoặc bảng nó thay thế là [FOUND] và đã chứng minh rõ điều tài xế nói → bỏ qua. CHỈ nêu cái CÒN THIẾU: tối đa 3 mục, mỗi mục MỘT câu ngắn <= 15 từ dạng "Bổ sung: <vật cụ thể> <mốc giờ/ngày nếu có>" (vd "Bổ sung: biên lai sạc pin lúc ~09:20 ngày 11/11"). Không giải thích lý do, không lặp lời giải trình, không nêu tên bảng hay mã nội bộ (DEMO_*, CUST_*, MER_*, SHIFT_*, PICKED_UP…), không tọa độ. Không còn thiếu gì → []
 - "policy_refs": tối đa 2 điều khoản [{"policy_id": "...", "version": "...", "clause_id": "...", "source_ref": "..."}]
 - "image_observations": [{"evidence_id": "...", "observation": "...", "supports_claim": true|false|null, "confidence": 0-1|null}]
 - "recommended_action": "HUMAN_REVIEW" | "REQUEST_MORE_INFORMATION"
@@ -111,6 +111,14 @@ def _format_fact_kv(k: str, v: Any) -> str:
     if k in _TRUNCATE_JSON_COLS and len(s) > 120:
         s = s[:120] + "..."
     return f"{k}={s}"
+
+
+_MISSING_DATA_STATUSES = frozenset({"NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"})
+
+
+def _missing_from_facts(facts: list[JudgeFact]) -> list[str]:
+    """Dữ liệu còn thiếu = các bảng đã quét nhưng DB không có bản ghi / không đọc được (lấy từ kết quả quét, không viết cứng)."""
+    return [f.text.split("→", 1)[-1].strip() for f in facts if f.data_status in _MISSING_DATA_STATUSES]
 
 
 def _is_parse_failed(suggestion: JudgeSuggestion) -> bool:
@@ -306,20 +314,20 @@ class JudgeAdapter:
     REASON_KEYWORDS: dict[str, list[str]] = {
         "FAKE_TRIP": ["cuốc ảo", "chuyến ảo", "tạo cuốc"],
         "APP_SYSTEM_ERROR": [
-            "lỗi ứng dụng", "app crash", "ứng dụng lỗi", "lỗi app", "đồng bộ",
+            "lỗi ứng dụng", "app crash", "ứng dụng lỗi", "lỗi app", "đồng bộ", "không xác nhận trên ứng dụng",
             "sai timestamp", "thời gian sai", "lỗi đồng bộ", "lỗi hệ thống",
         ],
         "CUSTOMER_REQUEST": [
             "khách yêu cầu", "khách hủy", "không liên lạc", "không nghe máy",
-            "đổi điểm", "thay đổi điểm", "khách từ chối", "không nhận hàng",
+            "đổi điểm", "thay đổi điểm", "khách từ chối", "không nhận hàng", "hủy cuốc",
         ],
         "DEVICE_ISSUE": [
             "hết pin", "sập nguồn", "tiết kiệm pin", "khởi động lại", "đổi máy",
-            "thiết bị lỗi", "gps tắt", "quyền vị trí", "mock location",
+            "thiết bị lỗi", "gps tắt", "quyền vị trí", "mock location", "mất tín hiệu gps",
         ],
         "ROAD_MAP_CONTEXT": [
             "đóng đường", "tắc đường", "bản đồ sai", "điểm đón khó", "khu vực hạn chế",
-            "giao thông", "ô tắc", "tai nạn", "phân luồng",
+            "giao thông", "ô tắc", "tai nạn", "phân luồng", "đi vòng", "dài hơn lộ trình",
         ],
         "RELATION_SHARED_NETWORK": [
             "người quen", "dùng chung", "chung mạng", "chung thiết bị",
@@ -330,14 +338,14 @@ class JudgeAdapter:
             "hết xăng", "xe thay thế", "kiểm định", "đội xe",
         ],
         "DRIVER_BUSY_OFF_DUTY": [
-            "hết ca", "nghỉ ngắn", "đang bận", "đi sạc", "đổ xăng", "đổ nhiên liệu",
+            "hết ca", "nghỉ ngắn", "đang bận", "đi sạc", "sạc điện", "trạm sạc", "đổ xăng", "đổ nhiên liệu",
             "hàng đợi", "ít khách",
         ],
         "GPS_INACCURATE": [
-            "gps lệch", "gps trôi", "gps nhảy", "tọa độ nhảy", "sai vị trí gps", "tốc độ sai",
+            "gps lệch", "gps trôi", "gps nhảy", "tọa độ nhảy", "sai vị trí gps", "tốc độ sai", "cách điểm trả",
         ],
         "DRIVER_ACTION": [
-            "bấm nhầm", "vô tình tắt", "quên tắt", "thao tác nhanh", "vuốt đóng",
+            "bấm nhầm", "vô tình tắt", "quên tắt", "thao tác nhanh", "vuốt đóng", "tắt ứng dụng",
         ],
         "EMERGENCY_SAFETY": [
             "khẩn cấp", "sức khỏe", "an toàn", "sos", "cấp cứu",
@@ -860,10 +868,7 @@ class JudgeAdapter:
                         )
                     ],
                     conflicts=[],
-                    missing_information=[
-                        "Chưa cấu hình NVIDIA_API_KEY; không thể chạy VLM judge.",
-                        "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
-                    ],
+                    missing_information=["Chưa cấu hình NVIDIA_API_KEY; không thể chạy VLM judge.", *_missing_from_facts(det_facts)],
                     policy_refs=[],
                     image_observations=[],
                     draft_reasoning=(
@@ -931,7 +936,7 @@ class JudgeAdapter:
                     conflicts=[],
                     missing_information=(
                         [] if outcome != JudgeOutcome.INSUFFICIENT_EVIDENCE
-                        else ["Cần bằng chứng hệ thống xác minh độc lập."]
+                        else _missing_from_facts(facts) or [det_reason]
                     ),
                     policy_refs=[
                         JudgePolicyRef(
@@ -983,6 +988,7 @@ class JudgeAdapter:
         if entry:
             reasons_section = f"{violation_type} — {entry['name']}\n" + "\n".join(
                 f"- {r['id']}: {r['label']} → đối chiếu: {', '.join(t for t in r['tables'] if t not in _NON_TABLE_TOKENS) or '(không có)'}"
+                + "".join(f"\n    chứng từ: {doc} (thay cho {t})" for t, doc in (r.get("evidence") or {}).items())
                 for r in entry["reasons"]
             )
         else:
@@ -1024,8 +1030,9 @@ class JudgeAdapter:
             self.settings.judge_provider == "deepseek" and "deepseek" in (self._model or "").lower()
         )
         if "reasoner" in self._model:
-            vlm_max_tokens = 6144 if is_deepseek else 16000
-            retry_max_tokens = 8192 if is_deepseek else 16000
+            # max_tokens của deepseek-reasoner tính cả chuỗi suy luận (~6-8k token/case): 6144 làm JSON bị cắt trước "suggested_outcome".
+            vlm_max_tokens = 16384 if is_deepseek else 16000
+            retry_max_tokens = 32768 if is_deepseek else 16000
         elif is_deepseek:
             vlm_max_tokens = 1536
             retry_max_tokens = 2048
@@ -1082,6 +1089,8 @@ class JudgeAdapter:
 
             text, suggestion = self._majority_vote(parsed_samples)
             suggestion.facts = list(det_facts) + list(suggestion.facts)
+            if _is_parse_failed(suggestion):
+                suggestion.missing_information = [*suggestion.missing_information, *_missing_from_facts(det_facts)]
 
             vlm_duration_ms = (time.time() - vlm_t0) * 1000
             log_tool_usage(
@@ -1135,10 +1144,7 @@ class JudgeAdapter:
                         )
                     ],
                     conflicts=[],
-                    missing_information=[
-                        f"Lỗi VLM judge: {str(exc)}",
-                        "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
-                    ],
+                    missing_information=[f"Lỗi VLM judge: {str(exc)}", *_missing_from_facts(det_facts)],
                     policy_refs=[],
                     image_observations=[],
                     draft_reasoning=(
@@ -1165,7 +1171,12 @@ class JudgeAdapter:
                 return text, s
         text, s = pool[0]
         note = f"Các lần đánh giá không thống nhất ({', '.join(o.value for o in votes)}) nên để INSUFFICIENT_EVIDENCE. "
-        return text, s.model_copy(update={"suggested_outcome": outcome, "draft_reasoning": note + s.draft_reasoning})
+        # Hạ về IE: mẫu đầu có thể là SUPPORTED/CONTRADICTED với missing rỗng → mượn danh sách thiếu của mẫu có nêu.
+        donor = next((x for _, x in pool if any(m.startswith("Bổ sung") for m in x.missing_information)), s)
+        return text, s.model_copy(update={
+            "suggested_outcome": outcome, "draft_reasoning": note + s.draft_reasoning,
+            "missing_information": donor.missing_information, "matched_reason_id": s.matched_reason_id or donor.matched_reason_id,
+        })
 
     def _parse_vlm_response(
         self, text: str, request: JudgeRequest
@@ -1299,6 +1310,7 @@ class JudgeAdapter:
                 unverified_claims=unverified_claims,
                 conflicts=conflicts,
                 missing_information=_as_refs(data.get("missing_information")),
+                matched_reason_id=str(data["matched_reason_id"]) if isinstance(data.get("matched_reason_id"), str) else None,
                 policy_refs=policy_refs,
                 image_observations=image_observations,
                 draft_reasoning=draft_reasoning,
@@ -1328,10 +1340,7 @@ class JudgeAdapter:
                 )
             ],
             conflicts=[],
-            missing_information=[
-                "Không phân tích được phản hồi của VLM judge.",
-                "Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.",
-            ],
+            missing_information=["Không phân tích được phản hồi của VLM judge."],  # dữ liệu thiếu từ DB được nối ở evaluate()
             policy_refs=[],
             image_observations=[],
             draft_reasoning=(

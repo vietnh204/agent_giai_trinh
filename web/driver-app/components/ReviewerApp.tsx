@@ -8,6 +8,7 @@ import ReviewerQueue from "@/components/ReviewerQueue";
 import ReviewerCaseDetail from "@/components/ReviewerCaseDetail";
 import ReviewerTestCases from "@/components/ReviewerTestCases";
 import ReviewerBenchmark from "@/components/ReviewerBenchmark";
+import NotificationCenter from "@/components/NotificationCenter";
 
 type View = "tong-quan" | "hang-doi" | "case-test" | "benchmark";
 
@@ -91,6 +92,7 @@ export default function ReviewerApp({ user, onLogout }: { user: SessionUser; onL
           <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-xs font-semibold">
             <span className="w-2 h-2 rounded-full bg-primary animate-pulse"></span>Hệ thống: Trực tuyến
           </span>
+          <NotificationCenter userRef={user.user_ref} onOpenCase={setOpenCaseId} onNew={load} />
           <div className="flex items-center gap-2.5 pl-2 py-1 pr-1 bg-slate-50 border border-slate-200 rounded-full">
             <span className="w-8 h-8 rounded-full bg-teal-50 text-[#00696e] border border-slate-200 flex items-center justify-center">
               <span className="material-symbols-outlined text-[20px]">person</span>

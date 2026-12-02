@@ -84,6 +84,15 @@ def load_case(root, case_id, data_dir_name="synthetic"):
         case["depots"] = {}
     return case
 
+def _event_ref(e):
+    """Event/chuyến từ DB có thể có source_ref NULL; mọi fact phải có nguồn nên lùi về khóa bản ghi."""
+    return e.get("source_ref") or f"trip_event:{e.get('event_id')}"
+
+
+def _trip_ref(case):
+    return case["trip"].get("source_ref") or f"trips:{case['trip_id']}"
+
+
 def applicable_policies(root, case, query="", data_dir_name="synthetic"):
     data = _resolve_data(root, data_dir_name)
     at = datetime.fromisoformat(case["occurred_at"])
@@ -162,30 +171,13 @@ def _ocr_supports_case(ocr_results, case):
     return ocr_supporting, ocr_contradicting, ocr_confirmed_categories
 
 def _retrieved_clauses_support_case(retrieved_clauses, case):
-    flag_reason = case.get("flag_reason", "")
-    clauses_text = " ".join([c.get("text", "") for c in retrieved_clauses]).lower()
-    clauses_refs = [c.get("source_ref", "") for c in retrieved_clauses]
+    """Điều khoản được truy xuất có ủng hộ hay mâu thuẫn lời giải trình: đọc chiều (stance) gán sẵn trong quy chế.
 
-    supporting_clauses = []
-    contradicting_clauses = []
-
-    support_keywords = [
-        "được phép", "được chấp nhận", "được ghi nhận", "được duyệt",
-        "phù hợp", "hợp lệ", "đúng quy trình",
-    ]
-    contradict_keywords = [
-        "không được phép", "không được chấp nhận", "không được ghi nhận",
-        "không được duyệt", "không phù hợp", "không hợp lệ",
-        "vi phạm", "ngoài quy trình",
-    ]
-
-    for clause in retrieved_clauses:
-        text = clause.get("text", "").lower()
-        if any(kw in text for kw in support_keywords):
-            supporting_clauses.append(clause.get("source_ref", ""))
-        if any(kw in text for kw in contradict_keywords):
-            contradicting_clauses.append(clause.get("source_ref", ""))
-
+    Không đoán từ khóa trong text: từ khóa không xử lý phủ định ("không tự cho thấy vi phạm" bị đọc là mâu thuẫn).
+    Điều khoản NEUTRAL hoặc không có chiều thì bỏ qua.
+    """
+    supporting_clauses = [c.get("source_ref", "") for c in retrieved_clauses if c.get("stance") == "FAVORS_DRIVER"]
+    contradicting_clauses = [c.get("source_ref", "") for c in retrieved_clauses if c.get("stance") == "AGAINST_DRIVER"]
     return len(supporting_clauses) > 0, len(contradicting_clauses) > 0, supporting_clauses + contradicting_clauses
 
 
@@ -332,7 +324,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
                 depot_contradicted = True
                 conflicts.append({
                     "claim_ref": f"explanation:{case['explanation']['explanation_id']}:v{case['explanation']['version']}",
-                    "evidence_refs": [e["source_ref"] for e in not_detected],
+                    "evidence_refs": [_event_ref(e) for e in not_detected],
                     "text": f"Driver claimed a depot visit at {depot_id} but system telemetry did not detect the vehicle at that depot (possible location falsification)."
                 })
             elif confirmed_depot:
@@ -375,7 +367,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
         label = "CONTRADICTED"
         conflicts.append({
             "claim_ref": f"explanation:{case['explanation']['explanation_id']}:v{case['explanation']['version']}",
-            "evidence_refs": [case["trip"]["source_ref"]],
+            "evidence_refs": [_trip_ref(case)],
             "text": "Recorded drop-off differs materially from planned drop-off; no verified event explains the route deviation."
         })
     elif supporting and contradicting:
@@ -387,7 +379,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
         label = "CONTRADICTED"
         conflicts.append({
             "claim_ref": f"explanation:{case['explanation']['explanation_id']}:v{case['explanation']['version']}",
-            "evidence_refs": [e["source_ref"] for e in contradicting],
+            "evidence_refs": [_event_ref(e) for e in contradicting],
             "text": "Verified DEMO event conflicts with the driver claim."
         })
     elif ocr_contradicting and not supporting:
@@ -400,7 +392,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
             "evidence_refs": ocr_evidence_refs,
             "text": "OCR evidence contradicts the driver's explanation (category mismatch)."
         })
-    elif rag_contradicting and not supporting and not ocr_supporting:
+    elif rag_contradicting and not rag_supporting and not supporting and not ocr_supporting:  # điều khoản ủng hộ và bất lợi cùng lúc → không kết luận từ RAG
         # RAG contradicts and no system/OCR support → CONTRADICTED
         label = "CONTRADICTED"
         conflicts.append({
@@ -420,8 +412,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     elif rag_supporting and not rag_contradicting and supporting:
         # RAG supports AND system event supports → SUPPORTED
         label = "SUPPORTED"
-    else:
-        missing.append("Cần bằng chứng độc lập đã được hệ thống xác minh về việc đổi điểm đến/điểm đón.")
+    # Dữ liệu còn thiếu cụ thể được ghép từ kết quả quét bảng ở api._facts_from_scan, không viết cứng ở đây.
 
     facts = []
     notes = []  # diễn giải, không phải dữ liệu: UI hiển thị tách khỏi facts
@@ -429,9 +420,9 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
     recorded = case["trip"].get("recorded_dropoff")
     if planned is not None and recorded is not None and planned != recorded:
         notes.append({"text": "Điểm trả thực tế khác điểm trả kế hoạch — riêng điều này không chứng minh gian lận.",
-                      "source_refs": [case["trip"]["source_ref"]]})
+                      "source_refs": [_trip_ref(case)]})
     for event in trusted:
-        facts.append({"text": event["type"], "source_refs": [event["source_ref"]]})
+        facts.append({"text": event["type"], "source_refs": [_event_ref(event)]})
     for ocr in ocr_results or []:
         if ocr.get("status") == "OK" and ocr.get("fields"):
             field_values = [f"{f.get('field', '')}={f.get('value', '')}" for f in ocr.get("fields", [])]
@@ -446,7 +437,7 @@ def assess_case(root, case_id=None, data_dir_name="synthetic", ocr_results=None,
         if confirmed_depot:
             facts.append({
                 "text": f"System-verified depot visit at {depot_id}.",
-                "source_refs": [e["source_ref"] for e in confirmed_depot]
+                "source_refs": [_event_ref(e) for e in confirmed_depot]
             })
         claimed = [e for e in events_at_depot
                    if e["type"] == "DEPOT_VISIT_CLAIMED"

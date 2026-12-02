@@ -30,6 +30,7 @@ class RetrievedClause:
     score: float | None = None
     effective_from: str | None = None
     effective_to: str | None = None
+    stance: str = "NEUTRAL"  # FAVORS_DRIVER | AGAINST_DRIVER | NEUTRAL
 
 
 class PolicyRetriever:
@@ -140,6 +141,7 @@ class PolicyRetriever:
                     score=None,
                     effective_from=p.get("effective_from"),
                     effective_to=p.get("effective_to"),
+                    stance=p.get("stance") or "NEUTRAL",
                 )
             )
 

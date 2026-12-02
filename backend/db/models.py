@@ -327,6 +327,7 @@ class PolicyConfigORM(Base):
     approved_by_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
     synthetic: Mapped[bool | None] = mapped_column(Integer, nullable=True)  # 0/1 for SQLite bool
+    stance: Mapped[str | None] = mapped_column(String(32), nullable=True)  # FAVORS_DRIVER | AGAINST_DRIVER | NEUTRAL (scripts/set_policy_stance.py)
     effective_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     rule_summary: Mapped[str | None] = mapped_column(Text, nullable=True)

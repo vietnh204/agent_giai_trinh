@@ -117,6 +117,19 @@ export default function AppealModal({
     if (file) addFiles([file]);
   };
 
+  const removeEvidence = async (id: string) => {
+    if (!window.confirm("Xóa bằng chứng này khỏi hồ sơ?")) return;
+    setError(null);
+    try {
+      const res = await fetch(`/api/cases/${caseId}/evidence/${id}`, { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) return setError(typeof data?.detail === "string" ? data.detail : "Xóa bằng chứng thất bại.");
+      setEvidence((prev) => prev.filter((e) => e.evidence_id !== id));
+    } catch {
+      setError("Mất kết nối, bằng chứng chưa được xóa.");
+    }
+  };
+
   const handleSubmit = async () => {
     if (submitting.current) return; // chống bấm đúp trước khi state kịp cập nhật
     submitting.current = true;
@@ -309,6 +322,15 @@ export default function AppealModal({
                     </span>
                     <span className="font-medium text-slate-800 truncate">{ev.storage_ref}</span>
                     <span className="text-slate-400 shrink-0">({formatSize(ev.size_bytes)})</span>
+                    <button
+                      type="button"
+                      onClick={() => removeEvidence(ev.evidence_id)}
+                      aria-label={`Xóa ${ev.storage_ref}`}
+                      title="Xóa bằng chứng đăng nhầm"
+                      className="ml-auto shrink-0 p-1 rounded-lg text-red-600 hover:bg-red-50 transition-colors"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">delete</span>
+                    </button>
                   </li>
                 ))}
               </ul>

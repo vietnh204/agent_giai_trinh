@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { formatDateTime, formatDuration } from "@/lib/types";
+import { formatDateTime } from "@/lib/types";
 import {
   cleanReason,
   DECISION_LABEL,
@@ -12,13 +12,13 @@ import {
   type ReviewerDecision,
 } from "@/lib/reviewer";
 import CaseHistory, { type CaseHistoryData } from "@/components/CaseHistory";
-import { distanceKm, EVENT_TYPE, FLAG_SOURCE, GPS_STATUS, RouteSketch, VERIFICATION } from "@/components/CaseDetailModal";
-import { toFactCard, type FactCard, type ScanFact, type Tone } from "@/lib/factFormat";
+import { distanceKm, EVENT_TYPE, GPS_STATUS, hasDropoff, RouteSketch, VERIFICATION } from "@/components/CaseDetailModal";
+import { isGpsPingFact, toFactCard, toGpsLog, type FactCard, type GpsLog, type ScanFact, type Tone } from "@/lib/factFormat";
 
 interface LatLon { lat: number; lon: number }
 
 interface Detail extends CaseHistoryData {
-  case: { case_id: string; trip_id: string; driver_ref: string; occurred_at: string; flagged_at: string; flag_source: string; flag_reason: string; gps_availability: string; case_version?: number; status: string };
+  case: { case_id: string; trip_id: string; driver_ref: string; occurred_at: string; flagged_at: string; flag_source: string; flag_reason: string; gps_availability: string; case_version?: number; status: string; violation_type?: string | null };
   trip: { started_at?: string; ended_at?: string; planned_dropoff?: LatLon; recorded_dropoff?: LatLon };
   events: { event_id: string; type: string; occurred_at: string; source: string; verification: string }[];
   explanation: { version?: number; text?: string; submitted_at?: string; evidence_ids?: string[] };
@@ -305,9 +305,60 @@ function FactItem({ fact }: { fact: ScanFact }) {
   );
 }
 
+// Các điểm GPS gộp thành một bảng theo thời gian (thay vì mỗi ping một thẻ): dễ so tốc độ giữa các mốc; dòng có cờ bất thường tô vàng.
+function GpsLogCard({ log }: { log: GpsLog }) {
+  return (
+    <li className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5 space-y-2 text-xs">
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Điểm GPS</p>
+        <p className="font-bold text-slate-900">Nhật ký GPS &amp; tốc độ</p>
+        <p className="font-medium text-slate-800 tabular-nums">{log.summary}</p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left tabular-nums">
+          <thead>
+            <tr className="text-[11px] text-slate-600 border-b border-slate-200">
+              <th className="py-1 pr-3 font-semibold">Thời điểm</th>
+              <th className="py-1 pr-3 font-semibold">Lat, Long</th>
+              <th className="py-1 pr-3 font-semibold">Tốc độ</th>
+              <th className="py-1 pr-3 font-semibold" title="Tính từ khoảng cách giữa hai điểm liên tiếp">Ước tính</th>
+              <th className="py-1 pr-3 font-semibold">Sai số</th>
+              <th className="py-1 font-semibold min-w-[12rem]">Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            {log.rows.map((r, i) => (
+              <tr key={i} className={`border-b border-slate-100 last:border-0 ${r.flags.length ? "bg-amber-50" : ""}`}>
+                <td className="py-1 pr-3 font-mono text-slate-700 whitespace-nowrap">{r.time}</td>
+                <td className="py-1 pr-3 font-mono text-slate-700 whitespace-nowrap">{r.pos}</td>
+                <td className="py-1 pr-3 font-semibold text-slate-900 whitespace-nowrap">{r.speed === null ? "—" : r.speed === 0 ? "Đứng yên" : `${r.speed} km/h`}</td>
+                <td className="py-1 pr-3 text-slate-700 whitespace-nowrap">{r.implied === null ? "—" : `${r.implied} km/h`}</td>
+                <td className="py-1 pr-3 text-slate-700 whitespace-nowrap">{r.accuracy === null ? "—" : `±${r.accuracy} m`}</td>
+                <td className="py-1 text-amber-900 min-w-[12rem]">{r.flags.join(" · ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {!!log.refs.length && (
+        <details>
+          <summary className="cursor-pointer list-none font-mono text-[10px] text-slate-500 hover:text-slate-700">Nguồn: {log.refs.length} bản ghi · bấm để xem</summary>
+          <p className="mt-1 font-mono text-[10px] text-slate-600 break-all">{log.refs.join(" · ")}</p>
+        </details>
+      )}
+    </li>
+  );
+}
+
 function FactList({ items }: { items?: ScanFact[] }) {
   if (!items?.length) return <p className="text-xs text-slate-600">Không có mục nào.</p>;
-  return <ul className="space-y-1.5">{items.map((f, i) => <FactItem key={i} fact={f} />)}</ul>;
+  const gps = toGpsLog(items);
+  return (
+    <ul className="space-y-1.5">
+      {gps && <GpsLogCard log={gps} />}
+      {items.filter((f) => !isGpsPingFact(f)).map((f, i) => <FactItem key={i} fact={f} />)}
+    </ul>
+  );
 }
 
 export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack, onDecided }: Props) {
@@ -428,11 +479,10 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
   const c = detail.case;
   const trip = detail.trip;
   const trail: LatLon[] = detail.gps_points.map((p) => ({ lat: Number(p.lat), lon: Number(p.lon) }));
-  const deviation = trip.planned_dropoff && trip.recorded_dropoff ? distanceKm(trip.planned_dropoff, trip.recorded_dropoff) : null;
+  const dropoff = hasDropoff(c.violation_type);
+  const deviation = dropoff && trip.planned_dropoff && trip.recorded_dropoff ? distanceKm(trip.planned_dropoff, trip.recorded_dropoff) : null;
   const gps = GPS_STATUS[c.gps_availability] ?? GPS_STATUS.MISSING;
-  const verified = detail.events.filter((e) => e.verification === "SYSTEM_VERIFIED").length;
   const events = [...detail.events].sort((a, b) => (a.occurred_at ?? "").localeCompare(b.occurred_at ?? ""));
-  const duration = formatDuration(trip.started_at, trip.ended_at);
   const pill = STATUS_PILL[c.status] ?? STATUS_PILL.PENDING_REVIEW;
   const driverName = names[c.driver_ref] ?? c.driver_ref;
   const policies = Object.values(
@@ -442,10 +492,10 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
     }, {})
   );
   const outcome = OUTCOME_LABEL[ai?.assessment ?? ""];
-  // GPS và bối cảnh bản đồ đã có ở mục "Dữ liệu đối soát & sơ đồ lộ trình" nên không lặp lại trong FACTS
-  // Chỉ ẩn bản ghi có dữ liệu (FOUND); "không có bản ghi" (NO_EVENT) vẫn phải hiển thị để chuyên viên biết đã tra cứu.
-  const HIDDEN_FACT_TABLES = ["map_context", "driver_gps_ping"];
-  const facts = ai?.facts?.filter((f) => !LEGACY_NOTE[f.text.trim()] && !(HIDDEN_FACT_TABLES.includes(f.source_table ?? "") && (f.data_status ?? "FOUND") === "FOUND"));
+  // Bảng không có bản ghi (NO_EVENT / SOURCE_ERROR / NOT_COLLECTED) không hiện ở FACTS: đã được liệt kê ở mục MISSING.
+  const EMPTY_STATUS = ["NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"];
+  const facts = ai?.facts?.filter((f) =>
+    !LEGACY_NOTE[f.text.trim()] && !EMPTY_STATUS.includes(f.data_status ?? "") && f.source_table !== "map_context");
   const notes: Ref[] = [
     ...(ai?.notes ?? []),
     ...(ai?.facts ?? []).filter((f) => LEGACY_NOTE[f.text.trim()]).map((f) => ({ ...f, text: LEGACY_NOTE[f.text.trim()] })),
@@ -497,23 +547,14 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                 <p className="text-xs font-mono text-slate-600">{c.driver_ref}</p>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3 rounded-xl bg-surface-container-low"><p className="text-[11px] uppercase tracking-wider text-slate-600">Thời điểm phát sinh</p><p className="font-semibold text-on-surface mt-0.5">{formatDateTime(c.occurred_at)}</p><p className="text-slate-600">Gắn cờ: {formatDateTime(c.flagged_at)}</p></div>
-              <div className="p-3 rounded-xl bg-surface-container-low"><p className="text-[11px] uppercase tracking-wider text-slate-600">Hành trình</p><p className="font-semibold text-on-surface mt-0.5">{formatDateTime(trip.started_at)} → {formatDateTime(trip.ended_at)}</p>{duration && <p className="text-slate-600">Thời lượng {duration}</p>}</div>
               <div className="p-3 rounded-xl bg-surface-container-low"><p className="text-[11px] uppercase tracking-wider text-slate-600">Dữ liệu GPS</p><p className="mt-0.5"><span className={`px-2 py-0.5 rounded-full border font-bold ${gps.className}`}>{gps.label}</span></p><p className="text-slate-600 mt-0.5">{trail.length} điểm ghi nhận</p></div>
             </div>
           </Section>
 
           <Section icon="warning" title="Nội dung vi phạm ghi nhận">
-            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 space-y-1">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">Cờ nghi vấn từ hệ thống</p>
-              <p className="text-sm font-semibold">{cleanReason(c.flag_reason)}</p>
-              <p className="text-xs text-amber-900">
-                Nguồn gắn cờ: {FLAG_SOURCE[c.flag_source] ?? c.flag_source}.{" "}
-                {deviation !== null && (deviation >= 0.05 ? `Điểm trả ghi nhận lệch ${deviation < 1 ? `${Math.round(deviation * 1000)} m` : `${deviation.toFixed(2)} km`} so với dự kiến. ` : "Điểm trả ghi nhận trùng điểm trả dự kiến. ")}
-                {verified}/{events.length} sự kiện được hệ thống xác minh.
-              </p>
-            </div>
+            <p className="text-lg font-bold text-on-surface">{cleanReason(c.flag_reason)}</p>
             {policies.length > 0 && (
               <div className="space-y-1">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Quy chế áp dụng ({policies.length})</p>
@@ -532,7 +573,7 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
 
           <Section icon="route" title="Dữ liệu đối soát & sơ đồ lộ trình">
             <div className="relative rounded-lg overflow-hidden border border-slate-200">
-              <RouteSketch trail={trail} planned={trip.planned_dropoff} recorded={trip.recorded_dropoff} />
+              <RouteSketch trail={trail} planned={dropoff ? trip.planned_dropoff : undefined} recorded={dropoff ? trip.recorded_dropoff : undefined} />
               {deviation !== null && (
                 <span className="absolute left-2 bottom-2 px-2 py-1 rounded-lg bg-white/90 border border-slate-200 text-xs font-bold text-slate-700">
                   Lệch điểm trả: {deviation < 1 ? `${Math.round(deviation * 1000)} m` : `${deviation.toFixed(2)} km`}
@@ -540,8 +581,8 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
               )}
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-700">
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-teal-600"></span>Điểm trả dự kiến</span>
-              <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span>Điểm trả ghi nhận</span>
+              {dropoff && <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-teal-600"></span>Điểm trả dự kiến</span>}
+              {dropoff && <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span>Điểm trả ghi nhận</span>}
               <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#00696e]"></span>Điểm GPS</span>
             </div>
             {events.length > 0 && (
@@ -644,15 +685,35 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
                   <span className="px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold">CLAIMS · Tài xế tự khai (chưa xác minh)</span>
                   <RefList items={ai.unverified_claims} tone="text-slate-800 italic" />
                 </div>
-                <div className={`bg-white/95 p-3 rounded-lg border space-y-1.5 ${ai.conflicts?.length ? "border-rose-300" : "border-slate-200"}`}>
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${ai.conflicts?.length ? "bg-rose-100 text-rose-800" : "bg-surface-container text-slate-700"}`}>CONFLICTS · Đối chiếu mâu thuẫn</span>
-                  {ai.conflicts?.length ? (
-                    <ul className="space-y-1.5">
-                      {ai.conflicts.map((x, i) => (
-                        <li key={i} className="text-xs leading-relaxed text-slate-800">{x.text}{x.evidence_refs?.length ? <span className="block font-mono text-[11px] text-slate-600">[{x.evidence_refs.join(", ")}]</span> : null}</li>
-                      ))}
-                    </ul>
-                  ) : <p className="text-xs text-slate-600">Không phát hiện mâu thuẫn.</p>}
+                <div className={`rounded-lg border overflow-hidden ${ai.conflicts?.length ? "border-rose-300 bg-rose-50/40" : "border-slate-200 bg-white/95"}`}>
+                  <div className={`flex items-center gap-2 px-3 py-2 ${ai.conflicts?.length ? "bg-rose-100 text-rose-900" : "bg-surface-container text-slate-700"}`}>
+                    <span className="material-symbols-outlined text-[18px]">{ai.conflicts?.length ? "warning" : "check_circle"}</span>
+                    <span className="text-[11px] font-bold flex-1">CONFLICTS · Đối chiếu mâu thuẫn</span>
+                    {!!ai.conflicts?.length && <span className="px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">{ai.conflicts.length}</span>}
+                  </div>
+                  <div className="p-3">
+                    {ai.conflicts?.length ? (
+                      <ul className="space-y-3">
+                        {ai.conflicts.map((x, i) => (
+                          <li key={i} className="space-y-1.5">
+                            {/* Tách câu để dễ đọc; "1.80km" không bị cắt vì sau dấu chấm không có khoảng trắng */}
+                            <ul className="space-y-1">
+                              {x.text.split(/(?<=[.!?])\s+(?=\p{Lu})/u).map((s, j) => (
+                                <li key={j} className="flex gap-2 text-xs leading-relaxed text-slate-800">
+                                  <span className="mt-1.5 w-1.5 h-1.5 shrink-0 rounded-full bg-rose-400"></span><span>{s}</span>
+                                </li>
+                              ))}
+                            </ul>
+                            {!!x.evidence_refs?.length && (
+                              <div className="flex flex-wrap gap-1 pl-3.5">
+                                {x.evidence_refs.map((r) => <span key={r} className="px-1.5 py-0.5 rounded bg-white border border-rose-200 font-mono text-[10px] text-slate-700">{r}</span>)}
+                              </div>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p className="text-xs text-slate-600">Không phát hiện mâu thuẫn.</p>}
+                  </div>
                 </div>
                 <div className={`p-3 rounded-lg border space-y-1.5 ${ai.missing_information?.length ? "border-amber-300 bg-amber-50/60" : "border-slate-200 bg-white/95"}`}>
                   <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold">MISSING · Thông tin còn thiếu</span>

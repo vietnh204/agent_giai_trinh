@@ -26,6 +26,7 @@ export default function Home() {
   const [selectedCaseId, setSelectedCaseId] = useState<string>("");
   const [aiInitialQuery, setAiInitialQuery] = useState<string>("");
   const [receiptId, setReceiptId] = useState<string>("");
+  const [casesVersion, setCasesVersion] = useState<number>(0); // tăng sau mỗi lần nộp giải trình để danh sách hồ sơ tải lại
 
   useEffect(() => {
     fetch("/api/auth/me")
@@ -95,6 +96,7 @@ export default function Home() {
     if (selectedCaseId && explanationId) {
       void notifySubmissionCompleted(selectedCaseId, explanationId, 1);
     }
+    setCasesVersion((n) => n + 1);
     loadOverview();
   };
 
@@ -108,6 +110,10 @@ export default function Home() {
         actionCount={actionCount}
         onNavigateTab={(tab) => setActiveTab(tab)}
         onLogout={handleLogout}
+        onNewNotification={() => {
+          setCasesVersion((n) => n + 1); // trạng thái hồ sơ vừa đổi: tải lại danh sách và số liệu
+          loadOverview();
+        }}
       />
 
       <Sidebar
@@ -124,7 +130,7 @@ export default function Home() {
           )}
 
           {activeTab === "danh-sach-vi-pham" && (
-            <ViolationsView onOpenAppealModal={handleOpenAppealModal} onAskAi={handleAskAi} />
+            <ViolationsView onOpenAppealModal={handleOpenAppealModal} onAskAi={handleAskAi} reloadKey={casesVersion} />
           )}
 
           {activeTab === "lich-su-giai-trinh" && <HistoryView />}
