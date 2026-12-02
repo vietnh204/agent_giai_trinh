@@ -285,11 +285,15 @@ def load_data(data_dir: str = "data/synthetic_100") -> dict[str, int]:
 
         # ── 7. GPS pings ──
         gps_rows = _read_csv(data_path / "gps.csv")
-        existing_gps = set()  # GPS pings have no natural unique key; track by row
+        # Chuyến đã có ping trong DB thì không nạp lại từ CSV: script seed dời giờ ping trong DB nên khóa
+        # (driver, created_at, lat, lon) không còn khớp CSV và mỗi lần khởi động ping gốc lại bị nạp trùng.
+        trips_with_gps = {t for (t,) in session.query(DriverGpsPingORM.trip_id).distinct() if t}
         for g in gps_rows:
             # Use point_id as a lightweight dedup key if present
             point_id = g.get("point_id")
             trip_id = g.get("trip_id") or None
+            if trip_id in trips_with_gps:
+                continue
             driver_ref = trip_driver_map.get(trip_id, "") if trip_id else ""
             created_at = _parse_iso(g.get("recorded_at") or g.get("created_at"))
             if point_id:
@@ -355,6 +359,7 @@ def load_data(data_dir: str = "data/synthetic_100") -> dict[str, int]:
                     clause_id=p.get("clause_id", ""),
                     section=p.get("section", ""),
                     text=p.get("text", ""),
+                    stance=p.get("stance") or "NEUTRAL",
                     document_ref=p.get("document_ref"),
                     approved_by_ref=p.get("approved_by_ref"),
                     source_ref=p.get("source_ref", f"policy:{p['policy_id']}:{p.get('version','1.0')}:{p.get('clause_id','')}"),

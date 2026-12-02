@@ -7,6 +7,7 @@ import CaseDetailModal from "@/components/CaseDetailModal";
 interface ViolationsViewProps {
   onOpenAppealModal: (caseId: string) => void;
   onAskAi: (caseId: string) => void;
+  reloadKey?: number; // đổi giá trị (sau khi nộp giải trình) → tải lại danh sách hồ sơ
 }
 
 interface CaseItem {
@@ -31,6 +32,7 @@ interface CaseItem {
 export default function ViolationsView({
   onOpenAppealModal,
   onAskAi,
+  reloadKey = 0,
 }: ViolationsViewProps) {
   const [filter, setFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -57,7 +59,7 @@ export default function ViolationsView({
       }
     }
     loadCases();
-  }, []);
+  }, [reloadKey]);
 
   const getViolationTitle = (c: CaseItem) =>
     (c.flag_reason || "Hồ sơ bị gắn cờ").replace(/\s*\(giả lập\)/gi, "").trim();

@@ -73,7 +73,7 @@ def seed_files(d: Path) -> None:
     append(d / "cases.jsonl", [j({
         "case_id": CASE, "trip_id": TRIP, "driver_ref": DRIVER, "tenant_id": "DEMO_TENANT", "market": "VN",
         "use_case_code": "DEMO_TRIP_ROUTE_REVIEW", "occurred_at": Z("13:20"), "flagged_at": Z("16:50"),
-        "flag_reason": f"Rà soát lý do hư hỏng xe: mất GPS {GAP_FROM}-{GAP_TO} nhưng xe vẫn di chuyển ~{GAP_KM:.0f} km",
+        "flag_reason": f"Xe báo hỏng, mất định vị từ {GAP_FROM} đến {GAP_TO} nhưng vẫn chạy hơn {GAP_KM:.0f} cây số",
         "flag_source": "gps_anomaly_detector", "case_version": 1, "explanation_version": 1,
         "gps_availability": "PARTIAL", "status": "AWAITING_EXPLANATION"})], f'"{CASE}"')
     append(d / "trips.jsonl", [j({
@@ -109,7 +109,7 @@ def seed_db(db: str) -> None:
         rows(con, "cases", "case_id trip_id driver_ref tenant_id market use_case_code occurred_at flagged_at flag_reason flag_source "
              "case_version explanation_version gps_availability status violation_type violation_from violation_to",
              [(CASE, TRIP, DRIVER, "DEMO_TENANT", "VN", "DEMO_TRIP_ROUTE_REVIEW", T("13:20"), T("16:50"),
-               f"Rà soát lý do hư hỏng xe: mất GPS {GAP_FROM}-{GAP_TO} nhưng xe vẫn di chuyển ~{GAP_KM:.0f} km",
+               f"Xe báo hỏng, mất định vị từ {GAP_FROM} đến {GAP_TO} nhưng vẫn chạy hơn {GAP_KM:.0f} cây số",
                "gps_anomaly_detector", 1, 1, "PARTIAL", "AWAITING_EXPLANATION", "GPS_OFF_DURING_TRIP", T(GAP_FROM), T(GAP_TO))])
         rows(con, "case_trips", "case_id trip_id order_id", [(CASE, TRIP, None)])
         rows(con, "explanations", "explanation_id case_id version submitted_at text", [("DEMO_X113", CASE, 1, T("16:50"), "")])

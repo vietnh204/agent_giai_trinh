@@ -659,8 +659,18 @@ def seed_violation_catalog() -> None:
     catalog = json.loads(_CATALOG_JSON.read_text(encoding="utf-8"))
     with session_scope() as sess:
         for vtype, entry in catalog.items():
-            if sess.get(ViolationCatalogORM, vtype) is None:
+            row = sess.get(ViolationCatalogORM, vtype)
+            if row is None:
                 sess.add(ViolationCatalogORM(violation_type=vtype, entry_json=json.dumps(entry, ensure_ascii=False)))
+                continue
+            # Loại đã có trong DB: chỉ bổ sung `evidence` cho lý do còn thiếu khóa này, không đụng phần đã sửa trong DB.
+            db_entry, src = json.loads(row.entry_json), {r["id"]: r for r in entry["reasons"]}
+            changed = False
+            for r in db_entry.get("reasons", []):
+                if "evidence" not in r and src.get(r["id"], {}).get("evidence"):
+                    r["evidence"], changed = src[r["id"]]["evidence"], True
+            if changed:
+                row.entry_json = json.dumps(db_entry, ensure_ascii=False)
 
 
 def load_violation_catalog() -> dict[str, Any]:
@@ -682,6 +692,70 @@ def violation_entry(violation_type: str | None) -> dict[str, Any] | None:
     with session_scope() as sess:
         row = sess.get(ViolationCatalogORM, violation_type)
         return json.loads(row.entry_json) if row else None
+
+
+_EMPTY_STATUSES = frozenset({"NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"})
+_MAX_REQUESTS = 3
+_STOPWORDS = frozenset("và hoặc của cho các khi đã đang không có được là thì nên với tại trong theo do bị một những này đó vì để ra vào lên".split())
+
+
+def _words(s: str) -> set[str]:
+    return {w for w in re.findall(r"\w+", (s or "").lower()) if len(w) > 1 and w not in _STOPWORDS}
+
+
+def resolve_reason(entry: dict[str, Any] | None, *candidates: str | None, text: str = "") -> dict[str, Any] | None:
+    """Lý do giải trình của case: mã đầu tiên trong `candidates` có trong loại vi phạm (mã tài xế chọn, mã judge khớp);
+    không có thì lý do có nhãn trùng nhiều từ nhất với lời giải trình (ít nhất 2 từ), còn lại None."""
+    if not entry:
+        return None
+    reasons = entry.get("reasons", [])
+    for c in candidates:
+        hit = next((r for r in reasons if c and r["id"] == c), None)
+        if hit:
+            return hit
+    # Chỉ tính từ đặc trưng (có trong nhãn của đúng một lý do): từ chung như "chuyến", "khách" không phân biệt được lý do.
+    labels = {r["id"]: _words(r["label"]) for r in reasons}
+    df: dict[str, int] = {}
+    for ws in labels.values():
+        for w in ws:
+            df[w] = df.get(w, 0) + 1
+    said = _words(text)
+    scored = sorted(((len({w for w in said & labels[r["id"]] if df[w] == 1}), r) for r in reasons), key=lambda x: -x[0])
+    if not scored or scored[0][0] < 2 or (len(scored) > 1 and scored[1][0] == scored[0][0]):
+        return None  # không đủ chắc hoặc hòa giữa hai lý do
+    return scored[0][1]
+
+
+def when_phrase(lo: str | None, hi: str | None) -> str:
+    """", ngày 11/11 khoảng 07:00–10:20" từ cửa sổ vi phạm (giờ như chuỗi đã lưu)."""
+    a = re.match(r"\d{4}-(\d{2})-(\d{2})[ T](\d{2}:\d{2})", lo or "")
+    b = re.match(r"\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})", hi or "")
+    if not a:
+        return ""
+    return f", ngày {a[2]}/{a[1]} khoảng {a[3]}" + (f"–{b[1]}" if b else "")
+
+
+def evidence_requests(entry: dict[str, Any] | None, reason: dict[str, Any] | None, facts: list[Any], when: str = "") -> list[str]:
+    """Chứng từ tài xế còn thiếu, lấy từ `evidence` của lý do trong catalog: mỗi bảng đã quét mà không có bản ghi
+    (NO_EVENT/SOURCE_ERROR/NOT_COLLECTED) → chứng từ thay thế cho bảng đó. Không rõ lý do thì xét mọi lý do của loại vi phạm.
+    Mọi bảng đều có bản ghi nhưng vẫn chưa đủ → yêu cầu chứng từ độc lập cho chính lý do (hoặc loại vi phạm)."""
+    if not entry:
+        return []
+    get = lambda f, k: f.get(k) if isinstance(f, dict) else getattr(f, k, None)  # noqa: E731  fact dạng dict (đã lưu) hoặc JudgeFact
+    found = {get(f, "source_table") for f in facts if get(f, "data_status") == "FOUND"}
+    empty = [t for t in dict.fromkeys(get(f, "source_table") for f in facts if get(f, "data_status") in _EMPTY_STATUSES) if t and t not in found]
+    out: list[str] = []
+    for r in [reason] if reason else entry.get("reasons", []):
+        for t in empty:
+            doc = (r.get("evidence") or {}).get(t)
+            if doc and len(out) < _MAX_REQUESTS:
+                item = f"Bổ sung: {doc}{when}."
+                if item not in out:
+                    out.append(item)
+        empty = [t for t in empty if not (r.get("evidence") or {}).get(t)]  # mỗi bảng chỉ xin một chứng từ
+    if not out and reason:  # dữ liệu hệ thống có nhưng chưa đủ kết luận → chứng từ trực tiếp cho lý do tài xế nêu
+        out = [f"Bổ sung: {doc}{when}." for doc in dict.fromkeys((reason.get("evidence") or {}).values())][:_MAX_REQUESTS]
+    return out  # không có gì cụ thể để xin thì để trống, không thêm câu chung
 
 
 def rule_for_violation(violation_type: str | None, reason_id: str | None = None) -> ScanRule | None:

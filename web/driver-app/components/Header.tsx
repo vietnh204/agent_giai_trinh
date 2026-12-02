@@ -2,15 +2,17 @@
 
 import React from "react";
 import type { SessionUser } from "@/lib/types";
+import NotificationCenter from "@/components/NotificationCenter";
 
 interface HeaderProps {
   user: SessionUser;
   actionCount: number;
   onNavigateTab: (tab: string) => void;
   onLogout: () => void;
+  onNewNotification: () => void;
 }
 
-export default function Header({ user, actionCount, onNavigateTab, onLogout }: HeaderProps) {
+export default function Header({ user, actionCount, onNavigateTab, onLogout, onNewNotification }: HeaderProps) {
   return (
     <header className="fixed top-0 left-0 right-0 h-16 bg-white/95 backdrop-blur-md border-b border-slate-200 z-50 px-4 lg:px-6 flex items-center justify-between shadow-[0_1px_6px_rgba(0,0,0,0.03)]">
       {/* Left: GSM Brand Logo & Title (Không còn nút menu hamburger trên mobile) */}
@@ -57,19 +59,12 @@ export default function Header({ user, actionCount, onNavigateTab, onLogout }: H
           <span>1900 6868</span>
         </a>
 
-        <button
-          type="button"
-          aria-label={`Thông báo vi phạm: ${actionCount} hồ sơ cần giải trình`}
-          onClick={() => onNavigateTab("danh-sach-vi-pham")}
-          className="relative p-2 rounded-xl text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
-        >
-          <span className="material-symbols-outlined text-[22px]">notifications</span>
-          {actionCount > 0 && (
-            <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">
-              {actionCount}
-            </span>
-          )}
-        </button>
+        <NotificationCenter
+          userRef={user.user_ref}
+          onOpenCase={() => onNavigateTab("danh-sach-vi-pham")}
+          onNew={onNewNotification}
+          footer={actionCount > 0 ? { label: `${actionCount} hồ sơ cần giải trình · Xem danh sách`, onClick: () => onNavigateTab("danh-sach-vi-pham") } : undefined}
+        />
 
         <div className="flex items-center gap-2.5 pl-2 py-1 pr-1 bg-slate-50 border border-slate-200 rounded-full shadow-xs">
           <span className="w-8 h-8 rounded-full bg-teal-50 text-[#00696e] border border-slate-200 flex items-center justify-center">

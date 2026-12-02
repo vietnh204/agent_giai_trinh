@@ -39,6 +39,14 @@ def test_same_file_twice_returns_same_evidence(client, tmp_path):
     assert len((tmp_path / "manifest.jsonl").read_text().splitlines()) == 1
 
 
+def test_delete_uploaded_evidence_drops_manifest_and_file(client, tmp_path):
+    ev = _up(client, data=PNG + b"sai-anh").json()
+    assert client.delete(f"/api/cases/DEMO_C002/evidence/{ev['evidence_id']}").status_code == 200
+    assert ev["evidence_id"] not in (tmp_path / "manifest.jsonl").read_text()
+    assert not (tmp_path / ev["storage_ref"]).exists()
+    assert client.delete(f"/api/cases/DEMO_C002/evidence/{ev['evidence_id']}").status_code == 404
+
+
 def test_content_must_match_declared_type(client):
     assert _up(client, data=b"not a png at all").status_code == 415
 

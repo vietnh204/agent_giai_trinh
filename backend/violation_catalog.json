@@ -11,7 +11,13 @@
      "trip_event",
      "trip_route",
      "payment_transaction"
-    ]
+    ],
+    "evidence": {
+     "account_link": "giấy tờ chứng minh quan hệ với khách (tin nhắn hẹn chuyến, xác nhận của khách)",
+     "trip_event": "ảnh chụp màn hình lịch sử chuyến trên ứng dụng của khách",
+     "trip_route": "ảnh chụp màn hình lộ trình chuyến (bản đồ, quãng đường)",
+     "payment_transaction": "biên lai/sao kê thanh toán của khách cho chuyến"
+    }
    },
    {
     "id": "FAKE_TRIP.2",
@@ -20,7 +26,12 @@
      "account_link",
      "trip_event",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "account_link": "ảnh chụp màn hình lịch sử các chuyến khách đã đặt cùng tài xế",
+     "trip_event": "ảnh chụp màn hình lịch sử chuyến trên ứng dụng của khách",
+     "support_case": "xác nhận của khách (tin nhắn/cuộc gọi) về việc chủ động đặt tài xế"
+    }
    },
    {
     "id": "FAKE_TRIP.3",
@@ -28,7 +39,11 @@
     "tables": [
      "trip_route",
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "trip_route": "ảnh chụp màn hình lộ trình các chuyến ngắn",
+     "map_context": "ảnh khu vực đón/trả (cổng khu công nghiệp, bến xe, ngõ hẹp)"
+    }
    }
   ]
  },
@@ -42,7 +57,11 @@
     "tables": [
      "trip_event",
      "communication_log"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình yêu cầu hủy/đổi điểm của khách trên ứng dụng",
+     "communication_log": "ảnh tin nhắn hoặc nhật ký cuộc gọi khách yêu cầu hủy/đổi điểm"
+    }
    },
    {
     "id": "SELECTIVE_CANCEL.2",
@@ -51,7 +70,12 @@
      "trip_event",
      "driver_gps_ping",
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình điểm đón trên ứng dụng",
+     "driver_gps_ping": "ảnh chụp màn hình vị trí xe lúc tới điểm đón",
+     "map_context": "ảnh hiện trường điểm đón (biển cấm dừng, rào chắn, lối vào bị chặn)"
+    }
    },
    {
     "id": "SELECTIVE_CANCEL.3",
@@ -60,7 +84,11 @@
      "trip_offer",
      "driver_gps_ping",
      "policy_config"
-    ]
+    ],
+    "evidence": {
+     "trip_offer": "ảnh chụp màn hình lời mời chuyến có khoảng cách tới điểm đón",
+     "driver_gps_ping": "ảnh chụp màn hình vị trí xe lúc nhận chuyến"
+    }
    },
    {
     "id": "SELECTIVE_CANCEL.4",
@@ -70,7 +98,12 @@
      "trip_event",
      "communication_log",
      "policy_config"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "ảnh chụp màn hình vị trí xe đang chờ ở điểm đón",
+     "trip_event": "ảnh chụp màn hình thời gian chờ trên ứng dụng",
+     "communication_log": "nhật ký cuộc gọi/tin nhắn liên hệ khách không được"
+    }
    },
    {
     "id": "SELECTIVE_CANCEL.5",
@@ -78,7 +111,11 @@
     "tables": [
      "depot_repair_order",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "depot_repair_order": "hóa đơn/phiếu sửa chữa hoặc biên nhận cứu hộ có ghi giờ",
+     "support_case": "ảnh hư hỏng của xe kèm báo cáo sự cố"
+    }
    },
    {
     "id": "SELECTIVE_CANCEL.6",
@@ -87,7 +124,12 @@
      "trip_offer",
      "driver_gps_ping",
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "trip_offer": "ảnh chụp màn hình quãng đường chuyến",
+     "driver_gps_ping": "ảnh đồng hồ pin/nhiên liệu của xe lúc nhận chuyến",
+     "map_context": "ảnh/biên lai trạm sạc hoặc cây xăng gần nhất"
+    }
    },
    {
     "id": "SELECTIVE_CANCEL.7",
@@ -95,7 +137,11 @@
     "tables": [
      "app_event_log",
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh/video màn hình ứng dụng bị treo hoặc ghi nhận bấm hai lần",
+     "trip_offer": "ảnh chụp màn hình lời mời chuyến bị nhận nhầm"
+    }
    },
    {
     "id": "SELECTIVE_CANCEL.8",
@@ -103,7 +149,11 @@
     "tables": [
      "support_case",
      "driver_status_log"
-    ]
+    ],
+    "evidence": {
+     "support_case": "giấy khám bệnh/biên bản sự cố an toàn có ghi giờ",
+     "driver_status_log": "ảnh chụp màn hình trạng thái tài xế sau sự cố"
+    }
    }
   ]
  },
@@ -118,7 +168,12 @@
      "trip_event",
      "communication_log",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình yêu cầu hủy của khách",
+     "communication_log": "ảnh tin nhắn khách chủ động muốn hủy",
+     "support_case": "xác nhận của khách về việc tự hủy"
+    }
    },
    {
     "id": "FORCE_CUSTOMER_CANCEL.2",
@@ -126,7 +181,11 @@
     "tables": [
      "communication_log",
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "communication_log": "nhật ký cuộc gọi/tin nhắn liên hệ khách không được",
+     "trip_offer": "ảnh chụp màn hình thông tin chuyến"
+    }
    },
    {
     "id": "FORCE_CUSTOMER_CANCEL.3",
@@ -136,7 +195,13 @@
      "communication_log",
      "trip_fare",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình điểm đón/đến ban đầu và sau khi đổi",
+     "communication_log": "ảnh tin nhắn khách yêu cầu đổi điểm ngoài ứng dụng",
+     "trip_fare": "ảnh chụp màn hình cước dự kiến trước và sau khi đổi",
+     "support_case": "xác nhận của khách về việc đổi điểm"
+    }
    },
    {
     "id": "FORCE_CUSTOMER_CANCEL.4",
@@ -144,7 +209,11 @@
     "tables": [
      "driver_gps_ping",
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "ảnh chụp màn hình vị trí xe gần điểm đón",
+     "map_context": "ảnh hiện trường điểm đón bị chặn/cấm dừng"
+    }
    },
    {
     "id": "FORCE_CUSTOMER_CANCEL.5",
@@ -153,7 +222,12 @@
      "map_context",
      "trip_route",
      "driver_gps_ping"
-    ]
+    ],
+    "evidence": {
+     "map_context": "ảnh hoặc video hiện trường tắc đường/tai nạn/phân luồng",
+     "trip_route": "ảnh chụp màn hình thời gian dự kiến tới điểm đón tăng",
+     "driver_gps_ping": "video camera hành trình đoạn đường bị tắc"
+    }
    },
    {
     "id": "FORCE_CUSTOMER_CANCEL.6",
@@ -161,7 +235,11 @@
     "tables": [
      "driver_gps_ping",
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "ảnh tại điểm đón có biển số nhà/địa chỉ nhận diện được",
+     "map_context": "ảnh địa điểm thực tế của điểm đón"
+    }
    }
   ]
  },
@@ -176,7 +254,12 @@
      "device_info",
      "driver_status_log",
      "driver_gps_ping"
-    ]
+    ],
+    "evidence": {
+     "device_info": "ảnh màn hình báo pin yếu/sập nguồn hoặc lịch sử pin của điện thoại",
+     "driver_status_log": "ảnh chụp màn hình trạng thái tài xế trong khoảng mất kết nối",
+     "driver_gps_ping": "biên lai sạc pin hoặc xác nhận của khách trên chuyến"
+    }
    },
    {
     "id": "GPS_OFF.2",
@@ -185,7 +268,12 @@
      "map_context",
      "driver_gps_ping",
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "map_context": "ảnh/video đoạn hầm hoặc khu vực sóng yếu",
+     "driver_gps_ping": "video camera hành trình qua đoạn mất sóng",
+     "app_event_log": "ảnh chụp màn hình điện thoại báo mất mạng"
+    }
    },
    {
     "id": "GPS_OFF.3",
@@ -194,7 +282,12 @@
      "app_event_log",
      "driver_status_log",
      "account_security_log"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình thông báo lỗi/văng ứng dụng",
+     "driver_status_log": "ảnh chụp màn hình ứng dụng yêu cầu đăng nhập lại",
+     "account_security_log": "phiếu hỗ trợ đã gửi tổng đài về lỗi đăng nhập"
+    }
    },
    {
     "id": "GPS_OFF.4",
@@ -202,7 +295,11 @@
     "tables": [
      "device_info",
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "device_info": "ảnh chụp màn hình cài đặt quyền vị trí của ứng dụng",
+     "app_event_log": "ảnh chụp màn hình lịch sử ứng dụng bị đóng"
+    }
    },
    {
     "id": "GPS_OFF.5",
@@ -211,7 +308,12 @@
      "device_info",
      "account_security_log",
      "trip_event"
-    ]
+    ],
+    "evidence": {
+     "device_info": "ảnh/biên nhận đổi điện thoại hoặc sửa máy",
+     "account_security_log": "ảnh chụp màn hình thông báo đăng nhập trên thiết bị mới",
+     "trip_event": "ảnh chụp màn hình chuyến đang thực hiện lúc đổi máy"
+    }
    }
   ]
  },
@@ -225,7 +327,11 @@
     "tables": [
      "driver_gps_ping",
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "video camera hành trình qua hầm/khu nhà cao tầng",
+     "map_context": "ảnh vị trí hầm, tầng hầm hoặc khu cao tầng"
+    }
    },
    {
     "id": "GPS_SPOOFING.2",
@@ -233,7 +339,11 @@
     "tables": [
      "device_info",
      "driver_gps_ping"
-    ]
+    ],
+    "evidence": {
+     "device_info": "ảnh thông tin model điện thoại hoặc biên nhận sửa GPS",
+     "driver_gps_ping": "ảnh chụp màn hình ứng dụng kiểm tra GPS báo sai số lớn"
+    }
    },
    {
     "id": "GPS_SPOOFING.3",
@@ -243,7 +353,11 @@
      "driver_gps_ping",
      "created_at",
      "received_at"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình điện thoại báo mạng yếu/mất mạng",
+     "driver_gps_ping": "xác nhận của nhà mạng về sự cố sóng trong khu vực"
+    }
    }
   ]
  },
@@ -257,14 +371,21 @@
     "tables": [
      "device_info",
      "account_security_log"
-    ]
+    ],
+    "evidence": {
+     "device_info": "hóa đơn mua điện thoại mới hoặc giấy báo mất máy",
+     "account_security_log": "ảnh chụp màn hình đăng nhập trên thiết bị mới"
+    }
    },
    {
     "id": "ACCOUNT_SHARING.2",
     "label": "Xác thực khuôn mặt lỗi do ánh sáng, góc chụp, khẩu trang hoặc chất lượng camera",
     "tables": [
      "account_security_log"
-    ]
+    ],
+    "evidence": {
+     "account_security_log": "ảnh chân dung chụp lại trong điều kiện đủ sáng kèm CCCD để đối chiếu"
+    }
    },
    {
     "id": "ACCOUNT_SHARING.3",
@@ -273,7 +394,11 @@
      "vehicle_registry",
      "driver_status_log",
      "policy_config"
-    ]
+    ],
+    "evidence": {
+     "vehicle_registry": "hợp đồng đội xe/biên bản phân ca đã được nền tảng phê duyệt",
+     "driver_status_log": "lịch chia ca có xác nhận của đơn vị quản lý"
+    }
    },
    {
     "id": "ACCOUNT_SHARING.4",
@@ -281,7 +406,11 @@
     "tables": [
      "account_security_log",
      "vehicle_registry"
-    ]
+    ],
+    "evidence": {
+     "account_security_log": "ảnh chân dung mới kèm CCCD để cập nhật hồ sơ",
+     "vehicle_registry": "ảnh giấy tờ xe đứng tên tài xế"
+    }
    }
   ]
  },
@@ -294,7 +423,10 @@
     "label": "Đường cấm, ngập, tắc hoặc xảy ra tai nạn",
     "tables": [
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "map_context": "ảnh/video hiện trường đường cấm, ngập, tắc hoặc tai nạn (camera hành trình)"
+    }
    },
    {
     "id": "ROUTE_DEVIATION.2",
@@ -303,7 +435,12 @@
      "communication_log",
      "trip_event",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "communication_log": "ảnh tin nhắn khách yêu cầu đi tuyến khác",
+     "trip_event": "ảnh chụp màn hình yêu cầu đổi tuyến trên ứng dụng",
+     "support_case": "xác nhận của khách về tuyến đường đã yêu cầu"
+    }
    },
    {
     "id": "ROUTE_DEVIATION.3",
@@ -313,7 +450,13 @@
      "trip_event",
      "driver_gps_ping",
      "trip_route"
-    ]
+    ],
+    "evidence": {
+     "communication_log": "ảnh tin nhắn khách nhờ ghé điểm phụ",
+     "trip_event": "biên lai/hóa đơn tại điểm phụ có ghi giờ",
+     "driver_gps_ping": "ảnh tại điểm phụ có địa chỉ nhận diện được",
+     "trip_route": "ảnh chụp màn hình lộ trình chuyến"
+    }
    },
    {
     "id": "ROUTE_DEVIATION.4",
@@ -322,14 +465,22 @@
      "map_context",
      "trip_route",
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "map_context": "ảnh biển báo/tuyến đường thực tế khác bản đồ",
+     "trip_route": "ảnh chụp màn hình bản đồ ứng dụng chỉ đường sai",
+     "app_event_log": "phiếu báo lỗi bản đồ đã gửi nền tảng"
+    }
    },
    {
     "id": "ROUTE_DEVIATION.5",
     "label": "Phân luồng, thi công hoặc có chốt chặn tạm thời",
     "tables": [
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "map_context": "ảnh/video biển phân luồng, rào thi công hoặc chốt chặn; thông báo phân luồng của cơ quan chức năng"
+    }
    }
   ]
  },
@@ -343,14 +494,21 @@
     "tables": [
      "communication_log",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "communication_log": "ảnh toàn bộ tin nhắn trao đổi với khách",
+     "support_case": "ghi âm/video cuộc trao đổi"
+    }
    },
    {
     "id": "CUSTOMER_MISCONDUCT.2",
     "label": "Sự việc là xung đột hai chiều, khách cũng có hành vi đe dọa hoặc xúc phạm",
     "tables": [
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "support_case": "video camera hành trình/ghi âm thể hiện hành vi của khách"
+    }
    },
    {
     "id": "CUSTOMER_MISCONDUCT.3",
@@ -358,7 +516,11 @@
     "tables": [
      "trip_media",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "trip_media": "tệp ghi âm, video hoặc dashcam gốc (không chỉnh sửa) của chuyến",
+     "support_case": "báo cáo sự việc gửi tổng đài kèm tệp gốc"
+    }
    }
   ]
  },
@@ -372,14 +534,21 @@
     "tables": [
      "driver_gps_ping",
      "device_info"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "video camera hành trình có hiển thị tốc độ",
+     "device_info": "ảnh thông tin model điện thoại dùng định vị"
+    }
    },
    {
     "id": "SAFETY_VIOLATION.2",
     "label": "Giới hạn tốc độ đã thay đổi nhưng bản đồ chưa cập nhật",
     "tables": [
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "map_context": "ảnh biển giới hạn tốc độ mới trên tuyến hoặc văn bản điều chỉnh tốc độ"
+    }
    },
    {
     "id": "SAFETY_VIOLATION.3",
@@ -388,7 +557,12 @@
      "trip_event",
      "communication_log",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình số khách khai báo trên chuyến",
+     "communication_log": "ảnh tin nhắn khách báo thêm người",
+     "support_case": "xác nhận của khách về số người lên xe"
+    }
    },
    {
     "id": "SAFETY_VIOLATION.4",
@@ -396,7 +570,11 @@
     "tables": [
      "map_context",
      "trip_media"
-    ]
+    ],
+    "evidence": {
+     "map_context": "ảnh hiện trường chướng ngại vật/tình huống giao thông",
+     "trip_media": "video camera hành trình lúc phanh gấp/đánh lái"
+    }
    },
    {
     "id": "SAFETY_VIOLATION.5",
@@ -404,7 +582,11 @@
     "tables": [
      "vehicle_registry",
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "vehicle_registry": "ảnh giấy chứng nhận kiểm định/bảo hiểm còn hiệu lực",
+     "app_event_log": "ảnh chụp màn hình đã tải giấy tờ lên ứng dụng"
+    }
    }
   ]
  },
@@ -419,7 +601,12 @@
      "communication_log",
      "delivery_order",
      "driver_gps_ping"
-    ]
+    ],
+    "evidence": {
+     "communication_log": "nhật ký cuộc gọi khách không nghe máy và tin nhắn yêu cầu để hàng ở cửa",
+     "delivery_order": "ảnh gói hàng đặt tại cửa có số nhà",
+     "driver_gps_ping": "ảnh tại địa chỉ giao có biển số nhà"
+    }
    },
    {
     "id": "DELIVERY_FALSE_CONFIRM.2",
@@ -428,7 +615,12 @@
      "delivery_order",
      "map_context",
      "communication_log"
-    ]
+    ],
+    "evidence": {
+     "delivery_order": "ảnh chụp màn hình địa chỉ giao ban đầu và địa chỉ khách đổi",
+     "map_context": "ảnh tại địa chỉ khách đã nhập",
+     "communication_log": "ảnh tin nhắn khách báo đổi/sai địa chỉ"
+    }
    },
    {
     "id": "DELIVERY_FALSE_CONFIRM.3",
@@ -436,14 +628,21 @@
     "tables": [
      "delivery_order",
      "communication_log"
-    ]
+    ],
+    "evidence": {
+     "delivery_order": "ảnh người nhận hộ cầm hàng hoặc chữ ký người nhận",
+     "communication_log": "ảnh tin nhắn khách nhờ người khác nhận"
+    }
    },
    {
     "id": "DELIVERY_FALSE_CONFIRM.4",
     "label": "Quán giao thiếu, sai món hoặc đóng gói không đúng",
     "tables": [
      "delivery_order"
-    ]
+    ],
+    "evidence": {
+     "delivery_order": "hóa đơn của quán có ghi món thiếu/sai hoặc xác nhận của quán"
+    }
    },
    {
     "id": "DELIVERY_FALSE_CONFIRM.5",
@@ -452,7 +651,12 @@
      "delivery_order",
      "payment_transaction",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "delivery_order": "ảnh chụp màn hình đơn bị khách hủy sau khi lấy hàng",
+     "payment_transaction": "biên lai đã ứng tiền hàng cho quán",
+     "support_case": "phiếu hỗ trợ xử lý hàng bị hủy"
+    }
    },
    {
     "id": "DELIVERY_FALSE_CONFIRM.6",
@@ -460,7 +664,11 @@
     "tables": [
      "app_event_log",
      "delivery_order"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình lỗi đồng bộ trạng thái giao hàng",
+     "delivery_order": "ảnh giao hàng thành công có giờ chụp"
+    }
    },
    {
     "id": "DELIVERY_FALSE_CONFIRM.7",
@@ -470,7 +678,13 @@
      "communication_log",
      "map_context",
      "delivery_order"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "ảnh tại cổng tòa nhà/khu vực có biển nhận diện",
+     "communication_log": "ảnh tin nhắn khách đồng ý nhận ở vị trí khác",
+     "map_context": "ảnh biển cấm xe vào tòa nhà",
+     "delivery_order": "ảnh bàn giao hàng tại vị trí đã thỏa thuận"
+    }
    }
   ]
  },
@@ -485,7 +699,12 @@
      "driver_status_log",
      "driver_gps_ping",
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "driver_status_log": "ảnh chụp màn hình đã kết thúc ca",
+     "driver_gps_ping": "ảnh tại nơi nghỉ/nhà có địa chỉ nhận diện",
+     "map_context": "hóa đơn quán ăn/nơi nghỉ có ghi giờ"
+    }
    },
    {
     "id": "OFFLINE_MOVEMENT.2",
@@ -494,7 +713,12 @@
      "driver_gps_ping",
      "map_context",
      "driver_status_log"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "ảnh xe tại trạm sạc/cây xăng",
+     "map_context": "biên lai sạc pin hoặc hóa đơn nhiên liệu có ghi giờ và địa điểm",
+     "driver_status_log": "ảnh chụp màn hình trạng thái offline trong lúc sạc/đổ xăng"
+    }
    },
    {
     "id": "OFFLINE_MOVEMENT.3",
@@ -503,7 +727,12 @@
      "app_event_log",
      "account_security_log",
      "driver_status_log"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình thông báo lỗi/văng ứng dụng",
+     "account_security_log": "ảnh chụp màn hình ứng dụng yêu cầu đăng nhập lại",
+     "driver_status_log": "phiếu hỗ trợ đã gửi về lỗi mất phiên"
+    }
    },
    {
     "id": "OFFLINE_MOVEMENT.4",
@@ -512,7 +741,12 @@
      "depot_repair_order",
      "vehicle_registry",
      "driver_gps_ping"
-    ]
+    ],
+    "evidence": {
+     "depot_repair_order": "phiếu tiếp nhận xe của xưởng/trung tâm kiểm định có giờ vào",
+     "vehicle_registry": "ảnh giấy tờ xe đi sửa",
+     "driver_gps_ping": "ảnh xe tại xưởng"
+    }
    },
    {
     "id": "OFFLINE_MOVEMENT.5",
@@ -521,7 +755,12 @@
      "vehicle_registry",
      "driver_status_log",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "vehicle_registry": "giấy tờ/hợp đồng cho người khác mượn xe",
+     "driver_status_log": "ảnh chụp màn hình tài xế không làm việc lúc đó",
+     "support_case": "xác nhận của người đã sử dụng xe"
+    }
    }
   ]
  },
@@ -535,7 +774,11 @@
     "tables": [
      "app_event_log",
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh/video màn hình ứng dụng chậm hoặc ghi nhận bấm hai lần",
+     "trip_offer": "ảnh chụp màn hình lời mời chuyến bị nhận nhầm"
+    }
    },
    {
     "id": "ACCEPT_THEN_CANCEL.2",
@@ -543,7 +786,11 @@
     "tables": [
      "device_info",
      "account_security_log"
-    ]
+    ],
+    "evidence": {
+     "device_info": "ảnh màn hình báo pin yếu hoặc điện thoại khởi động lại",
+     "account_security_log": "ảnh chụp màn hình đăng nhập lại sau sự cố"
+    }
    },
    {
     "id": "ACCEPT_THEN_CANCEL.3",
@@ -552,7 +799,12 @@
      "communication_log",
      "trip_event",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "communication_log": "nhật ký cuộc gọi/tin nhắn khách yêu cầu hủy",
+     "trip_event": "ảnh chụp màn hình yêu cầu hủy của khách",
+     "support_case": "phiếu hỗ trợ ghi nhận khách hủy qua tổng đài"
+    }
    },
    {
     "id": "ACCEPT_THEN_CANCEL.4",
@@ -560,7 +812,11 @@
     "tables": [
      "support_case",
      "depot_repair_order"
-    ]
+    ],
+    "evidence": {
+     "support_case": "biên bản/ảnh hiện trường sự cố an toàn",
+     "depot_repair_order": "hóa đơn sửa xe hoặc biên nhận cứu hộ có ghi giờ"
+    }
    }
   ]
  },
@@ -574,7 +830,11 @@
     "tables": [
      "driver_status_log",
      "driver_gps_ping"
-    ]
+    ],
+    "evidence": {
+     "driver_status_log": "ảnh chụp màn hình trạng thái tạm nghỉ",
+     "driver_gps_ping": "hóa đơn quán ăn/nơi nghỉ có ghi giờ"
+    }
    },
    {
     "id": "IDLE_ONLINE.2",
@@ -583,14 +843,22 @@
      "driver_gps_ping",
      "map_context",
      "driver_status_log"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "ảnh xe tại trạm sạc/cây xăng",
+     "map_context": "biên lai sạc pin hoặc hóa đơn nhiên liệu có ghi giờ và địa điểm",
+     "driver_status_log": "ảnh chụp màn hình trạng thái trong lúc sạc"
+    }
    },
    {
     "id": "IDLE_ONLINE.3",
     "label": "Khu vực ít nhu cầu nên không nhận được offer",
     "tables": [
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "trip_offer": "ảnh chụp màn hình không có lời mời chuyến trong khoảng thời gian đó"
+    }
    },
    {
     "id": "IDLE_ONLINE.4",
@@ -599,7 +867,12 @@
      "driver_status_log",
      "map_context",
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "driver_status_log": "ảnh chụp màn hình vị trí trong hàng đợi",
+     "map_context": "ảnh xe tại khu vực xếp hàng sân bay/bến xe",
+     "trip_offer": "vé/phiếu vào bãi chờ có ghi giờ"
+    }
    },
    {
     "id": "IDLE_ONLINE.5",
@@ -608,7 +881,12 @@
      "trip_event",
      "delivery_order",
      "driver_gps_ping"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình chuyến/đơn đang chờ",
+     "delivery_order": "ảnh chụp màn hình đơn đang chờ quán chuẩn bị",
+     "driver_gps_ping": "ảnh tại điểm đón/quán có ghi giờ"
+    }
    },
    {
     "id": "IDLE_ONLINE.6",
@@ -617,7 +895,12 @@
      "app_event_log",
      "driver_status_log",
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình ứng dụng vẫn ở trạng thái online",
+     "driver_status_log": "ảnh chụp màn hình lịch sử trạng thái",
+     "trip_offer": "ảnh chụp màn hình lời mời chuyến bị bỏ lỡ"
+    }
    }
   ]
  },
@@ -630,7 +913,10 @@
     "label": "Tài xế thao tác nhanh theo thói quen",
     "tables": [
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "trip_offer": "video quay màn hình thao tác nhận chuyến bằng tay"
+    }
    },
    {
     "id": "BOT_AUTO_ACCEPT.2",
@@ -638,7 +924,10 @@
     "tables": [
      "policy_config",
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình cài đặt auto-accept của ứng dụng đang bật"
+    }
    },
    {
     "id": "BOT_AUTO_ACCEPT.3",
@@ -646,7 +935,10 @@
     "tables": [
      "device_info",
      "policy_config"
-    ]
+    ],
+    "evidence": {
+     "device_info": "ảnh chụp màn hình danh sách ứng dụng đã cài và quyền trợ năng (sau khi gỡ công cụ)"
+    }
    }
   ]
  },
@@ -660,7 +952,11 @@
     "tables": [
      "driver_gps_ping",
      "map_context"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "ảnh tại điểm đón/trả có địa chỉ nhận diện được",
+     "map_context": "ảnh khu vực GPS kém (nhà cao tầng, hầm)"
+    }
    },
    {
     "id": "PREMATURE_STATUS.2",
@@ -669,7 +965,12 @@
      "trip_event",
      "communication_log",
      "driver_gps_ping"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình điểm đón/trả trên ứng dụng",
+     "communication_log": "ảnh tin nhắn khách yêu cầu lên/xuống ở vị trí khác",
+     "driver_gps_ping": "ảnh tại vị trí khách lên/xuống thực tế"
+    }
    },
    {
     "id": "PREMATURE_STATUS.3",
@@ -678,21 +979,32 @@
      "map_context",
      "driver_gps_ping",
      "communication_log"
-    ]
+    ],
+    "evidence": {
+     "map_context": "ảnh cổng/đầu ngõ nơi xe không vào được",
+     "driver_gps_ping": "ảnh xe đang chờ tại cổng/đầu ngõ",
+     "communication_log": "ảnh tin nhắn hẹn khách ra cổng/đầu ngõ"
+    }
    },
    {
     "id": "PREMATURE_STATUS.4",
     "label": "Tài xế bấm nhầm do thao tác vội",
     "tables": [
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "video/ảnh màn hình thao tác bấm nhầm và lần bấm sửa lại"
+    }
    },
    {
     "id": "PREMATURE_STATUS.5",
     "label": "Mất mạng nên sự kiện được tạo trên thiết bị nhưng đồng bộ lên server muộn",
     "tables": [
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình điện thoại báo mất mạng lúc bấm trạng thái"
+    }
    },
    {
     "id": "PREMATURE_STATUS.6",
@@ -702,7 +1014,13 @@
      "trip_route",
      "trip_event",
      "communication_log"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "ảnh tại nơi khách xuống",
+     "trip_route": "ảnh chụp màn hình điểm đích đã ghim",
+     "trip_event": "ảnh chụp màn hình thời điểm hoàn thành chuyến",
+     "communication_log": "ảnh tin nhắn khách xin xuống sớm"
+    }
    }
   ]
  },
@@ -716,21 +1034,31 @@
     "tables": [
      "depot_repair_order",
      "vehicle_registry"
-    ]
+    ],
+    "evidence": {
+     "depot_repair_order": "phiếu tiếp nhận xe chính của xưởng có giờ vào/ra",
+     "vehicle_registry": "giấy tờ xe thay thế"
+    }
    },
    {
     "id": "UNREGISTERED_VEHICLE.2",
     "label": "Tài xế đã gửi yêu cầu đổi xe nhưng hệ thống chưa hoàn tất cập nhật",
     "tables": [
      "vehicle_registry"
-    ]
+    ],
+    "evidence": {
+     "vehicle_registry": "ảnh chụp màn hình yêu cầu đổi xe đã gửi và giấy tờ xe mới"
+    }
    },
    {
     "id": "UNREGISTERED_VEHICLE.3",
     "label": "Xe thay thế đã được phê duyệt tạm thời",
     "tables": [
      "vehicle_registry"
-    ]
+    ],
+    "evidence": {
+     "vehicle_registry": "văn bản phê duyệt tạm thời còn hiệu lực cho xe thay thế"
+    }
    }
   ]
  },
@@ -744,7 +1072,11 @@
     "tables": [
      "trip_media",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "trip_media": "ảnh xe bị bẩn/hư hỏng chụp ngay sau chuyến (có giờ chụp)",
+     "support_case": "xác nhận của khách hoặc phiếu hỗ trợ về sự việc"
+    }
    },
    {
     "id": "FALSE_FEE_CLAIM.2",
@@ -753,7 +1085,12 @@
      "vehicle_registry",
      "support_case",
      "trip_media"
-    ]
+    ],
+    "evidence": {
+     "vehicle_registry": "hóa đơn vệ sinh/sửa chữa của cơ sở ngoài hệ thống",
+     "support_case": "phiếu yêu cầu phí đã gửi kèm hóa đơn",
+     "trip_media": "ảnh xe trước và sau khi vệ sinh/sửa chữa"
+    }
    },
    {
     "id": "FALSE_FEE_CLAIM.3",
@@ -762,7 +1099,12 @@
      "payment_transaction",
      "trip_fare",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "payment_transaction": "ảnh chụp màn hình số tiền khách đã trả",
+     "trip_fare": "ảnh chụp màn hình cước chuyến",
+     "support_case": "xác nhận của khách về số tiền còn thiếu"
+    }
    },
    {
     "id": "FALSE_FEE_CLAIM.4",
@@ -770,7 +1112,11 @@
     "tables": [
      "payment_transaction",
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "payment_transaction": "sao kê/biên lai giao dịch thất bại hoặc bị trừ sai",
+     "app_event_log": "ảnh chụp màn hình thông báo lỗi thanh toán"
+    }
    }
   ]
  },
@@ -785,7 +1131,12 @@
      "driver_gps_ping",
      "trip_offer",
      "driver_status_log"
-    ]
+    ],
+    "evidence": {
+     "driver_gps_ping": "video camera hành trình cho thấy xe đang chạy lúc có offer",
+     "trip_offer": "ảnh chụp màn hình các offer hết hạn",
+     "driver_status_log": "ảnh chụp màn hình trạng thái đang di chuyển"
+    }
    },
    {
     "id": "OFFER_TIMEOUT.2",
@@ -797,7 +1148,12 @@
      "displayed",
      "device_info",
      "app_event_log"
-    ]
+    ],
+    "evidence": {
+     "trip_offer": "ảnh chụp màn hình không có thông báo offer",
+     "device_info": "ảnh chụp màn hình cài đặt thông báo của ứng dụng",
+     "app_event_log": "ảnh chụp màn hình lịch sử thông báo của điện thoại"
+    }
    },
    {
     "id": "OFFER_TIMEOUT.3",
@@ -806,7 +1162,12 @@
      "app_event_log",
      "driver_status_log",
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình điện thoại báo mất mạng",
+     "driver_status_log": "xác nhận sự cố sóng của nhà mạng",
+     "trip_offer": "ảnh chụp màn hình offer hết hạn"
+    }
    },
    {
     "id": "OFFER_TIMEOUT.4",
@@ -816,7 +1177,13 @@
      "delivery_order",
      "driver_status_log",
      "trip_offer"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình chuyến đang thực hiện lúc offer tới",
+     "delivery_order": "ảnh chụp màn hình đơn đang giao",
+     "driver_status_log": "ảnh chụp màn hình trạng thái đang bận",
+     "trip_offer": "ảnh chụp màn hình offer hết hạn"
+    }
    }
   ]
  },
@@ -831,14 +1198,22 @@
      "account_link",
      "trip_event",
      "payment_transaction"
-    ]
+    ],
+    "evidence": {
+     "account_link": "giấy tờ chứng minh quan hệ với khách",
+     "trip_event": "ảnh chụp màn hình lịch sử chuyến",
+     "payment_transaction": "biên lai thanh toán của khách"
+    }
    },
    {
     "id": "COLLUSION.2",
     "label": "Tài xế hoạt động cố định trong khu vực nên thường gặp cùng khách hoặc quán",
     "tables": [
      "delivery_order"
-    ]
+    ],
+    "evidence": {
+     "delivery_order": "ảnh chụp màn hình lịch sử đơn theo khu vực hoạt động"
+    }
    },
    {
     "id": "COLLUSION.3",
@@ -846,7 +1221,11 @@
     "tables": [
      "payment_transaction",
      "delivery_order"
-    ]
+    ],
+    "evidence": {
+     "payment_transaction": "biên lai hoàn tiền về tài khoản của khách",
+     "delivery_order": "xác nhận của quán về việc giao thiếu/sai/hủy đơn"
+    }
    }
   ]
  },
@@ -861,7 +1240,12 @@
      "support_case",
      "communication_log",
      "trip_event"
-    ]
+    ],
+    "evidence": {
+     "support_case": "ảnh tài sản khách bỏ quên và biên bản bàn giao",
+     "communication_log": "ảnh tin nhắn trao đổi trả đồ",
+     "trip_event": "ảnh chụp màn hình chuyến liên quan"
+    }
    },
    {
     "id": "CUSTOMER_DATA_ABUSE.2",
@@ -869,7 +1253,11 @@
     "tables": [
      "communication_log",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "communication_log": "ảnh tin nhắn/cuộc gọi khách liên hệ trước",
+     "support_case": "xác nhận của khách về việc chủ động liên hệ"
+    }
    },
    {
     "id": "CUSTOMER_DATA_ABUSE.3",
@@ -878,7 +1266,12 @@
      "trip_event",
      "delivery_order",
      "communication_log"
-    ]
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình chuyến chưa hoàn tất",
+     "delivery_order": "ảnh chụp màn hình đơn chưa hoàn tất",
+     "communication_log": "ảnh tin nhắn xác nhận điểm đón/trả hoặc thanh toán"
+    }
    },
    {
     "id": "CUSTOMER_DATA_ABUSE.4",
@@ -886,7 +1279,11 @@
     "tables": [
      "account_link",
      "support_case"
-    ]
+    ],
+    "evidence": {
+     "account_link": "giấy tờ/ảnh chứng minh hai bên quen biết từ trước",
+     "support_case": "xác nhận của khách về quan hệ quen biết"
+    }
    }
   ]
  }

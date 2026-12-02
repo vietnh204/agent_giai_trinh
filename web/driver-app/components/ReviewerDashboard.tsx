@@ -21,7 +21,6 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
 
   const kpis = [
     { label: "Chờ thẩm định", value: count("SUBMITTED"), icon: "pending_actions", note: "Tài xế đã nộp, chưa ai duyệt", tab: "pending", tone: "text-primary" },
-    { label: "Đang thẩm định", value: count("ANALYZING"), icon: "timelapse", note: "Đang trong quá trình xét duyệt", tab: "reviewing", tone: "text-primary" },
     { label: "Chờ bổ sung", value: count("NEEDS_MORE_INFORMATION"), icon: "contact_support", note: "Đã yêu cầu tài xế bổ sung", tab: "more-info", tone: "text-orange-700" },
     {
       label: "Tỷ lệ giải trình hợp lệ",
@@ -50,7 +49,7 @@ export default function ReviewerDashboard({ cases, names, loading, onOpenQueue, 
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         {kpis.map((k) => (
           <button
             key={k.label}

@@ -180,6 +180,7 @@ class DBExplanationLoader:
             "version": row.version,
             "submitted_at": _iso(row.submitted_at),
             "text": row.text,
+            "reason_code": row.reason_code,  # lý do chuẩn tài xế chọn (vd ROUTE_DEVIATION.1); judge quét theo bảng của lý do này
             "evidence_ids": row.evidence_ids,
         }
 
@@ -313,6 +314,7 @@ class DBPolicyLoader:
                     "document_ref": row.document_ref,
                     "approved_by_ref": row.approved_by_ref,
                     "synthetic": row.synthetic,
+                    "stance": row.stance or "NEUTRAL",
                     "use_case_code": row.use_case_code,
                     "use_case_codes": row.use_case_codes or [],
                     "rule_summary": row.rule_summary,
@@ -367,6 +369,7 @@ class DBPolicyLoader:
             "document_ref": row.document_ref,
             "approved_by_ref": row.approved_by_ref,
             "synthetic": row.synthetic,
+            "stance": row.stance or "NEUTRAL",
         }
 
 

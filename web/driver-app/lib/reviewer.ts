@@ -31,7 +31,6 @@ export const cleanReason = (s: string) => s.replace(/\s*\(giả lập\)/gi, "").
 // "Chờ thẩm định" = driver already submitted; PENDING_REVIEW is still waiting on the driver, so it only shows under "Tất cả".
 export const QUEUE_TABS = [
   { id: "pending", label: "Chờ thẩm định", icon: "pending_actions", statuses: ["SUBMITTED"] },
-  { id: "reviewing", label: "Đang thẩm định", icon: "timelapse", statuses: ["ANALYZING"] },
   { id: "more-info", label: "Chờ bổ sung", icon: "contact_support", statuses: ["NEEDS_MORE_INFORMATION"] },
   { id: "done", label: "Đã kết luận", icon: "task_alt", statuses: ["REVIEW_COMPLETED"] },
 ] as const;

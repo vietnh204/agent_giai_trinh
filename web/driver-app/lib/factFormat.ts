@@ -107,6 +107,7 @@ export const FIELD_LABEL: Record<string, string> = {
   ticket_created_at: "Lập phiếu lúc",
   uploaded_at: "Tải lên lúc",
   media_type: "Loại tệp",
+  validity_status: "Hiệu lực so với chuyến",
 };
 
 export const ENUM_LABEL: Record<string, string> = {
@@ -143,6 +144,9 @@ export const ENUM_LABEL: Record<string, string> = {
   TUNNEL: "Hầm",
   NO_STOPPING: "Cấm dừng",
   NO_ACCESS: "Cấm vào",
+  ACTIVE_IN_WINDOW: "Đang hiệu lực trong thời gian hồ sơ",
+  EXPIRED_BEFORE_TRIP: "Đã hết hạn trước chuyến",
+  NOT_YET_VALID: "Chưa có hiệu lực",
   LOW: "Thấp",
   MEDIUM: "Trung bình",
   HIGH: "Cao",
@@ -284,6 +288,53 @@ const TEMPLATES: Record<string, Template> = {
     used: ["area_name", "context_type", "severity", "valid_from", "valid_to"],
   }),
 };
+
+export interface GpsLogRow { sortKey: string; time: string; pos: string; speed: number | null; implied: number | null; accuracy: number | null; flags: string[] }
+export interface GpsLog { rows: GpsLogRow[]; summary: string; refs: string[] }
+
+export const isGpsPingFact = (f: ScanFact) => f.source_table === "driver_gps_ping" && f.data_status === "FOUND" && !!f.fields;
+
+// Giờ có giây khi giây ≠ 00 (ping dày vài giây như nhảy tọa độ), còn lại giống fmtTime.
+const fmtPingTime = (v: unknown) => {
+  const m = String(v).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})/);
+  return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}${m[6] !== "00" ? `:${m[6]}` : ""}` : String(v);
+};
+const numOrNull = (v: unknown) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
+const range = (xs: number[]) => (Math.min(...xs) === Math.max(...xs) ? `${Math.min(...xs)}` : `${Math.min(...xs)}–${Math.max(...xs)}`);
+
+/** Các fact driver_gps_ping (từng điểm + dòng tổng hợp tốc độ ước tính) → một bảng nhật ký GPS theo thời gian. */
+export function toGpsLog(facts: ScanFact[]): GpsLog | null {
+  const gps = facts.filter(isGpsPingFact);
+  if (!gps.length) return null;
+  const stat = gps.find((f) => f.fields!.segment_count !== undefined)?.fields;
+  const rows: GpsLogRow[] = gps
+    .filter((f) => f.fields!.segment_count === undefined)
+    .map((f) => {
+      const x = f.fields!;
+      const flags: string[] = [];
+      if (Number(x.is_mock_flag)) flags.push("Cờ giả lập vị trí");
+      if (numOrNull(x.gap_seconds)) flags.push(`Mất tín hiệu ${fmtSeconds(x.gap_seconds)}`);
+      if (x.provider && x.provider !== "GPS") flags.push(`Nguồn: ${x.provider}`);
+      const lat = numOrNull(x.lat), lon = numOrNull(x.lon);
+      return {
+        sortKey: String(x.created_at ?? ""),
+        time: fmtPingTime(x.created_at),
+        pos: lat !== null && lon !== null ? `${Number(lat.toFixed(2))}, ${Number(lon.toFixed(2))}` : "—",
+        speed: numOrNull(x.speed),
+        implied: numOrNull(x.implied_segment_kmh),
+        accuracy: numOrNull(x.accuracy_m),
+        flags,
+      };
+    })
+    .sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  const speeds = rows.flatMap((r) => (r.speed === null ? [] : [r.speed]));
+  const summary = [
+    `${rows.length} điểm`,
+    speeds.length ? `tốc độ ghi nhận ${range(speeds)} km/h` : "không có số liệu tốc độ",
+    stat && stat.min_implied_kmh != null ? `ước tính giữa các điểm ${range([Number(stat.min_implied_kmh), Number(stat.max_implied_kmh)])} km/h` : "",
+  ].filter(Boolean).join(" · ");
+  return { rows, summary, refs: gps.flatMap((f) => f.source_refs ?? []) };
+}
 
 /** Fact có cấu trúc → thẻ hiển thị. Trả null nếu fact không đến từ quét bảng (UI dùng cách hiển thị cũ). */
 export function toFactCard(fact: ScanFact): FactCard | null {

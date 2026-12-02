@@ -10,7 +10,7 @@ interface LatLon {
 }
 
 interface CaseDetail extends CaseHistoryData {
-  case: { case_id: string; trip_id: string; occurred_at: string; flagged_at: string; flag_source: string; flag_reason: string; gps_availability: string; case_version?: number };
+  case: { case_id: string; trip_id: string; occurred_at: string; flagged_at: string; flag_source: string; flag_reason: string; gps_availability: string; case_version?: number; violation_type?: string | null };
   trip: { started_at?: string; ended_at?: string; planned_dropoff?: LatLon; recorded_dropoff?: LatLon };
   events: { event_id: string; type: string; occurred_at: string; source: string; verification: string }[];
   explanation: { version?: number; text?: string; submitted_at?: string; evidence_ids?: string[] };
@@ -70,7 +70,12 @@ export const EVENT_TYPE: Record<string, string> = {
   WEATHER_EVENT_CONFIRMED: "Xác nhận thời tiết xấu",
 };
 
-export const distanceKm = (a: LatLon, b: LatLon) => {
+// Chỉ loại vi phạm về đón/trả khách hoặc giao hàng mới có điểm trả dự kiến/ghi nhận; case chưa gán loại (demo lộ trình gốc) vẫn có.
+// Giữ đồng bộ với backend/route_violations.py.
+const DROPOFF_VIOLATIONS = new Set(["ROUTE_DEVIATION", "FAKE_TRIP", "DELIVERY_FALSE_CONFIRM", "PREMATURE_STATUS"]);
+export const hasDropoff = (violationType?: string | null) => !violationType || DROPOFF_VIOLATIONS.has(violationType);
+
+export const distanceKm =(a: LatLon, b: LatLon) => {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +
@@ -138,7 +143,8 @@ export default function CaseDetailModal({ caseId, statusBadge, status, evidenceN
   const c = detail?.case;
   const trip = detail?.trip;
   const trail = (detail?.gps_points ?? []).map((p) => ({ lat: Number(p.lat), lon: Number(p.lon) }));
-  const deviation = trip?.planned_dropoff && trip?.recorded_dropoff ? distanceKm(trip.planned_dropoff, trip.recorded_dropoff) : null;
+  const dropoff = hasDropoff(c?.violation_type);
+  const deviation = dropoff && trip?.planned_dropoff && trip?.recorded_dropoff ? distanceKm(trip.planned_dropoff, trip.recorded_dropoff) : null;
   const gps = GPS_STATUS[c?.gps_availability ?? ""] ?? GPS_STATUS.MISSING;
   const verifiedCount = detail?.events.filter((e) => e.verification === "SYSTEM_VERIFIED").length ?? 0;
   const needsAction = ACTION_STATUSES.includes(status);
@@ -207,7 +213,12 @@ export default function CaseDetailModal({ caseId, statusBadge, status, evidenceN
                       <span className="material-symbols-outlined text-[20px]">assignment_late</span>
                       {status === "NEEDS_MORE_INFORMATION" ? "Cần bổ sung chứng từ" : "Cần nộp giải trình"}
                     </p>
-                    {evidenceNeeded.length > 0 && <p>Nên chuẩn bị: <span className="font-bold">{evidenceNeeded.join("; ")}</span></p>}
+                    {evidenceNeeded.length > 0 && (
+                      <div>
+                        <p>Còn thiếu:</p>
+                        <ul className="list-disc pl-4 font-bold">{evidenceNeeded.map((m, i) => <li key={i}>{m}</li>)}</ul>
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -259,13 +270,13 @@ export default function CaseDetailModal({ caseId, statusBadge, status, evidenceN
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-sm font-extrabold text-slate-900">Dữ liệu đối soát &amp; Sơ đồ lộ trình</h4>
                   <div className="flex items-center gap-3 text-xs text-slate-600">
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-teal-600"></span>Điểm trả dự kiến</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span>Điểm trả ghi nhận</span>
+                    {dropoff && <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-teal-600"></span>Điểm trả dự kiến</span>}
+                    {dropoff && <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span>Điểm trả ghi nhận</span>}
                     <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#00696e]"></span>Điểm GPS</span>
                   </div>
                 </div>
                 <div className="relative rounded-lg overflow-hidden border border-slate-200">
-                  <RouteSketch trail={trail} planned={trip?.planned_dropoff} recorded={trip?.recorded_dropoff} />
+                  <RouteSketch trail={trail} planned={dropoff ? trip?.planned_dropoff : undefined} recorded={dropoff ? trip?.recorded_dropoff : undefined} />
                   {deviation !== null && (
                     <span className="absolute left-2 bottom-2 px-2 py-1 rounded-lg bg-white/90 border border-slate-200 text-xs font-bold text-slate-700">
                       Lệch điểm trả: {deviation < 1 ? `${Math.round(deviation * 1000)} m` : `${deviation.toFixed(2)} km`}

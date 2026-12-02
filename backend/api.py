@@ -63,6 +63,7 @@ from backend.db.models import (
     AnalysisResultORM,
     CaseORM,
     EvidenceORM,
+    EvidenceOcrORM,
     ExplanationORM,
     ReviewORM,
     ReviewerDecisionORM,
@@ -73,12 +74,14 @@ from backend.db.repository import CaseRepository
 from backend.db import ticket_service, workflow
 from backend.db.data_importer import import_synthetic_data
 from backend.judge import build_judge_adapter, suggestion_to_assessment
-from backend.judge.adapter import _missing_from_facts
-from backend.judge.scan_registry import load_violation_catalog, seed_violation_catalog
+from backend.judge.scan_registry import (
+    evidence_requests, load_violation_catalog, resolve_reason, seed_violation_catalog, violation_entry, when_phrase,
+)
 from backend.loaders import CaseAssembler
 from backend.loaders.common import DATA_DIR, read_jsonl
 from backend.ocr import build_adapter
 from backend.rag import PolicyRetriever
+from backend.route_violations import ROUTE_VIOLATIONS
 from schemas.assessment import AssessmentSchema
 from schemas.case import CaseSchema, CaseStatus
 from schemas.chatbot import (
@@ -253,6 +256,9 @@ def _seed_cases() -> None:
                     gps_availability=c["gps_availability"],
                     status=c["status"],
                     violation_type=c.get("violation_type"),
+                    # Cửa sổ quét của judge; thiếu thì rơi về occurred_at..flagged_at và bỏ sót dữ liệu trước giờ phát sinh.
+                    violation_from=datetime.fromisoformat(c["violation_from"]) if c.get("violation_from") else None,
+                    violation_to=datetime.fromisoformat(c["violation_to"]) if c.get("violation_to") else None,
                 )
             )
 
@@ -424,6 +430,7 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
             "text": c.text,
             "source_ref": c.source_ref,
             "score": c.score,
+            "stance": c.stance,
         }
         for c in retriever_result
     ]
@@ -460,24 +467,83 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
     result = baseline
     if judge_resp.suggestion and judge_resp.suggestion.suggested_outcome:
         judge_conf = judge_resp.suggestion.confidence or 0.0
-        if judge_conf >= 0.8 and judge_resp.suggestion.suggested_outcome.value != baseline.get("assessment"):
+        if judge_conf >= 0.5 and judge_resp.suggestion.suggested_outcome.value != baseline.get("assessment"):
             analysis_id = f"DEMO_A_{case_id}_v{case.get('case_version', 1)}"
             result = suggestion_to_assessment(judge_resp.suggestion, analysis_id)
     result = {**result, "notes": baseline.get("notes", [])}  # lưu ý tất định của baseline đúng với cả kết quả judge
-    return _facts_from_scan(result, judge_resp.suggestion, judge_req.explanation_evidence_ids)
+    # LLM đã thật sự trả lời (có phản hồi thô, đọc được JSON): danh sách thiếu của nó là kết quả, kể cả khi rỗng.
+    llm_answered = judge_resp.raw_vlm_response is not None and not getattr(judge_resp.suggestion, "_parse_failed", False)
+    return _facts_from_scan(result, judge_resp.suggestion, judge_req.explanation_evidence_ids, case, llm_answered)
 
 
 # Fact quét bảng của judge luôn mở đầu bằng "[<data_status>]" (xem JudgeAdapter._deterministic_outcome).
 _SCAN_FACT = re.compile(r"\[(FOUND|NO_EVENT|SOURCE_ERROR)\]")
+# Câu chung chung cũ (trước khi catalog có `evidence`): kết quả đã lưu còn câu này thì tính lại danh sách thiếu khi đọc.
+_GENERIC_MISSING = "Bổ sung: ảnh, biên nhận hoặc tài liệu độc lập (không do chính tài xế tạo ra) chứng minh lời giải trình."
+_GENERIC_PREFIXES = ("Bổ sung: chứng từ độc lập (không do tài xế tự tạo)",)  # câu chung cũ/mới: không hiển thị, để trống thay thế
 
 
-def _facts_from_scan(assessment: dict[str, Any], suggestion: Any, evidence_ids: list[str]) -> dict[str, Any]:
+def _is_generic(m: str) -> bool:
+    return m == _GENERIC_MISSING or m.startswith(_GENERIC_PREFIXES)
+
+
+# DEMO_D104, CUST_09570619, MER_DEMO_59, SHIFT_B, PICKED_UP… và mã trạng thái một từ (DELIVERED, TIMEOUT…)
+_INTERNAL_CODE = re.compile(r"(?<![\w-])(?:[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+|DELIVERED|REFUNDED|TIMEOUT|ACCEPT|REJECT|PICKUP|COMPLETE)(?![\w-])")
+_COORDS = re.compile(r"-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}")
+
+
+def _clean_missing(item: str) -> str:
+    """Bỏ mã nội bộ và toạ độ thô khỏi mục thiếu (chuyên viên không cần, tốn chữ); dọn ngoặc/dấu câu thừa sau khi bỏ."""
+    t = _COORDS.sub("", _INTERNAL_CODE.sub("", item))
+    t = re.sub(r"\(\s*[,;/]*\s*\)", "", t)  # ngoặc rỗng
+    t = re.sub(r"\s+([,;)])", r"\1", t)
+    t = re.sub(r"\(\s+", "(", t)
+    t = re.sub(r"(?:,\s*){2,}", ", ", t)
+    t = re.sub(r"\s{2,}", " ", t)
+    return t.strip(" ,;")
+
+
+def _missing_for(outcome: Any, judge_items: list[str], facts: list[Any], case: dict[str, Any] | None,
+                 matched_reason_id: str | None = None, llm_answered: bool = False) -> list[str]:
+    """Chứng từ tài xế còn thiếu (chỉ khi INSUFFICIENT_EVIDENCE). Ưu tiên danh sách LLM judge nêu (đã loại mã nội bộ, tối đa 3 mục).
+    LLM trả rỗng, không chạy được (luật tất định, lỗi, thiếu key, sai định dạng) thì dự phòng bằng catalog: chứng từ của lý do khớp
+    cho các bảng đã quét mà không có bản ghi, hoặc chứng từ của chính lý do nếu mọi bảng đều có dữ liệu (scan_registry.evidence_requests).
+    Kết luận IE mà không có gì để xin thì để trống."""
+    if str(getattr(outcome, "value", outcome)) != "INSUFFICIENT_EVIDENCE":
+        return []
+    items = [c for m in judge_items if not _is_generic(m) and (c := _clean_missing(m)).startswith("Bổ sung")]
+    if items:
+        return items[:3]
+    case = case or {}
+    explanation = case.get("explanation") or {}
+    entry = violation_entry(case.get("violation_type"))
+    reason = resolve_reason(entry, explanation.get("reason_code"), matched_reason_id, text=explanation.get("text") or "")
+    when = when_phrase(case.get("violation_from") or case.get("occurred_at"), case.get("violation_to") or case.get("flagged_at"))
+    items = evidence_requests(entry, reason, facts, when)
+    # Case cũ không có loại vi phạm trong catalog: vẫn phải nói tài xế cần nộp gì.
+    return items  # không có chứng từ cụ thể nào → để trống
+
+
+def _refresh_missing(case_id: str, assessment: dict[str, Any]) -> dict[str, Any]:
+    """Kết quả đã lưu từ trước còn câu thiếu chung chung → tính lại từ facts đã lưu (không phải chạy lại judge)."""
+    if not any(_is_generic(m) for m in (assessment.get("missing_information") or [])):
+        return assessment
+    try:
+        case = assembler.load_case(case_id)
+    except Exception:
+        return assessment
+    missing = _missing_for(assessment.get("assessment"), assessment["missing_information"], assessment.get("facts", []), case)
+    return {**assessment, "missing_information": missing}
+
+
+def _facts_from_scan(assessment: dict[str, Any], suggestion: Any, evidence_ids: list[str],
+                     case: dict[str, Any] | None = None, llm_answered: bool = False) -> dict[str, Any]:
     """Facts hiển thị cho chuyên viên: bỏ fact rút từ OCR/ảnh (ảnh đã nằm ở mục Tài liệu đính kèm), thêm dữ liệu quét bảng.
 
     Dữ liệu quét có trong ``suggestion.facts`` dù kết quả cuối là baseline (judge dưới ngưỡng tin cậy), nên phải ghép lại ở đây.
     """
     def from_image(f: dict[str, Any]) -> bool:  # ref kiểu "image_1", "OCR_EV_x", "evidence:EV_x:page1" hoặc "EV_x"
-        return any(r.startswith("image_") or any(i in r for i in evidence_ids) for r in f.get("source_refs", []))
+        return any(r.startswith("image_") or any(i in r for i in evidence_ids) for r in f.get("source_refs", []) if r)
 
     kept = [f for f in assessment.get("facts", []) if not from_image(f)]
     have = {f["text"] for f in kept}
@@ -486,9 +552,13 @@ def _facts_from_scan(assessment: dict[str, Any], suggestion: Any, evidence_ids: 
         for f in (suggestion.facts if suggestion else [])
         if _SCAN_FACT.match(f.text) and f.text not in have
     ]
-    missing = list(assessment.get("missing_information", []))
-    missing += [m for m in _missing_from_facts(suggestion.facts if suggestion else []) if m not in missing]
-    return {**assessment, "facts": scan + kept, "missing_information": missing}
+    # "Thông tin còn thiếu" gửi tài xế = chứng từ tài xế có thể nộp thêm: mục judge nêu (mở đầu "Bổ sung") + chứng từ theo catalog
+    # thay cho bảng hệ thống không có bản ghi. Chỉ khi chưa đủ bằng chứng.
+    judge_items = [m for m in (suggestion.missing_information if suggestion else []) if m and m.startswith("Bổ sung")]
+    facts = scan + kept
+    missing = _missing_for(assessment.get("assessment"), judge_items, facts, case, getattr(suggestion, "matched_reason_id", None),
+                           llm_answered)
+    return {**assessment, "facts": facts, "missing_information": missing}
 
 
 # ── Core Endpoints ───────────────────────────────────────────────────────────
@@ -765,7 +835,8 @@ async def list_cases(
     results: list[dict[str, Any]] = []
     decisions = _latest_decisions()
     with session_scope() as session:  # đã quét = có kết quả đã lưu, hoặc có bản ghi `analyses` (các lần quét trước khi có analysis_results)
-        scanned = {r[0] for r in session.query(AnalysisResultORM.case_id).all()}
+        saved = {r.case_id: r.result_json for r in session.query(AnalysisResultORM).all()}
+        scanned = set(saved)
         scanned |= {r[0] for r in session.query(AnalysisORM.case_id).filter_by(status="SUCCEEDED").all()}
 
     for c in _with_db_status(cases):
@@ -790,23 +861,9 @@ async def list_cases(
             ai_draft = "Chưa có nhận định AI"
             policy_ids = []
 
-        # Suggest evidence needed based on case flag reason
         flag_reason = c.get("flag_reason", "")
-        flag_lower = flag_reason.lower()
-        if "kho" in flag_lower:
-            evidence_needed = ["Biên bản xuất/nhập kho", "Xác nhận của thủ kho"]
-        elif "hư hỏng" in flag_lower or "hỏng xe" in flag_lower or "cứu hộ" in flag_lower:
-            evidence_needed = ["Hóa đơn xưởng sửa chữa", "Biên bản cứu hộ"]
-        elif "bảo trì" in flag_lower:
-            evidence_needed = ["Phiếu bảo trì định kỳ", "Biên nhận thay phụ tùng"]
-        elif "điều phối" in flag_lower or "lệnh" in flag_lower:
-            evidence_needed = ["Ảnh tin nhắn lệnh điều phối", "Nhật ký cuộc gọi tổng đài"]
-        elif "đóng đường" in flag_lower or "giao thông" in flag_lower:
-            evidence_needed = ["Ảnh camera hành trình đường ngập/chặn", "Thông báo giao thông"]
-        elif "sóng" in flag_lower or "gps" in flag_lower or "hầm" in flag_lower:
-            evidence_needed = ["Cuống vé gửi xe / bãi xe", "Video camera hành trình"]
-        else:
-            evidence_needed = ["Hóa đơn / Vé kiểm soát", "Ảnh chụp màn hình lộ trình"]
+        # Thông tin còn thiếu của lần thẩm định gần nhất, đúng như chuyên viên thấy. Chưa nộp (AWAITING_EXPLANATION) thì không hiện.
+        evidence_needed = _refresh_missing(cid, json.loads(saved[cid])).get("missing_information", []) if cid in saved and c_status != "AWAITING_EXPLANATION" else []
 
         expl = expl_map.get(cid)
         explanation_text = expl.get("text", "") if expl else ""
@@ -972,6 +1029,38 @@ async def case_history(
         }
 
 
+def _notification(e: workflow.CaseEventORM, driver_ref: str) -> dict[str, Any]:
+    d = json.loads(e.detail or "{}")
+    if e.to_status == "SUBMITTED":
+        kind, title = "NEW_APPEAL", f"Giải trình mới từ tài xế {driver_ref}"
+        body = f"Hồ sơ {e.case_id} · phiên bản {d.get('version', 1)} đang chờ thẩm định"
+    elif e.to_status == "NEEDS_MORE_INFORMATION":
+        kind, title = "MORE_INFO", f"Hồ sơ {e.case_id}: chuyên viên yêu cầu bổ sung"
+        body = "; ".join(d.get("requested_items") or []) or d.get("comment", "")
+        if d.get("due_at"):
+            body += f" (hạn {d['due_at'][:10]})"
+    else:
+        kind = "COMPLETED"
+        title = f"Hồ sơ {e.case_id}: " + ("giải trình được chấp nhận" if e.note == "APPROVE" else "đã có kết luận")
+        body = d.get("comment", "")
+    at = e.at if e.at.tzinfo else e.at.replace(tzinfo=timezone.utc)  # SQLite trả về datetime không múi giờ; giá trị luôn lưu UTC
+    return {"id": e.id, "case_id": e.case_id, "kind": kind, "title": title, "body": body, "at": at.isoformat()}
+
+
+@app.get("/api/notifications")
+async def notifications(user: UserORM = Depends(current_user)) -> dict[str, Any]:
+    """Thông báo suy ra từ nhật ký case_events (không có bảng riêng): tài xế nhận yêu cầu bổ sung / kết luận của hồ sơ mình,
+    chuyên viên nhận giải trình mới nộp. Trạng thái đã đọc do trình duyệt giữ."""
+    ev = workflow.CaseEventORM
+    with session_scope() as session:
+        q = session.query(ev, CaseORM.driver_ref).join(CaseORM, CaseORM.case_id == ev.case_id)
+        if user.role == "DRIVER":
+            q = q.filter(CaseORM.driver_ref == user.user_ref, ev.to_status.in_(("NEEDS_MORE_INFORMATION", "REVIEW_COMPLETED")))
+        else:
+            q = q.filter(ev.to_status == "SUBMITTED", ev.note == "APPEAL")
+        return {"notifications": [_notification(e, driver_ref) for e, driver_ref in q.order_by(ev.id.desc()).limit(30).all()]}
+
+
 @app.post("/api/cases/{case_id}/assess")
 async def assess_case_endpoint(
     case_id: str = PathParam(..., min_length=1),
@@ -1062,6 +1151,40 @@ def _store_evidence(target_id: str, user: UserORM, mime: str, ext: str, data: by
     except Exception as exc:
         logger.warning("Could not persist evidence to DB: %s", exc)
     return item
+
+
+@app.delete("/api/cases/{case_id}/evidence/{evidence_id}")
+async def delete_case_evidence(
+    case_id: str = PathParam(..., min_length=1),
+    evidence_id: str = PathParam(..., min_length=1),
+    user: UserORM = Depends(current_user),
+) -> dict[str, Any]:
+    """Driver removes an attachment uploaded by mistake. Refused once an explanation or ticket already cites it."""
+    target_id = "DEMO_C001" if case_id == "VIO-2026-001" else case_id
+    _check_case_access(user, target_id)
+    if _case_or_404(target_id).status == "REVIEW_COMPLETED":
+        raise HTTPException(status_code=409, detail="Hồ sơ đã hoàn thành, không thể xóa bằng chứng")
+    with _evidence_lock:
+        with session_scope() as session:
+            row = session.query(EvidenceORM).filter_by(evidence_id=evidence_id, case_id=target_id).first()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Không tìm thấy bằng chứng trong hồ sơ này")
+            cited = any(evidence_id in e.evidence_ids for e in session.query(ExplanationORM).filter_by(case_id=target_id)) or any(
+                evidence_id in json.loads(t.evidence_ids or "[]") for t in session.query(TicketORM).filter_by(case_id=target_id)
+            )
+            if cited:
+                raise HTTPException(status_code=409, detail="Bằng chứng đã nằm trong giải trình đã nộp, không thể xóa")
+            session.query(EvidenceOcrORM).filter_by(evidence_id=evidence_id).delete()
+            storage_ref = row.storage_ref
+            session.delete(row)
+        # Bỏ dòng khỏi manifest trước khi xóa tệp, nếu không lần khởi động sau sẽ nạp lại bản ghi này từ manifest.
+        ev_dir = assembler.evidence_loader.evidence_dir
+        manifest = ev_dir / "manifest.jsonl"
+        if manifest.exists():
+            kept = [x for x in read_jsonl(manifest) if x.get("evidence_id") != evidence_id]
+            manifest.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in kept), encoding="utf-8")
+        (ev_dir / storage_ref).unlink(missing_ok=True)
+    return {"success": True, "evidence_id": evidence_id}
 
 
 # The ticket table speaks FRAUD/NOT_FRAUD; the judge speaks about the explanation. Advisory only.
@@ -1171,6 +1294,7 @@ def _ensure_assessment(case_id: str, ticket_id: str | None = None, force: bool =
         if not cur and not force:
             saved = _saved_assessment(case_id)  # kết quả của lần chạy nền trước (kể cả trước khi restart)
             if saved:
+                saved = _refresh_missing(case_id, saved)
                 _assessments[case_id] = {"status": "SUCCEEDED", "assessment": saved, "gen": 0}
                 return _assessments[case_id]
         if force:
@@ -1345,17 +1469,22 @@ async def create_test_cases(payload: TestCasesRequest, user: UserORM = Depends(c
     for i, spec in enumerate(payload.cases, 1):
         suffix = f"{stamp}{i:02d}"
         case_id, trip_id = f"TEST_C{suffix}", f"TEST_T{suffix}"
+        # Quỹ đạo của chuyến mẫu chỉ hợp với loại vi phạm về lộ trình; loại khác (vd xe đứng yên) không được thừa hưởng nó,
+        # nếu không GPS di chuyển sẽ lẫn với dữ liệu kịch bản. Thiếu GPS không phải bằng chứng vi phạm.
+        keep_gps = spec.violation_type is None or spec.violation_type in ROUTE_VIOLATIONS
         cases.append({**tpl_case, "case_id": case_id, "trip_id": trip_id, "driver_ref": payload.driver_ref,
                       "flag_reason": spec.flag_reason.strip(), "flag_source": spec.flag_source,
                       "flagged_at": now.isoformat(), "status": "PENDING_REVIEW",
-                      **({"violation_type": spec.violation_type} if spec.violation_type else {})})
+                      **({"violation_type": spec.violation_type} if spec.violation_type else {}),
+                      **({} if keep_gps else {"gps_availability": "MISSING"})})
         exps.append({**tpl_exp, "case_id": case_id, "explanation_id": f"TEST_EXP{suffix}",
                      "version": cases[-1]["explanation_version"], "evidence_ids": []})
         trips.append({**tpl_trip, "trip_id": trip_id, "driver_ref": payload.driver_ref, "source_ref": f"test_trip:{trip_id}"})
         events += [{**e, "event_id": f"TEST_EV{suffix}_{n}", "case_id": case_id, "trip_id": trip_id,
                     "source_ref": f"test_event:{suffix}_{n}"} for n, e in enumerate(tpl_events, 1)]
-        gps += [{**r, "point_id": f"TG{suffix}_{n}", "trip_id": trip_id, "source_ref": f"test_gps:{suffix}_{n}"}
-                for n, r in enumerate(tpl_gps, 1)]
+        if keep_gps:
+            gps += [{**r, "point_id": f"TG{suffix}_{n}", "trip_id": trip_id, "source_ref": f"test_gps:{suffix}_{n}"}
+                    for n, r in enumerate(tpl_gps, 1)]
 
     # shortcut: appends to the fixture files without a lock, fine for a single-process demo server.
     for name, rows in (("cases.jsonl", cases), ("trips.jsonl", trips), ("events.jsonl", events), ("explanations.jsonl", exps)):

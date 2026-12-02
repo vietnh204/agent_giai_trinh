@@ -18,6 +18,9 @@ class NullSourceRefTest(unittest.TestCase):
         })
         result = assess_case(ROOT, case=case)
         self.assertIn(result["assessment"], {"SUPPORTED", "CONTRADICTED", "INSUFFICIENT_EVIDENCE"})
+        refs = [r for k in ("facts", "notes") for f in result.get(k, []) for r in f["source_refs"]]
+        self.assertNotIn(None, refs)  # api._facts_from_scan gọi r.startswith() trên từng ref
+        self.assertIn("trip_event:NULL_SRC_1", refs)
 
 
 if __name__ == "__main__":

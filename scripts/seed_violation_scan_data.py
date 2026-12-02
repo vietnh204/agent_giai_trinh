@@ -178,7 +178,9 @@ def s04_gps_off(c):
     c.std(dev=dict(battery_level=3, last_boot_at=c.t("08:42")))
     c.gps("08:20", 1.0, 1.0, 30.0)
     c.gps("08:41", 4.0, 3.5, 32.0, gap=1260.0)  # khoảng trống 21 phút
-    c.status("OFFLINE", "08:26", "08:41", heartbeat_gap_sec=900)
+    c.status("OFFLINE", "08:26", "08:41", app="BACKGROUND", screen=0, heartbeat_gap_sec=900)  # máy sập nguồn: không thể bật màn hình
+    # chuyến gốc có ping rải đều; trong khoảng mất GPS 08:20→08:41 không được còn ping nào
+    c.con.execute("delete from driver_gps_ping where trip_id=? and created_at > ? and created_at < ?", (c.trip, c.t("08:20"), c.t("08:41")))
     c.appevt("08:41:30", "APP_CRASH", code="OOM", net="OFFLINE")
     c.add("account_security_log", event_type="SESSION_EXPIRED", event_time=c.t("08:41:40"), result="REAUTH_REQUIRED")
     c.event(1, "08:41", "GPS_SIGNAL_LOSS_CONFIRMED")
@@ -381,12 +383,33 @@ def shift(con, table, cols, where, args, delta):
         con.execute(f"update {table} set {','.join(c + '=?' for c in cols)} where id=?", new + [rid])
 
 
-def main(db: str, driver_ref: str = "DEMO_D102", scenarios=None) -> None:
-    scenarios = scenarios or SCENARIOS
+def set_driver(driver_ref: str) -> int:
+    """Đặt tài xế đang nạp (các hằng DR/DEV/... là global); trả về offset số thứ tự case toàn cục."""
     global DR, DEV, PLATE, NEW_DEV
     num = int(driver_ref.rsplit("D", 1)[1])  # DEMO_D103 -> 103
     DR, DEV, PLATE, NEW_DEV = driver_ref, f"DEMO_DEV{num}", f"30A-DEMO.{num}", f"DEMO_DEV_X{num}"
-    offset = (num - 102) * 20
+    return (num - 102) * 20
+
+
+def seed_case(con, i: int, case_id: str, trip: str, code: str, fn) -> None:
+    """Dời dữ liệu của một case sang ngày riêng (số thứ tự toàn cục i) rồi điền kịch bản `fn`."""
+    c = Ctx(con, i, trip)
+    started = datetime.strptime(con.execute("select started_at from trips where trip_id=?", (trip,)).fetchone()[0], FMT)
+    delta = datetime.combine(c.day, started.time()) - started
+    shift(con, "trips", ["started_at", "ended_at"], "trip_id=?", (trip,), delta)
+    shift(con, "trip_event", ["event_created_at", "event_received_at", "event_synced_at", "wait_started_at"], "trip_id=?", (trip,), delta)
+    shift(con, "driver_gps_ping", ["created_at", "received_at"], "trip_id=?", (trip,), delta)
+    # occurred_at = giờ sự việc thật (lúc bắt đầu chuyến); cửa sổ quét của judge là violation_from..violation_to,
+    # gói đúng trong ngày của case.
+    con.execute("update cases set occurred_at=?, flagged_at=?, violation_from=?, violation_to=? where case_id=?",
+                ((started + delta).strftime(FMT), c.t("10:20"), c.t("07:00"), c.t("10:20"), case_id))
+    fn(c)
+    print(f"{i:3d} {code:<24} {case_id} -> {c.day}")
+
+
+def main(db: str, driver_ref: str = "DEMO_D102", scenarios=None) -> None:
+    scenarios = scenarios or SCENARIOS
+    offset = set_driver(driver_ref)
     catalog = json.loads((ROOT / "backend" / "violation_catalog.json").read_text(encoding="utf-8"))
     assert len(catalog) == len(scenarios), "kịch bản phải khớp 20 loại vi phạm trong catalog"
     con = sqlite3.connect(db)
@@ -403,18 +426,7 @@ def main(db: str, driver_ref: str = "DEMO_D102", scenarios=None) -> None:
                             inspection_valid_until="2027-06-30 00:00:00.000000", insurance_valid_until="2027-06-30 00:00:00.000000")
         for i, (code, fn) in enumerate(zip(catalog, scenarios), 1):
             case_id, trip = cases[code]
-            c = Ctx(con, offset + i, trip)
-            started = datetime.strptime(con.execute("select started_at from trips where trip_id=?", (trip,)).fetchone()[0], FMT)
-            delta = datetime.combine(c.day, started.time()) - started
-            shift(con, "trips", ["started_at", "ended_at"], "trip_id=?", (trip,), delta)
-            shift(con, "trip_event", ["event_created_at", "event_received_at", "event_synced_at", "wait_started_at"], "trip_id=?", (trip,), delta)
-            shift(con, "driver_gps_ping", ["created_at", "received_at"], "trip_id=?", (trip,), delta)
-            # occurred_at = giờ sự việc thật (lúc bắt đầu chuyến); cửa sổ quét của judge là violation_from..violation_to,
-            # gói đúng trong ngày của case.
-            con.execute("update cases set occurred_at=?, flagged_at=?, violation_from=?, violation_to=? where case_id=?",
-                        ((started + delta).strftime(FMT), c.t("10:20"), c.t("07:00"), c.t("10:20"), case_id))
-            fn(c)
-            print(f"{offset + i:3d} {code:<24} {case_id} -> {c.day}")
+            seed_case(con, offset + i, case_id, trip, code, fn)
     print(f"{db}: đã nạp dữ liệu quét cho 20 case của {DR}")
 
 

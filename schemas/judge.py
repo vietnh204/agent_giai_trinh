@@ -113,6 +113,9 @@ class JudgeSuggestion(BaseModel):
     missing_information: list[str] = Field(
         default_factory=list, description="Missing required items"
     )
+    matched_reason_id: str | None = Field(
+        default=None, description="Catalog reason the judge matched the explanation to (e.g. ROUTE_DEVIATION.1)"
+    )
     policy_refs: list[JudgePolicyRef] = Field(
         default_factory=list, description="Referenced policy clauses"
     )
