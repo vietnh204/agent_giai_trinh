@@ -431,6 +431,13 @@ class JudgeAdapter:
                 "Tài xế chưa nộp lời giải trình → INSUFFICIENT_EVIDENCE.",
                 facts,
             )
+        # Quy tắc: không có ảnh hoặc tài liệu bằng chứng nào → abstain, không gọi VLM.
+        if getattr(request, "_evidence_missing", False):
+            return (
+                JudgeOutcome.INSUFFICIENT_EVIDENCE,
+                "Không có ảnh hoặc tài liệu bằng chứng → INSUFFICIENT_EVIDENCE.",
+                facts,
+            )
 
         # If no scanned DB evidence found, only defer to VLM when SYSTEM_VERIFIED events or contradicting OCR exist.
         # Must run BEFORE rule.human_review_required so OTHER_UNKNOWN with zero DB/system evidence abstains cleanly.
@@ -799,6 +806,7 @@ class JudgeAdapter:
         if case_data:
             # API thay giải trình rỗng bằng câu giữ chỗ, nên xét "chưa giải trình" theo DB.
             request._explanation_missing = not (case_data["explanation"]["text"] or "").strip()
+            request._evidence_missing = not case_data["evidence"]  # không có ảnh/tài liệu nào của case
             request.explanation_text = case_data.get("explanation", {}).get("text", "") or request.explanation_text
             request.system_events = case_data.get("events", []) or request.system_events
             trip_data = case_data.get("trip") or {}
@@ -936,7 +944,7 @@ class JudgeAdapter:
                     conflicts=[],
                     missing_information=(
                         [] if outcome != JudgeOutcome.INSUFFICIENT_EVIDENCE
-                        else _missing_from_facts(facts) or [det_reason]
+                        else _missing_from_facts(facts)  # lý do tất định không phải chứng từ; api bổ sung "Bổ sung: …" theo catalog
                     ),
                     policy_refs=[
                         JudgePolicyRef(
