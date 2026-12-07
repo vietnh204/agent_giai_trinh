@@ -1,0 +1,14 @@
+{
+  "contradicted": [
+    "trip_event ghi nhận hủy ngay tại điểm đón (cancel_by=\"DRIVER\" hoặc sau communication_log do sender_role=\"DRIVER\" đề nghị hủy app/đi ngoài) và driver_gps_ping tiếp tục di chuyển đúng tới dropoff_lat/dropoff_lon của chuyến đã hủy.",
+    "OFF_PLATFORM_TRIP.4: khai ứng dụng lỗi/mất kết nối khiến hệ thống tự hủy nhưng app_event_log không có CRASH/API_ERROR/PLATFORM_INCIDENT và trip_event.cancel_by không phải SYSTEM."
+  ],
+  "supported": [
+    "OFF_PLATFORM_TRIP.2: trip_event và trip_offer ghi nhận khách hủy rồi đặt lại chuyến mới trên nền tảng ngay sau đó, khớp communication_log khách báo bấm nhầm.",
+    "OFF_PLATFORM_TRIP.1/OFF_PLATFORM_TRIP.4: trip_event.cancel_by=\"CUSTOMER\" kèm communication_log khách đổi kế hoạch và trip_offer chuyến mới trùng hướng; hoặc app_event_log có sự cố hệ thống (PLATFORM_INCIDENT/API_ERROR) khớp thời điểm trip_event bị hủy bởi SYSTEM."
+  ],
+  "insufficient": [
+    "Chỉ có driver_gps_ping di chuyển trùng hướng sau khi hủy nhưng không có communication_log rủ đi ngoài hay support_case xác nhận từ khách.",
+    "OFF_PLATFORM_TRIP.3: khai chở người quen miễn phí khi chỉ có account_link mà thiếu communication_log hoặc support_case xác nhận không thu cước."
+  ]
+}

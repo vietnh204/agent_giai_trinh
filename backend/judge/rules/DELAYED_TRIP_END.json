@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "driver_gps_ping cho thấy xe đã dừng tại trips.planned_dropoff_lat/planned_dropoff_lon rồi tiếp tục chạy thêm quãng đường dài mới bấm hoàn thành (trips.recorded_dropoff_lat/recorded_dropoff_lon lệch xa, trip_route.actual_duration_sec và trip_fare.final_fare tăng cao), kèm support_case khách xác nhận đã xuống xe trước đó và app_event_log không có lỗi treo/mất mạng.",
+    "DELAYED_TRIP_END.1: khai ứng dụng treo/mất mạng không bấm kết thúc được nhưng app_event_log bình thường và trip_event.event_created_at khớp event_received_at ở vị trí cách xa điểm trả."
+  ],
+  "supported": [
+    "DELAYED_TRIP_END.1: app_event_log ghi nhận CRASH/API_ERROR/SYNC hoặc mất kết nối ngay tại thời điểm xe ở điểm trả theo driver_gps_ping, khiến trip_event đồng bộ muộn.",
+    "DELAYED_TRIP_END.3/DELAYED_TRIP_END.4: communication_log hoặc support_case xác nhận khách yêu cầu đi thêm đoạn cuối hoặc quay lại trả đồ bỏ quên, khớp quỹ đạo driver_gps_ping và trip_route."
+  ],
+  "insufficient": [
+    "DELAYED_TRIP_END.2: tài xế khai quên bấm hoàn thành do điểm trả cấm dừng (map_context có ROAD_BAN) nhưng không có support_case chủ động báo điều chỉnh cước hay xác nhận từ khách về thời điểm xuống xe."
+  ]
+}

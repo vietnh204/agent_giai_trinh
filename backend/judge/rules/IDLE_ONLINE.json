@@ -1,7 +1,0 @@
-{
-  "contradicted": [
-    "Thời lượng ping speed=0.0 (vd 2h) hoặc có trip_offer TIMEOUT lúc idle mâu thuẫn thời gian nghỉ khai báo (vd \"30p\") / \"không có offer\"."
-  ],
-  "supported": [],
-  "insufficient": []
-}

@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `violation_catalog`.",
+  "properties": {
+    "violation_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Violation Type"
+    },
+    "entry_json": {
+      "title": "Entry Json",
+      "type": "string"
+    }
+  },
+  "required": [
+    "entry_json"
+  ],
+  "title": "ViolationCatalogRow",
+  "type": "object"
+}

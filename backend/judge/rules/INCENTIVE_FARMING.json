@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "driver_incentive_progress ghi nhận chuỗi chuyến liên tiếp sát window_end vừa đủ target_trips (completed_trips >= target_trips) với cùng customer_ref hoặc account_link mạnh (DEVICE/PAYMENT), các trips nối đuôi nhau (started_at/ended_at sát nhau), trip_route.actual_distance_m ngắn bất thường trên cùng tuyến và payment_transaction có dấu hiệu quay vòng/hoàn trả.",
+    "INCENTIVE_FARMING.1: khai khách chủ động đặt nhiều chuyến công việc nhưng communication_log cho thấy sender_role=\"DRIVER\" hướng dẫn khách chia nhỏ cuốc để đạt mốc driver_incentive_progress."
+  ],
+  "supported": [
+    "INCENTIVE_FARMING.2/INCENTIVE_FARMING.3: các trips trong khung driver_incentive_progress (window_start..window_end) được phân bổ ngẫu nhiên qua trip_offer từ nhiều khách hàng khác nhau, không có account_link, trip_route hợp lý theo map_context khu vực đông cuốc ngắn và payment_transaction đều SETTLED độc lập.",
+    "INCENTIVE_FARMING.1: có communication_log khách chủ động yêu cầu đặt nhiều chuyến ngắn liên tiếp với payment_transaction hợp lệ và lộ trình trip_route khác nhau rõ ràng."
+  ],
+  "insufficient": [
+    "Có nhiều chuyến ngắn đạt mốc driver_incentive_progress gần window_end nhưng không có account_link, không có communication_log chia nhỏ chuyến và payment_transaction chưa đủ dấu hiệu quay vòng."
+  ]
+}

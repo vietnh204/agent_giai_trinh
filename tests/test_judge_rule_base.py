@@ -18,8 +18,8 @@ def test_every_violation_type_has_a_complete_rule_file():
 
 
 def test_type_rules_are_added_to_common_with_codes():
-    text = rules_text("OFFLINE_MOVEMENT")
-    assert "COMMON:C1" in text and "OFFLINE_MOVEMENT:C1" in text
+    text = rules_text("OFFLINE_PASSENGER_PICKUP")
+    assert "COMMON:C1" in text and "OFFLINE_PASSENGER_PICKUP:C1" in text
     assert "GPS_SPOOFING:C1" not in text  # quy tắc loại khác không lọt vào prompt
 
 

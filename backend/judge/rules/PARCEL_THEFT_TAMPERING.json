@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "delivery_order đã ghi nhận PICKED_UP (package_scan_result bình thường) nhưng trip_media lúc giao có edit_flag=1/similar_media_ids_json hoặc lệch exif_time/exif_lat/exif_lon, kèm driver_gps_ping dừng bất thường giữa tuyến và support_case/merchant_complaint_ref báo mất, tráo hoặc rách niêm phong kiện hàng.",
+    "PARCEL_THEFT_TAMPERING.1/PARCEL_THEFT_TAMPERING.2: khai hàng rách từ quán hoặc rơi hỏng trên đường nhưng không có trip_media chụp tại điểm lấy hàng/hiện trường và không có support_case báo cáo trước khi khách khiếu nại."
+  ],
+  "supported": [
+    "PARCEL_THEFT_TAMPERING.1/PARCEL_THEFT_TAMPERING.3: trip_media tại điểm lấy hàng (khớp exif_time và tọa độ lấy hàng) hoặc communication_log/support_case từ người gửi xác nhận bao bì hỏng sẵn hoặc đóng gói thiếu/nhầm.",
+    "PARCEL_THEFT_TAMPERING.2/PARCEL_THEFT_TAMPERING.4: có support_case tài xế chủ động báo sự cố kèm trip_media hiện trường khớp driver_gps_ping, hoặc communication_log xác nhận khách yêu cầu mở đồng kiểm khi nhận hàng."
+  ],
+  "insufficient": [
+    "Có support_case khách nghi ngờ kiện hàng bị mở/thiếu món nhưng delivery_order.receiver_confirmation chưa rõ, trip_media không đủ rõ tình trạng niêm phong lúc lấy–giao và driver_gps_ping không có điểm dừng bất thường."
+  ]
+}
