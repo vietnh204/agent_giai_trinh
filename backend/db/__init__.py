@@ -108,6 +108,8 @@ _KEY_COLUMNS = {
     "communication_log": {"device_id": "TEXT"},
     "trip_event": {"case_id": "VARCHAR(64)", "source": "VARCHAR(128)", "source_ref": "VARCHAR(128)"},
     "policy_config": {"status": "VARCHAR(32)", "title": "VARCHAR(256)", "clause_id": "VARCHAR(64)", "section": "VARCHAR(64)", "text": "TEXT", "document_ref": "VARCHAR(256)", "approved_by_ref": "VARCHAR(64)", "synthetic": "INTEGER", "source_ref": "VARCHAR(128)", "use_case_codes_json": "TEXT", "stance": "VARCHAR(32)"},
+    "delivery_order": {"cod_amount": "REAL"},
+    "payment_transaction": {"settled_at": "DATETIME"},
 }
 _KEY_INDEXES = [  # (tên, bảng, cột)
     ("ix_cases_driver_ref", "cases", "driver_ref"), ("ix_cases_trip_id", "cases", "trip_id"),
@@ -118,7 +120,6 @@ _KEY_INDEXES = [  # (tên, bảng, cột)
     ("ix_comm_device_time", "communication_log", "device_id, started_at"),
     ("ix_comm_order", "communication_log", "order_id"),
     ("ix_appevt_device_time", "app_event_log", "device_id, client_time"),
-    ("ix_sec_device_time", "account_security_log", "device_id, event_time"),
     ("ix_offer_trip", "trip_offer", "trip_id"),
     ("ix_repair_driver_time", "depot_repair_order", "driver_ref, check_in"),
     ("ix_link_account", "account_link", "account_id"),

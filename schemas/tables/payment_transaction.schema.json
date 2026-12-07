@@ -153,6 +153,19 @@
       ],
       "default": null,
       "title": "Gateway Error Code"
+    },
+    "settled_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Settled At"
     }
   },
   "required": [

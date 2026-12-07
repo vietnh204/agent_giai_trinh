@@ -27,26 +27,6 @@ class AccountLinkRow(BaseModel):
     merchant_orders_count: int | None = Field(None)
 
 
-class AccountSecurityLogRow(BaseModel):
-    """Dòng của bảng `account_security_log`."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: int | None = Field(None)
-    driver_ref: str = Field(...)
-    event_type: str = Field(..., description='LOGIN, PASSWORD_CHANGE, RECOVERY, DEVICE_CHANGE, FACE_VERIFY, LIVENESS, PROFILE_CHANGE')
-    event_time: datetime = Field(...)
-    device_id: str | None = Field(None)
-    ip: str | None = Field(None)
-    ip_geo: str | None = Field(None)
-    result: str | None = Field(None)
-    failure_reason: str | None = Field(None)
-    face_match_score: float | None = Field(None)
-    liveness_score: float | None = Field(None)
-    attempt_count: int | None = Field(None)
-    profile_change_json: str | None = Field(None, description='ảnh, số điện thoại, hồ sơ')
-
-
 class AgentSuggestionsRow(BaseModel):
     """Dòng của bảng `agent_suggestions`."""
 
@@ -108,6 +88,25 @@ class AppEventLogRow(BaseModel):
     incident_scope: str | None = Field(None)
     incident_start: datetime | None = Field(None)
     incident_end: datetime | None = Field(None)
+
+
+class CabinOccupancySensorRow(BaseModel):
+    """Dòng của bảng `cabin_occupancy_sensor`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = Field(None)
+    driver_ref: str = Field(...)
+    plate: str | None = Field(None)
+    trip_id: str | None = Field(None)
+    observed_at: datetime = Field(...)
+    dome_light_on: int | None = Field(None)
+    occupancy_detected: int | None = Field(None)
+    passenger_count_est: int | None = Field(None)
+    seat_sensor_json: str | None = Field(None)
+    lat: float | None = Field(None)
+    lon: float | None = Field(None)
+    source_ref: str | None = Field(None)
 
 
 class CaseEventsRow(BaseModel):
@@ -192,6 +191,25 @@ class ChatSessionsRow(BaseModel):
     updated_at: datetime | None = Field(None)
 
 
+class CodSettlementRow(BaseModel):
+    """Dòng của bảng `cod_settlement`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = Field(None)
+    order_id: str = Field(...)
+    trip_id: str | None = Field(None)
+    driver_ref: str = Field(...)
+    cod_expected_amount: float | None = Field(None)
+    cod_collected_amount: float | None = Field(None)
+    cod_remitted_amount: float | None = Field(None)
+    remittance_status: str | None = Field(None)
+    collected_at: datetime | None = Field(None)
+    remitted_at: datetime | None = Field(None)
+    due_at: datetime | None = Field(None)
+    source_ref: str | None = Field(None)
+
+
 class CommunicationLogRow(BaseModel):
     """Dòng của bảng `communication_log`."""
 
@@ -213,20 +231,6 @@ class CommunicationLogRow(BaseModel):
     message_text: str | None = Field(None, description='hoặc bản tóm tắt')
     moderation_flag: str | None = Field(None)
     device_id: str | None = Field(None)
-
-
-class DataSourceStatusRow(BaseModel):
-    """Dòng của bảng `data_source_status`."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: int | None = Field(None)
-    source_table: str = Field(...)
-    driver_ref: str | None = Field(None, description='NULL = áp dụng cho cả nguồn')
-    from_time: datetime = Field(...)
-    to_time: datetime = Field(...)
-    data_status: Literal['FOUND', 'NO_EVENT', 'NOT_COLLECTED', 'EXPIRED', 'SOURCE_ERROR'] = Field(...)
-    note: str | None = Field(None)
 
 
 class DeliveryOrderRow(BaseModel):
@@ -253,6 +257,7 @@ class DeliveryOrderRow(BaseModel):
     package_scan_result: str | None = Field(None)
     refund_status: str | None = Field(None)
     merchant_complaint_ref: str | None = Field(None)
+    cod_amount: float | None = Field(None)
 
 
 class DepotRow(BaseModel):
@@ -345,6 +350,25 @@ class DriverGpsPingRow(BaseModel):
     is_mock_flag: int | None = Field(None)
     gap_seconds: float | None = Field(None, description='so với ping trước (tính sẵn); distance_to_point tính lúc truy vấn vì phụ thuộc điểm cần so')
     device_id: str | None = Field(None)
+
+
+class DriverIncentiveProgressRow(BaseModel):
+    """Dòng của bảng `driver_incentive_progress`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = Field(None)
+    driver_ref: str = Field(...)
+    campaign_id: str = Field(...)
+    campaign_name: str | None = Field(None)
+    window_start: datetime | None = Field(None)
+    window_end: datetime | None = Field(None)
+    target_trips: int | None = Field(None)
+    completed_trips: int | None = Field(None)
+    bonus_amount: float | None = Field(None)
+    achieved_at: datetime | None = Field(None)
+    status: str | None = Field(None)
+    source_ref: str | None = Field(None)
 
 
 class DriverStatusLogRow(BaseModel):
@@ -456,20 +480,7 @@ class PaymentTransactionRow(BaseModel):
     refund_reason: str | None = Field(None)
     promo_id: str | None = Field(None)
     gateway_error_code: str | None = Field(None)
-
-
-class PolicyAcknowledgementRow(BaseModel):
-    """Dòng của bảng `policy_acknowledgement`."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    id: int | None = Field(None)
-    driver_ref: str = Field(...)
-    policy_id: str = Field(...)
-    version: str = Field(...)
-    notification_sent_at: datetime | None = Field(None)
-    notification_read_at: datetime | None = Field(None)
-    acknowledged_at: datetime | None = Field(None)
+    settled_at: datetime | None = Field(None)
 
 
 class PolicyConfigRow(BaseModel):
@@ -501,6 +512,7 @@ class PolicyConfigRow(BaseModel):
     fee_rules_json: str | None = Field(None)
     promo_rules_json: str | None = Field(None)
     use_case_codes_json: str | None = Field(None)
+    stance: str | None = Field(None)
 
 
 class ReviewerDecisionsRow(BaseModel):
@@ -730,56 +742,77 @@ class UsersRow(BaseModel):
     created_at: datetime | None = Field(None)
 
 
-class VehicleRegistryRow(BaseModel):
-    """Dòng của bảng `vehicle_registry`."""
+class VehicleDoorSensorRow(BaseModel):
+    """Dòng của bảng `vehicle_door_sensor`."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: int | None = Field(None)
-    plate: str = Field(...)
-    vehicle_type: str | None = Field(None)
-    vehicle_color: str | None = Field(None)
-    owner: str | None = Field(None)
-    assigned_driver_ref: str | None = Field(None)
-    assignment_from: datetime | None = Field(None)
-    assignment_to: datetime | None = Field(None)
-    approval_status: str | None = Field(None)
-    temporary_approval_from: datetime | None = Field(None)
-    temporary_approval_to: datetime | None = Field(None)
-    inspection_valid_until: datetime | None = Field(None)
-    insurance_valid_until: datetime | None = Field(None)
-    document_submitted_at: datetime | None = Field(None)
-    change_request_status: str | None = Field(None)
-    change_request_at: datetime | None = Field(None)
-    rental_contract_ref: str | None = Field(None)
+    driver_ref: str = Field(...)
+    plate: str | None = Field(None)
+    trip_id: str | None = Field(None)
+    event_time: datetime = Field(...)
+    door_position: str | None = Field(None)
+    action: str | None = Field(None)
+    duration_sec: float | None = Field(None)
+    lat: float | None = Field(None)
+    lon: float | None = Field(None)
+    vehicle_speed_kmh: float | None = Field(None)
+    source_ref: str | None = Field(None)
+
+
+class VehicleTelemetryRow(BaseModel):
+    """Dòng của bảng `vehicle_telemetry`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = Field(None)
+    driver_ref: str = Field(...)
+    plate: str | None = Field(None)
+    recorded_at: datetime = Field(...)
+    lat: float | None = Field(None)
+    lon: float | None = Field(None)
+    speed_kmh: float | None = Field(None)
+    ignition_on: int | None = Field(None)
+    odometer_km: float | None = Field(None)
+    source_ref: str | None = Field(None)
+
+
+class ViolationCatalogRow(BaseModel):
+    """Dòng của bảng `violation_catalog`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    violation_type: str | None = Field(None)
+    entry_json: str = Field(...)
 
 
 __all__ = [
     "AccountLinkRow",
-    "AccountSecurityLogRow",
     "AgentSuggestionsRow",
     "AnalysesRow",
     "AnalysisResultsRow",
     "AppEventLogRow",
+    "CabinOccupancySensorRow",
     "CaseEventsRow",
     "CaseTripsRow",
     "CasesRow",
     "ChatMessagesRow",
     "ChatSessionsRow",
+    "CodSettlementRow",
     "CommunicationLogRow",
-    "DataSourceStatusRow",
     "DeliveryOrderRow",
     "DepotRow",
     "DepotRepairOrderRow",
     "DeviceInfoRow",
     "DriverGpsPingRow",
+    "DriverIncentiveProgressRow",
     "DriverStatusLogRow",
     "EvidenceRow",
     "EvidencesOcrRow",
     "ExplanationsRow",
     "MapContextRow",
     "PaymentTransactionRow",
-    "PolicyAcknowledgementRow",
     "PolicyConfigRow",
     "ReviewerDecisionsRow",
     "ReviewsRow",
@@ -793,5 +826,7 @@ __all__ = [
     "TripRouteRow",
     "TripsRow",
     "UsersRow",
-    "VehicleRegistryRow",
+    "VehicleDoorSensorRow",
+    "VehicleTelemetryRow",
+    "ViolationCatalogRow",
 ]

@@ -195,7 +195,6 @@ RULE_RELATION_SHARED_NETWORK = ScanRule(
     ),
     targets=(
         ScanTarget("account_link", "driver_ref", "Liên kết tài khoản (thiết bị, IP, thanh toán, quan hệ)"),
-        ScanTarget("account_security_log", "driver_ref", "Sự kiện bảo mật tài khoản"),
         ScanTarget("device_info", "driver_ref", "Thiết bị dùng chung"),
         ScanTarget("payment_transaction", "driver_ref", "Giao dịch thanh toán"),
     ),
@@ -213,8 +212,8 @@ RULE_VEHICLE_FLEET = ScanRule(
         "không tồn tại, hoặc sau khi hủy vẫn nhận chuyến khác → mâu thuẫn."
     ),
     targets=(
-        ScanTarget("vehicle_registry", "driver_ref", "Xe, phê duyệt tạm thời, hiệu lực kiểm định/bảo hiểm"),
         ScanTarget("depot_repair_order", "driver_ref", "Phiếu sửa chữa/bảo dưỡng và thời điểm tạo phiếu"),
+        ScanTarget("vehicle_telemetry", "driver_ref", "Dữ liệu hành trình/trạng thái đánh lửa độc lập của xe"),
         ScanTarget("driver_gps_ping", "driver_ref", "GPS gần xưởng, trạm sạc, cây xăng"),
         ScanTarget("map_context", "driver_ref", "POI trạm sạc/cây xăng"),
     ),
@@ -339,13 +338,17 @@ _TIME_COLS = {
     "app_event_log": ("client_time", None), "trip_offer": ("sent_at", None), "trip_event": ("event_created_at", None),
     "payment_transaction": ("created_at", None), "communication_log": ("started_at", None), "support_case": ("created_at", None),
     "delivery_order": ("event_time", None), "device_info": ("observed_at", None), "driver_gps_ping": ("created_at", None),
-    "account_security_log": ("event_time", None), "trip_media": ("uploaded_at", None),
+    "trip_media": ("uploaded_at", None),
     "driver_status_log": ("from_time", "to_time"), "map_context": ("valid_from", "valid_to"),
     "account_link": ("last_seen", None), "depot_repair_order": ("check_in", "check_out"),
-    "vehicle_registry": ("assignment_from", "assignment_to"),
+    "vehicle_door_sensor": ("event_time", None),
+    "cabin_occupancy_sensor": ("observed_at", None),
+    "vehicle_telemetry": ("recorded_at", None),
+    "driver_incentive_progress": ("window_start", "window_end"),
+    "cod_settlement": ("collected_at", None),
 }
 # Bảng gọi tài xế/tài khoản bằng cột khác `driver_ref`.
-_SUBJECT_ALIAS = {"vehicle_registry": "assigned_driver_ref", "account_link": "account_id"}
+_SUBJECT_ALIAS = {"account_link": "account_id"}
 
 
 # Khóa tự nhiên để chuyên viên truy ngược bản ghi (ưu tiên hơn id tự tăng).
@@ -426,7 +429,7 @@ def _build_time_filter(
     from_time: Any,
     to_time: Any,
 ) -> tuple[list[str], dict[str, Any], str]:
-    """Tạo điều kiện WHERE/ORDER BY theo đặc thù từng bảng (NULL check_in, expired map_context, vehicle_registry)."""
+    """Tạo điều kiện WHERE/ORDER BY theo đặc thù từng bảng (NULL check_in, expired map_context, cod_settlement)."""
     lo_dt = _parse_utc_naive(from_time)
     hi_dt = _parse_utc_naive(to_time)
     lo = lo_dt.strftime("%Y-%m-%d %H:%M:%S.%f") if lo_dt else None
@@ -434,10 +437,15 @@ def _build_time_filter(
     where: list[str] = []
     params: dict[str, Any] = {}
 
-    if table == "vehicle_registry":
-        # Không lọc bỏ xe hết hạn/chờ duyệt theo assignment_from/to; judge cần thấy toàn bộ xe của tài xế để đối chiếu ngày.
-        order = " ORDER BY assignment_from" if "assignment_from" in cols else ""
-        return where, params, order
+    if table == "cod_settlement" and "collected_at" in cols:
+        ts_expr = "COALESCE(collected_at, remitted_at, due_at)"
+        if hi:
+            where.append(f"({ts_expr} IS NULL OR {ts_expr} <= :to_time)")
+            params["to_time"] = hi
+        if lo:
+            where.append(f"({ts_expr} IS NULL OR {ts_expr} >= :from_time)")
+            params["from_time"] = lo
+        return where, params, f" ORDER BY {ts_expr}"
 
     if table == "depot_repair_order" and "check_in" in cols and "ticket_created_at" in cols:
         if hi_dt:

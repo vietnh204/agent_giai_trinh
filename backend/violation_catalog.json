@@ -280,13 +280,11 @@
     "label": "Ứng dụng bị crash, văng hoặc mất phiên đăng nhập",
     "tables": [
      "app_event_log",
-     "driver_status_log",
-     "account_security_log"
+     "driver_status_log"
     ],
     "evidence": {
      "app_event_log": "ảnh chụp màn hình thông báo lỗi/văng ứng dụng",
-     "driver_status_log": "ảnh chụp màn hình ứng dụng yêu cầu đăng nhập lại",
-     "account_security_log": "phiếu hỗ trợ đã gửi tổng đài về lỗi đăng nhập"
+     "driver_status_log": "ảnh chụp màn hình ứng dụng yêu cầu đăng nhập lại"
     }
    },
    {
@@ -306,12 +304,10 @@
     "label": "Đổi hoặc khởi động lại thiết bị giữa chuyến",
     "tables": [
      "device_info",
-     "account_security_log",
      "trip_event"
     ],
     "evidence": {
      "device_info": "ảnh/biên nhận đổi điện thoại hoặc sửa máy",
-     "account_security_log": "ảnh chụp màn hình thông báo đăng nhập trên thiết bị mới",
      "trip_event": "ảnh chụp màn hình chuyến đang thực hiện lúc đổi máy"
     }
    }
@@ -361,231 +357,260 @@
    }
   ]
  },
- "ACCOUNT_SHARING": {
+ "OFF_PLATFORM_TRIP": {
   "no": 6,
-  "name": "Cho người khác mượn, thuê hoặc sử dụng tài khoản",
+  "name": "Chở khách ngoài nền tảng (đi chui)",
+  "description": "Rủ khách hủy chuyến trên ứng dụng để chở ngoài nhằm né phí chiết khấu nền tảng.",
   "reasons": [
    {
-    "id": "ACCOUNT_SHARING.1",
-    "label": "Tài xế đổi hoặc mất điện thoại",
+    "id": "OFF_PLATFORM_TRIP.1",
+    "label": "Khách chủ động hủy chuyến vì đổi kế hoạch, tài xế di chuyển trùng hướng để về nhà hoặc đón chuyến kế tiếp",
     "tables": [
-     "device_info",
-     "account_security_log"
+     "trip_event",
+     "driver_gps_ping",
+     "communication_log",
+     "trip_offer"
     ],
     "evidence": {
-     "device_info": "hóa đơn mua điện thoại mới hoặc giấy báo mất máy",
-     "account_security_log": "ảnh chụp màn hình đăng nhập trên thiết bị mới"
+     "trip_event": "ảnh chụp màn hình thông báo khách chủ động hủy chuyến",
+     "driver_gps_ping": "video camera hành trình cho thấy không có khách trên xe sau khi hủy",
+     "communication_log": "ảnh tin nhắn/nhật ký cuộc gọi khách báo đổi kế hoạch",
+     "trip_offer": "ảnh chụp màn hình lời mời chuyến kế tiếp theo cùng hướng di chuyển"
     }
    },
    {
-    "id": "ACCOUNT_SHARING.2",
-    "label": "Xác thực khuôn mặt lỗi do ánh sáng, góc chụp, khẩu trang hoặc chất lượng camera",
+    "id": "OFF_PLATFORM_TRIP.2",
+    "label": "Khách hủy nhầm chuyến rồi đặt lại chuyến mới trên nền tảng",
     "tables": [
-     "account_security_log"
+     "trip_event",
+     "trip_offer",
+     "communication_log"
     ],
     "evidence": {
-     "account_security_log": "ảnh chân dung chụp lại trong điều kiện đủ sáng kèm CCCD để đối chiếu"
+     "trip_event": "ảnh chụp màn hình mã chuyến cũ bị hủy và chuyến mới đã đặt lại",
+     "trip_offer": "ảnh chụp màn hình lời mời chuyến mới được phân bổ ngay sau đó",
+     "communication_log": "ảnh tin nhắn khách báo bấm nhầm hủy và đặt lại"
     }
    },
    {
-    "id": "ACCOUNT_SHARING.3",
-    "label": "Tài khoản thuộc mô hình đội xe hoặc chia ca đã được nền tảng phê duyệt",
+    "id": "OFF_PLATFORM_TRIP.3",
+    "label": "Khách là người quen hoặc đi nhờ trùng tuyến sau khi hủy chuyến trên ứng dụng",
     "tables": [
-     "vehicle_registry",
-     "driver_status_log",
-     "policy_config"
+     "account_link",
+     "communication_log",
+     "trip_event",
+     "support_case"
     ],
     "evidence": {
-     "vehicle_registry": "hợp đồng đội xe/biên bản phân ca đã được nền tảng phê duyệt",
-     "driver_status_log": "lịch chia ca có xác nhận của đơn vị quản lý"
+     "account_link": "giấy tờ hoặc lịch sử liên hệ chứng minh quan hệ quen biết",
+     "communication_log": "ảnh tin nhắn trao đổi việc đi nhờ không thu cước",
+     "trip_event": "ảnh chụp màn hình chuyến đã hủy trên ứng dụng",
+     "support_case": "xác nhận của khách về việc không phát sinh giao dịch chở ngoài"
     }
    },
    {
-    "id": "ACCOUNT_SHARING.4",
-    "label": "Ảnh hồ sơ cũ khiến nhận dạng sai sau khi ngoại hình thay đổi",
+    "id": "OFF_PLATFORM_TRIP.4",
+    "label": "Ứng dụng lỗi hoặc mất kết nối khiến chuyến bị hủy hệ thống dù tài xế vẫn hỗ trợ khách",
     "tables": [
-     "account_security_log",
-     "vehicle_registry"
+     "app_event_log",
+     "trip_event",
+     "support_case"
     ],
     "evidence": {
-     "account_security_log": "ảnh chân dung mới kèm CCCD để cập nhật hồ sơ",
-     "vehicle_registry": "ảnh giấy tờ xe đứng tên tài xế"
+     "app_event_log": "ảnh chụp màn hình lỗi ứng dụng hoặc mất kết nối lúc chuyến bị hủy",
+     "trip_event": "ảnh chụp màn hình trạng thái chuyến bị hủy bất thường",
+     "support_case": "phiếu báo lỗi đã gửi tổng đài về sự cố hủy chuyến"
     }
    }
   ]
  },
- "ROUTE_DEVIATION": {
+ "OFFLINE_PASSENGER_PICKUP": {
   "no": 7,
-  "name": "Chạy sai lộ trình hoặc cố tình đi vòng",
+  "name": "Tắt ứng dụng đón khách ngoài luồng",
+  "description": "Tắt ứng dụng (trạng thái Offline) nhưng vẫn sử dụng xe đón và chở khách ngoài luồng để né ghi nhận doanh thu và chiết khấu.",
   "reasons": [
    {
-    "id": "ROUTE_DEVIATION.1",
-    "label": "Đường cấm, ngập, tắc hoặc xảy ra tai nạn",
+    "id": "OFFLINE_PASSENGER_PICKUP.1",
+    "label": "Chở người thân, bạn bè hoặc đồng nghiệp trong thời gian hết ca hoặc nghỉ offline",
     "tables": [
-     "map_context"
+     "driver_status_log",
+     "vehicle_telemetry",
+     "vehicle_door_sensor",
+     "cabin_occupancy_sensor"
     ],
     "evidence": {
-     "map_context": "ảnh/video hiện trường đường cấm, ngập, tắc hoặc tai nạn (camera hành trình)"
+     "driver_status_log": "ảnh chụp màn hình lịch sử kết thúc ca trước thời điểm di chuyển",
+     "vehicle_telemetry": "video camera hành trình hoặc xác nhận lộ trình di chuyển cá nhân",
+     "vehicle_door_sensor": "xác nhận của người thân/bạn bè đi cùng xe",
+     "cabin_occupancy_sensor": "xác nhận không thu cước của người ngồi trong khoang xe"
     }
    },
    {
-    "id": "ROUTE_DEVIATION.2",
-    "label": "Khách yêu cầu đi tuyến đường khác",
+    "id": "OFFLINE_PASSENGER_PICKUP.2",
+    "label": "Dừng xe mở cửa để kiểm tra phương tiện, lấy đồ cá nhân hoặc vệ sinh khoang xe khi offline",
     "tables": [
-     "communication_log",
+     "driver_status_log",
+     "vehicle_door_sensor",
+     "cabin_occupancy_sensor",
+     "vehicle_telemetry"
+    ],
+    "evidence": {
+     "driver_status_log": "ảnh chụp màn hình trạng thái offline trong khung giờ nghỉ",
+     "vehicle_door_sensor": "video camera hành trình tại điểm dừng mở cửa lấy đồ/vệ sinh",
+     "cabin_occupancy_sensor": "hóa đơn rửa xe hoặc ảnh khoang xe trống không có khách",
+     "vehicle_telemetry": "ảnh/biên lai tại địa điểm dừng nghỉ hoặc rửa xe"
+    }
+   },
+   {
+    "id": "OFFLINE_PASSENGER_PICKUP.3",
+    "label": "Cảm biến cửa hoặc cảm biến khoang khách báo nhầm do lỗi kỹ thuật hoặc đặt hành lý trên ghế",
+    "tables": [
+     "vehicle_door_sensor",
+     "cabin_occupancy_sensor",
+     "depot_repair_order"
+    ],
+    "evidence": {
+     "vehicle_door_sensor": "biên bản kiểm tra lỗi cảm biến cửa từ xưởng/trạm kỹ thuật",
+     "cabin_occupancy_sensor": "ảnh hành lý đặt trên ghế hoặc phiếu kiểm tra cảm biến khoang xe",
+     "depot_repair_order": "phiếu tiếp nhận kiểm tra/sửa chữa hệ thống cảm biến xe"
+    }
+   },
+   {
+    "id": "OFFLINE_PASSENGER_PICKUP.4",
+    "label": "Ứng dụng bị văng hoặc mất kết nối khiến trạng thái hiển thị offline dù đang chạy chuyến hợp lệ",
+    "tables": [
+     "app_event_log",
+     "driver_status_log",
      "trip_event",
-     "support_case"
+     "vehicle_telemetry"
     ],
     "evidence": {
-     "communication_log": "ảnh tin nhắn khách yêu cầu đi tuyến khác",
-     "trip_event": "ảnh chụp màn hình yêu cầu đổi tuyến trên ứng dụng",
-     "support_case": "xác nhận của khách về tuyến đường đã yêu cầu"
-    }
-   },
-   {
-    "id": "ROUTE_DEVIATION.3",
-    "label": "Khách yêu cầu ghé điểm phụ nhưng không cập nhật chuyến trên ứng dụng",
-    "tables": [
-     "communication_log",
-     "trip_event",
-     "driver_gps_ping",
-     "trip_route"
-    ],
-    "evidence": {
-     "communication_log": "ảnh tin nhắn khách nhờ ghé điểm phụ",
-     "trip_event": "biên lai/hóa đơn tại điểm phụ có ghi giờ",
-     "driver_gps_ping": "ảnh tại điểm phụ có địa chỉ nhận diện được",
-     "trip_route": "ảnh chụp màn hình lộ trình chuyến"
-    }
-   },
-   {
-    "id": "ROUTE_DEVIATION.4",
-    "label": "Bản đồ sai, thiếu đường hoặc chưa cập nhật quy định giao thông",
-    "tables": [
-     "map_context",
-     "trip_route",
-     "app_event_log"
-    ],
-    "evidence": {
-     "map_context": "ảnh biển báo/tuyến đường thực tế khác bản đồ",
-     "trip_route": "ảnh chụp màn hình bản đồ ứng dụng chỉ đường sai",
-     "app_event_log": "phiếu báo lỗi bản đồ đã gửi nền tảng"
-    }
-   },
-   {
-    "id": "ROUTE_DEVIATION.5",
-    "label": "Phân luồng, thi công hoặc có chốt chặn tạm thời",
-    "tables": [
-     "map_context"
-    ],
-    "evidence": {
-     "map_context": "ảnh/video biển phân luồng, rào thi công hoặc chốt chặn; thông báo phân luồng của cơ quan chức năng"
+     "app_event_log": "ảnh chụp màn hình thông báo lỗi/văng ứng dụng trong chuyến",
+     "driver_status_log": "ảnh chụp màn hình lịch sử trạng thái bị chuyển offline bất thường",
+     "trip_event": "ảnh chụp màn hình chuyến hợp lệ đang thực hiện cùng thời điểm",
+     "vehicle_telemetry": "biên lai hoặc xác nhận của khách trên chuyến hợp lệ"
     }
    }
   ]
  },
- "CUSTOMER_MISCONDUCT": {
+ "FARE_OVERCHARGING": {
   "no": 8,
-  "name": "Thái độ hoặc hành vi không phù hợp với khách",
+  "name": "Thu cước vượt quy định hoặc tự ý thu thêm phụ phí",
+  "description": "Thu tiền mặt cao hơn giá hiển thị trên ứng dụng hoặc tự ý thu thêm phụ phí ngoài quy định.",
   "reasons": [
    {
-    "id": "CUSTOMER_MISCONDUCT.1",
-    "label": "Hai bên hiểu nhầm trong giao tiếp",
+    "id": "FARE_OVERCHARGING.1",
+    "label": "Phụ phí cầu đường, bến bãi hoặc phí chờ phát sinh thực tế đã được khách đồng ý",
     "tables": [
+     "trip_fare",
+     "communication_log",
+     "payment_transaction",
+     "support_case"
+    ],
+    "evidence": {
+     "trip_fare": "ảnh chụp màn hình chi tiết cước và mục phụ phí của chuyến",
+     "communication_log": "ảnh tin nhắn/ghi âm khách đồng ý thanh toán phí cầu đường, bến bãi",
+     "payment_transaction": "biên lai thu phí cầu đường, vé gửi xe/sân bay có ghi giờ khớp chuyến",
+     "support_case": "xác nhận của khách về khoản phụ phí phát sinh"
+    }
+   },
+   {
+    "id": "FARE_OVERCHARGING.2",
+    "label": "Khách yêu cầu thêm điểm dừng hoặc kéo dài lộ trình ngoài ứng dụng nên thỏa thuận bù cước",
+    "tables": [
+     "trip_fare",
+     "trip_route",
      "communication_log",
      "support_case"
     ],
     "evidence": {
-     "communication_log": "ảnh toàn bộ tin nhắn trao đổi với khách",
-     "support_case": "ghi âm/video cuộc trao đổi"
+     "trip_fare": "ảnh chụp màn hình cước dự kiến ban đầu so với phần quãng đường phát sinh",
+     "trip_route": "ảnh chụp màn hình lộ trình thực tế có điểm dừng bổ sung",
+     "communication_log": "ảnh tin nhắn khách yêu cầu ghé thêm điểm và thỏa thuận cước",
+     "support_case": "xác nhận của khách về thỏa thuận phần cước bổ sung"
     }
    },
    {
-    "id": "CUSTOMER_MISCONDUCT.2",
-    "label": "Sự việc là xung đột hai chiều, khách cũng có hành vi đe dọa hoặc xúc phạm",
+    "id": "FARE_OVERCHARGING.3",
+    "label": "Nhầm lẫn khi thối tiền mặt hoặc khách chủ động boa thêm tiền",
     "tables": [
+     "payment_transaction",
+     "trip_fare",
      "support_case"
     ],
     "evidence": {
-     "support_case": "video camera hành trình/ghi âm thể hiện hành vi của khách"
+     "payment_transaction": "biên lai chuyển khoản hoàn trả phần tiền dư cho khách (nếu thối nhầm)",
+     "trip_fare": "ảnh chụp màn hình số tiền cước hiển thị trên ứng dụng",
+     "support_case": "xác nhận của khách về việc boa thêm hoặc đã nhận lại tiền dư"
     }
    },
    {
-    "id": "CUSTOMER_MISCONDUCT.3",
-    "label": "Có ghi âm, video hoặc dashcam cung cấp ngữ cảnh khác",
+    "id": "FARE_OVERCHARGING.4",
+    "label": "Ứng dụng hiển thị lệch cước giữa màn hình tài xế và khách hàng do lỗi đồng bộ",
     "tables": [
-     "trip_media",
-     "support_case"
+     "app_event_log",
+     "trip_fare",
+     "payment_transaction"
     ],
     "evidence": {
-     "trip_media": "tệp ghi âm, video hoặc dashcam gốc (không chỉnh sửa) của chuyến",
-     "support_case": "báo cáo sự việc gửi tổng đài kèm tệp gốc"
+     "app_event_log": "ảnh chụp màn hình lỗi đồng bộ hoặc phiếu báo lỗi cước gửi tổng đài",
+     "trip_fare": "ảnh chụp màn hình số tiền hiển thị cần thu trên ứng dụng tài xế",
+     "payment_transaction": "ảnh biên lai/lịch sử giao dịch của chuyến"
     }
    }
   ]
  },
- "SAFETY_VIOLATION": {
+ "INCENTIVE_FARMING": {
   "no": 9,
-  "name": "Vi phạm an toàn giao thông hoặc an toàn chuyến đi",
+  "name": "Chia nhỏ chuyến hoặc chạy chuỗi cuốc bất thường để cày thưởng",
+  "description": "Chia nhỏ một hành trình thành nhiều cuốc ngắn hoặc chạy chuỗi cuốc bất thường sát giờ chốt mốc thưởng để trục lợi chương trình thưởng.",
   "reasons": [
    {
-    "id": "SAFETY_VIOLATION.1",
-    "label": "Tốc độ được tính sai do GPS nhảy hoặc ping thưa",
+    "id": "INCENTIVE_FARMING.1",
+    "label": "Khách chủ động đặt nhiều chuyến ngắn liên tiếp phục vụ nhu cầu công việc hoặc di chuyển thực tế",
     "tables": [
-     "driver_gps_ping",
-     "device_info"
-    ],
-    "evidence": {
-     "driver_gps_ping": "video camera hành trình có hiển thị tốc độ",
-     "device_info": "ảnh thông tin model điện thoại dùng định vị"
-    }
-   },
-   {
-    "id": "SAFETY_VIOLATION.2",
-    "label": "Giới hạn tốc độ đã thay đổi nhưng bản đồ chưa cập nhật",
-    "tables": [
-     "map_context"
-    ],
-    "evidence": {
-     "map_context": "ảnh biển giới hạn tốc độ mới trên tuyến hoặc văn bản điều chỉnh tốc độ"
-    }
-   },
-   {
-    "id": "SAFETY_VIOLATION.3",
-    "label": "Khách khai báo sai số người hoặc phát sinh thêm hành khách tại điểm đón",
-    "tables": [
+     "driver_incentive_progress",
      "trip_event",
-     "communication_log",
-     "support_case"
+     "trip_route",
+     "communication_log"
     ],
     "evidence": {
-     "trip_event": "ảnh chụp màn hình số khách khai báo trên chuyến",
-     "communication_log": "ảnh tin nhắn khách báo thêm người",
-     "support_case": "xác nhận của khách về số người lên xe"
+     "driver_incentive_progress": "ảnh chụp màn hình tiến độ chương trình thưởng trong khung giờ đó",
+     "trip_event": "ảnh chụp màn hình lịch sử các chuyến khách chủ động đặt",
+     "trip_route": "ảnh lộ trình thực tế của từng chuyến ngắn",
+     "communication_log": "ảnh tin nhắn khách trao đổi nhu cầu đặt nhiều chuyến liên tiếp"
     }
    },
    {
-    "id": "SAFETY_VIOLATION.4",
-    "label": "Sự kiện phanh gấp hoặc đánh lái là để tránh va chạm",
+    "id": "INCENTIVE_FARMING.2",
+    "label": "Đặc thù khu vực hoạt động (khu công nghiệp, bến xe, khu đô thị) phát sinh nhiều chuyến ngắn liên tiếp",
     "tables": [
+     "driver_incentive_progress",
+     "trip_route",
      "map_context",
-     "trip_media"
+     "trip_offer"
     ],
     "evidence": {
-     "map_context": "ảnh hiện trường chướng ngại vật/tình huống giao thông",
-     "trip_media": "video camera hành trình lúc phanh gấp/đánh lái"
+     "driver_incentive_progress": "ảnh chụp màn hình thống kê chuyến và mốc thưởng trong ca",
+     "trip_route": "ảnh chụp màn hình các chuyến ngắn tại khu vực hoạt động",
+     "map_context": "ảnh khu vực đón/trả đông khách đi chặng ngắn (cổng KCN, bến xe, chung cư)",
+     "trip_offer": "ảnh chụp màn hình các lời mời chuyến được hệ thống phân bổ ngẫu nhiên"
     }
    },
    {
-    "id": "SAFETY_VIOLATION.5",
-    "label": "Hồ sơ kiểm định hoặc bảo hiểm đã gia hạn nhưng hệ thống chưa đồng bộ",
+    "id": "INCENTIVE_FARMING.3",
+    "label": "Tài xế tăng tần suất nhận chuyến hợp lệ vào khung giờ cao điểm sát giờ chốt mốc thưởng",
     "tables": [
-     "vehicle_registry",
-     "app_event_log"
+     "driver_incentive_progress",
+     "trip_offer",
+     "trip_event",
+     "payment_transaction"
     ],
     "evidence": {
-     "vehicle_registry": "ảnh giấy chứng nhận kiểm định/bảo hiểm còn hiệu lực",
-     "app_event_log": "ảnh chụp màn hình đã tải giấy tờ lên ứng dụng"
+     "driver_incentive_progress": "ảnh chụp màn hình điều kiện và mốc thời gian chương trình thưởng",
+     "trip_offer": "ảnh chụp màn hình danh sách chuyến hệ thống điều phối trong giờ cao điểm",
+     "trip_event": "ảnh chụp màn hình các chuyến hoàn thành với nhiều khách hàng khác nhau",
+     "payment_transaction": "biên lai thanh toán hợp lệ từ các khách hàng khác nhau"
     }
    }
   ]
@@ -688,78 +713,71 @@
    }
   ]
  },
- "OFFLINE_MOVEMENT": {
+ "UNAUTHORIZED_DESTINATION_CHANGE": {
   "no": 11,
-  "name": "Di chuyển khi tài khoản ở trạng thái offline",
+  "name": "Tự ý thay đổi điểm đến hoặc trả khách sai điểm không có xác nhận",
+  "description": "Tự ý thay đổi điểm đến, thêm điểm dừng hoặc trả khách sai điểm dự kiến mà không có xác nhận từ khách hàng để đội cước hoặc trục lợi phụ phí.",
   "reasons": [
    {
-    "id": "OFFLINE_MOVEMENT.1",
-    "label": "Hết ca và đang về nhà, đi ăn hoặc nghỉ",
+    "id": "UNAUTHORIZED_DESTINATION_CHANGE.1",
+    "label": "Khách yêu cầu đổi điểm đến hoặc thêm điểm dừng trực tiếp trên xe nhưng không bấm xác nhận trên ứng dụng",
     "tables": [
-     "driver_status_log",
-     "driver_gps_ping",
-     "map_context"
-    ],
-    "evidence": {
-     "driver_status_log": "ảnh chụp màn hình đã kết thúc ca",
-     "driver_gps_ping": "ảnh tại nơi nghỉ/nhà có địa chỉ nhận diện",
-     "map_context": "hóa đơn quán ăn/nơi nghỉ có ghi giờ"
-    }
-   },
-   {
-    "id": "OFFLINE_MOVEMENT.2",
-    "label": "Xe đi sạc pin hoặc đổ nhiên liệu",
-    "tables": [
-     "driver_gps_ping",
-     "map_context",
-     "driver_status_log"
-    ],
-    "evidence": {
-     "driver_gps_ping": "ảnh xe tại trạm sạc/cây xăng",
-     "map_context": "biên lai sạc pin hoặc hóa đơn nhiên liệu có ghi giờ và địa điểm",
-     "driver_status_log": "ảnh chụp màn hình trạng thái offline trong lúc sạc/đổ xăng"
-    }
-   },
-   {
-    "id": "OFFLINE_MOVEMENT.3",
-    "label": "Ứng dụng crash hoặc mất phiên khiến tài khoản bị chuyển offline",
-    "tables": [
-     "app_event_log",
-     "account_security_log",
-     "driver_status_log"
-    ],
-    "evidence": {
-     "app_event_log": "ảnh chụp màn hình thông báo lỗi/văng ứng dụng",
-     "account_security_log": "ảnh chụp màn hình ứng dụng yêu cầu đăng nhập lại",
-     "driver_status_log": "phiếu hỗ trợ đã gửi về lỗi mất phiên"
-    }
-   },
-   {
-    "id": "OFFLINE_MOVEMENT.4",
-    "label": "Xe đi sửa, bảo dưỡng hoặc kiểm định",
-    "tables": [
-     "depot_repair_order",
-     "vehicle_registry",
-     "driver_gps_ping"
-    ],
-    "evidence": {
-     "depot_repair_order": "phiếu tiếp nhận xe của xưởng/trung tâm kiểm định có giờ vào",
-     "vehicle_registry": "ảnh giấy tờ xe đi sửa",
-     "driver_gps_ping": "ảnh xe tại xưởng"
-    }
-   },
-   {
-    "id": "OFFLINE_MOVEMENT.5",
-    "label": "Người khác di chuyển phương tiện khi tài xế không làm việc",
-    "tables": [
-     "vehicle_registry",
-     "driver_status_log",
+     "trip_event",
+     "trip_route",
+     "communication_log",
      "support_case"
     ],
     "evidence": {
-     "vehicle_registry": "giấy tờ/hợp đồng cho người khác mượn xe",
-     "driver_status_log": "ảnh chụp màn hình tài xế không làm việc lúc đó",
-     "support_case": "xác nhận của người đã sử dụng xe"
+     "trip_event": "ảnh chụp màn hình thao tác cập nhật điểm đến trên ứng dụng",
+     "trip_route": "ảnh chụp màn hình lộ trình từ điểm cũ tới điểm mới khách yêu cầu",
+     "communication_log": "ảnh tin nhắn/ghi âm khách đề nghị đổi điểm đến",
+     "support_case": "xác nhận của khách về việc yêu cầu đổi điểm đến"
+    }
+   },
+   {
+    "id": "UNAUTHORIZED_DESTINATION_CHANGE.2",
+    "label": "Điểm trả ban đầu bị cấm dừng, ngập lụt hoặc rào chắn nên phải trả khách tại vị trí an toàn gần nhất",
+    "tables": [
+     "map_context",
+     "driver_gps_ping",
+     "trip_event",
+     "communication_log"
+    ],
+    "evidence": {
+     "map_context": "ảnh/video hiện trường cấm dừng, ngập hoặc rào chắn tại điểm trả dự kiến",
+     "driver_gps_ping": "ảnh vị trí trả khách thực tế gần điểm dự kiến",
+     "trip_event": "ảnh chụp màn hình điểm trả ghi nhận trên ứng dụng",
+     "communication_log": "ảnh tin nhắn trao đổi với khách về vị trí xuống xe an toàn"
+    }
+   },
+   {
+    "id": "UNAUTHORIZED_DESTINATION_CHANGE.3",
+    "label": "Khách ghim nhầm tọa độ điểm đến trên bản đồ và chỉ dẫn tài xế đi tới địa chỉ thực tế",
+    "tables": [
+     "trip_route",
+     "driver_gps_ping",
+     "communication_log",
+     "support_case"
+    ],
+    "evidence": {
+     "trip_route": "ảnh chụp màn hình điểm ghim sai trên bản đồ so với địa chỉ thực tế",
+     "driver_gps_ping": "ảnh tại địa chỉ thực tế khách xuống xe có biển số nhà",
+     "communication_log": "ảnh tin nhắn khách báo ghim nhầm địa chỉ",
+     "support_case": "xác nhận của khách về việc ghim nhầm điểm đến"
+    }
+   },
+   {
+    "id": "UNAUTHORIZED_DESTINATION_CHANGE.4",
+    "label": "Lỗi đồng bộ sự kiện xác nhận đổi điểm trên ứng dụng",
+    "tables": [
+     "app_event_log",
+     "trip_event",
+     "trip_route"
+    ],
+    "evidence": {
+     "app_event_log": "ảnh chụp màn hình lỗi đồng bộ hoặc mất mạng lúc cập nhật điểm đến",
+     "trip_event": "ảnh chụp màn hình lịch sử thay đổi điểm đến của chuyến",
+     "trip_route": "ảnh chụp màn hình lộ trình chuyến sau khi cập nhật"
     }
    }
   ]
@@ -784,12 +802,10 @@
     "id": "ACCEPT_THEN_CANCEL.2",
     "label": "Thiết bị hết pin, khởi động lại hoặc mất kết nối sau khi nhận chuyến",
     "tables": [
-     "device_info",
-     "account_security_log"
+     "device_info"
     ],
     "evidence": {
-     "device_info": "ảnh màn hình báo pin yếu hoặc điện thoại khởi động lại",
-     "account_security_log": "ảnh chụp màn hình đăng nhập lại sau sự cố"
+     "device_info": "ảnh màn hình báo pin yếu hoặc điện thoại khởi động lại"
     }
    },
    {
@@ -820,86 +836,71 @@
    }
   ]
  },
- "IDLE_ONLINE": {
+ "DELAYED_TRIP_END": {
   "no": 13,
-  "name": "Treo ứng dụng để giữ giờ online, thứ hạng hoặc điều kiện thưởng",
+  "name": "Cố tình không kết thúc chuyến sau khi khách đã xuống xe",
+  "description": "Khách đã xuống xe nhưng tài xế không bấm kết thúc chuyến, cố tình di chuyển tiếp để tính thêm cước.",
   "reasons": [
    {
-    "id": "IDLE_ONLINE.1",
-    "label": "Nghỉ ngắn để ăn, vệ sinh hoặc xử lý việc cá nhân",
-    "tables": [
-     "driver_status_log",
-     "driver_gps_ping"
-    ],
-    "evidence": {
-     "driver_status_log": "ảnh chụp màn hình trạng thái tạm nghỉ",
-     "driver_gps_ping": "hóa đơn quán ăn/nơi nghỉ có ghi giờ"
-    }
-   },
-   {
-    "id": "IDLE_ONLINE.2",
-    "label": "Đang sạc pin hoặc đổ nhiên liệu cho xe",
-    "tables": [
-     "driver_gps_ping",
-     "map_context",
-     "driver_status_log"
-    ],
-    "evidence": {
-     "driver_gps_ping": "ảnh xe tại trạm sạc/cây xăng",
-     "map_context": "biên lai sạc pin hoặc hóa đơn nhiên liệu có ghi giờ và địa điểm",
-     "driver_status_log": "ảnh chụp màn hình trạng thái trong lúc sạc"
-    }
-   },
-   {
-    "id": "IDLE_ONLINE.3",
-    "label": "Khu vực ít nhu cầu nên không nhận được offer",
-    "tables": [
-     "trip_offer"
-    ],
-    "evidence": {
-     "trip_offer": "ảnh chụp màn hình không có lời mời chuyến trong khoảng thời gian đó"
-    }
-   },
-   {
-    "id": "IDLE_ONLINE.4",
-    "label": "Đang ở hàng đợi hợp lệ tại sân bay, bến xe hoặc điểm đón tập trung",
-    "tables": [
-     "driver_status_log",
-     "map_context",
-     "trip_offer"
-    ],
-    "evidence": {
-     "driver_status_log": "ảnh chụp màn hình vị trí trong hàng đợi",
-     "map_context": "ảnh xe tại khu vực xếp hàng sân bay/bến xe",
-     "trip_offer": "vé/phiếu vào bãi chờ có ghi giờ"
-    }
-   },
-   {
-    "id": "IDLE_ONLINE.5",
-    "label": "Đang chờ khách hoặc chờ đơn đã nhận",
-    "tables": [
-     "trip_event",
-     "delivery_order",
-     "driver_gps_ping"
-    ],
-    "evidence": {
-     "trip_event": "ảnh chụp màn hình chuyến/đơn đang chờ",
-     "delivery_order": "ảnh chụp màn hình đơn đang chờ quán chuẩn bị",
-     "driver_gps_ping": "ảnh tại điểm đón/quán có ghi giờ"
-    }
-   },
-   {
-    "id": "IDLE_ONLINE.6",
-    "label": "Quên tắt trạng thái online",
+    "id": "DELAYED_TRIP_END.1",
+    "label": "Ứng dụng bị treo, mất mạng hoặc lỗi đồng bộ nên không bấm kết thúc chuyến ngay tại điểm trả",
     "tables": [
      "app_event_log",
-     "driver_status_log",
-     "trip_offer"
+     "trip_event",
+     "driver_gps_ping"
     ],
     "evidence": {
-     "app_event_log": "ảnh chụp màn hình ứng dụng vẫn ở trạng thái online",
-     "driver_status_log": "ảnh chụp màn hình lịch sử trạng thái",
-     "trip_offer": "ảnh chụp màn hình lời mời chuyến bị bỏ lỡ"
+     "app_event_log": "ảnh chụp màn hình ứng dụng báo mất mạng hoặc treo lúc bấm hoàn thành",
+     "trip_event": "ảnh chụp màn hình thời điểm bấm kết thúc chuyến và phiếu báo lỗi tổng đài",
+     "driver_gps_ping": "video camera hành trình ghi nhận thời điểm khách xuống xe"
+    }
+   },
+   {
+    "id": "DELAYED_TRIP_END.2",
+    "label": "Tài xế quên bấm hoàn thành do vội di chuyển khỏi khu vực cấm dừng hoặc đường đông",
+    "tables": [
+     "trip_event",
+     "driver_gps_ping",
+     "trip_route",
+     "map_context"
+    ],
+    "evidence": {
+     "trip_event": "ảnh chụp màn hình yêu cầu điều chỉnh lại cước đã gửi tổng đài",
+     "driver_gps_ping": "video camera hành trình tại điểm trả khách cấm dừng",
+     "trip_route": "ảnh chụp màn hình đoạn quãng đường dư sau điểm trả",
+     "map_context": "ảnh biển cấm dừng/đỗ tại điểm trả khách"
+    }
+   },
+   {
+    "id": "DELAYED_TRIP_END.3",
+    "label": "Khách yêu cầu đi thêm một đoạn sau điểm trả dự kiến mới xuống xe",
+    "tables": [
+     "communication_log",
+     "driver_gps_ping",
+     "trip_route",
+     "support_case"
+    ],
+    "evidence": {
+     "communication_log": "ảnh tin nhắn/ghi âm khách nhờ chở thêm đoạn cuối",
+     "driver_gps_ping": "ảnh hoặc video tại vị trí khách thực tế xuống xe",
+     "trip_route": "ảnh chụp màn hình lộ trình từ điểm trả dự kiến đến điểm xuống thực tế",
+     "support_case": "xác nhận của khách về việc yêu cầu đi thêm đoạn cuối"
+    }
+   },
+   {
+    "id": "DELAYED_TRIP_END.4",
+    "label": "Khách để quên đồ nên tài xế di chuyển quay lại hỗ trợ trước khi kết thúc chuyến",
+    "tables": [
+     "communication_log",
+     "driver_gps_ping",
+     "trip_event",
+     "support_case"
+    ],
+    "evidence": {
+     "communication_log": "ảnh tin nhắn/cuộc gọi khách báo quên đồ và hẹn trả lại",
+     "driver_gps_ping": "ảnh/video lộ trình quay lại giao trả đồ cho khách",
+     "trip_event": "ảnh chụp màn hình thời điểm kết thúc chuyến sau khi trả đồ",
+     "support_case": "xác nhận của khách về việc nhận lại đồ bỏ quên"
     }
    }
   ]
@@ -1024,165 +1025,193 @@
    }
   ]
  },
- "UNREGISTERED_VEHICLE": {
+ "COD_FRAUD": {
   "no": 16,
-  "name": "Sử dụng xe khác với xe đã đăng ký hoặc được phê duyệt",
+  "name": "Gian lận tiền thu hộ COD",
+  "description": "Thu tiền COD của khách nhưng báo hủy, không nộp lại cho nền tảng hoặc thu sai số tiền thu hộ.",
   "reasons": [
    {
-    "id": "UNREGISTERED_VEHICLE.1",
-    "label": "Xe chính đang sửa hoặc bảo dưỡng",
+    "id": "COD_FRAUD.1",
+    "label": "Khách chuyển khoản trực tiếp cho người gửi hoặc đã thanh toán trước nên không giao tiền mặt COD",
     "tables": [
-     "depot_repair_order",
-     "vehicle_registry"
+     "cod_settlement",
+     "delivery_order",
+     "communication_log",
+     "payment_transaction"
     ],
     "evidence": {
-     "depot_repair_order": "phiếu tiếp nhận xe chính của xưởng có giờ vào/ra",
-     "vehicle_registry": "giấy tờ xe thay thế"
+     "cod_settlement": "ảnh chụp màn hình công nợ COD của đơn trên ứng dụng",
+     "delivery_order": "ảnh thông tin đơn hàng và xác nhận của người gửi",
+     "communication_log": "ảnh tin nhắn người gửi/người nhận xác nhận đã chuyển khoản trực tiếp",
+     "payment_transaction": "ảnh biên lai chuyển khoản trực tiếp giữa người nhận và người gửi"
     }
    },
    {
-    "id": "UNREGISTERED_VEHICLE.2",
-    "label": "Tài xế đã gửi yêu cầu đổi xe nhưng hệ thống chưa hoàn tất cập nhật",
+    "id": "COD_FRAUD.2",
+    "label": "Đơn bị khách từ chối nhận hoặc hủy tại điểm giao nên không phát sinh thu tiền COD",
     "tables": [
-     "vehicle_registry"
+     "cod_settlement",
+     "delivery_order",
+     "support_case",
+     "communication_log"
     ],
     "evidence": {
-     "vehicle_registry": "ảnh chụp màn hình yêu cầu đổi xe đã gửi và giấy tờ xe mới"
+     "cod_settlement": "ảnh chụp màn hình trạng thái đối soát COD của đơn bị hủy",
+     "delivery_order": "ảnh biên bản hoàn hàng có chữ ký người gửi",
+     "support_case": "phiếu hỗ trợ xác nhận đơn bị từ chối nhận và đã trả hàng",
+     "communication_log": "nhật ký cuộc gọi/tin nhắn khách từ chối nhận hàng"
     }
    },
    {
-    "id": "UNREGISTERED_VEHICLE.3",
-    "label": "Xe thay thế đã được phê duyệt tạm thời",
+    "id": "COD_FRAUD.3",
+    "label": "Đã nộp tiền COD qua kênh thu hộ hoặc ngân hàng nhưng hệ thống chưa kịp đối soát",
     "tables": [
-     "vehicle_registry"
+     "cod_settlement",
+     "payment_transaction",
+     "app_event_log"
     ],
     "evidence": {
-     "vehicle_registry": "văn bản phê duyệt tạm thời còn hiệu lực cho xe thay thế"
-    }
-   }
-  ]
- },
- "FALSE_FEE_CLAIM": {
-  "no": 17,
-  "name": "Yêu cầu phí hoặc bồi thường có dấu hiệu không chính xác hoặc trùng lặp",
-  "reasons": [
-   {
-    "id": "FALSE_FEE_CLAIM.1",
-    "label": "Xe thực sự bị bẩn hoặc hư hỏng trong chuyến",
-    "tables": [
-     "trip_media",
-     "support_case"
-    ],
-    "evidence": {
-     "trip_media": "ảnh xe bị bẩn/hư hỏng chụp ngay sau chuyến (có giờ chụp)",
-     "support_case": "xác nhận của khách hoặc phiếu hỗ trợ về sự việc"
+     "cod_settlement": "ảnh chụp màn hình trạng thái chờ đối soát COD trên ứng dụng",
+     "payment_transaction": "biên lai nộp tiền/chuyển khoản COD có mã giao dịch và thời gian",
+     "app_event_log": "ảnh chụp màn hình lỗi đồng bộ nộp tiền trên ứng dụng"
     }
    },
    {
-    "id": "FALSE_FEE_CLAIM.2",
-    "label": "Tài xế đã vệ sinh hoặc sửa chữa tại cơ sở ngoài hệ thống",
+    "id": "COD_FRAUD.4",
+    "label": "Sai lệch số tiền COD hiển thị trên ứng dụng so với hóa đơn của người gửi",
     "tables": [
-     "vehicle_registry",
+     "cod_settlement",
+     "delivery_order",
      "support_case",
      "trip_media"
     ],
     "evidence": {
-     "vehicle_registry": "hóa đơn vệ sinh/sửa chữa của cơ sở ngoài hệ thống",
-     "support_case": "phiếu yêu cầu phí đã gửi kèm hóa đơn",
-     "trip_media": "ảnh xe trước và sau khi vệ sinh/sửa chữa"
-    }
-   },
-   {
-    "id": "FALSE_FEE_CLAIM.3",
-    "label": "Khách chưa trả hoặc trả thiếu tiền mặt",
-    "tables": [
-     "payment_transaction",
-     "trip_fare",
-     "support_case"
-    ],
-    "evidence": {
-     "payment_transaction": "ảnh chụp màn hình số tiền khách đã trả",
-     "trip_fare": "ảnh chụp màn hình cước chuyến",
-     "support_case": "xác nhận của khách về số tiền còn thiếu"
-    }
-   },
-   {
-    "id": "FALSE_FEE_CLAIM.4",
-    "label": "Cổng thanh toán hoặc ứng dụng ghi nhận sai trạng thái",
-    "tables": [
-     "payment_transaction",
-     "app_event_log"
-    ],
-    "evidence": {
-     "payment_transaction": "sao kê/biên lai giao dịch thất bại hoặc bị trừ sai",
-     "app_event_log": "ảnh chụp màn hình thông báo lỗi thanh toán"
+     "cod_settlement": "ảnh chụp màn hình số tiền COD hệ thống yêu cầu thu",
+     "delivery_order": "ảnh hóa đơn/phiếu giao hàng ghi rõ số tiền COD thực tế",
+     "support_case": "xác nhận của người gửi về số tiền COD đúng cần thu",
+     "trip_media": "ảnh chụp kiện hàng và tem vận đơn có ghi giá trị COD"
     }
    }
   ]
  },
- "OFFER_TIMEOUT": {
-  "no": 18,
-  "name": "Để offer hết thời gian thay vì chủ động từ chối",
+ "DOUBLE_CHARGING": {
+  "no": 17,
+  "name": "Thu trùng tiền mặt trên chuyến đã thanh toán không tiền mặt",
+  "description": "Thu trùng tiền mặt từ khách hàng dù chuyến đi đã được thanh toán qua thẻ, ví điện tử, tài khoản doanh nghiệp hoặc voucher.",
   "reasons": [
    {
-    "id": "OFFER_TIMEOUT.1",
-    "label": "Đang điều khiển phương tiện nên không thể thao tác an toàn",
+    "id": "DOUBLE_CHARGING.1",
+    "label": "Ứng dụng hiển thị nhầm phương thức thanh toán là tiền mặt do lỗi đồng bộ trạng thái thanh toán",
     "tables": [
-     "driver_gps_ping",
-     "trip_offer",
-     "driver_status_log"
-    ],
-    "evidence": {
-     "driver_gps_ping": "video camera hành trình cho thấy xe đang chạy lúc có offer",
-     "trip_offer": "ảnh chụp màn hình các offer hết hạn",
-     "driver_status_log": "ảnh chụp màn hình trạng thái đang di chuyển"
-    }
-   },
-   {
-    "id": "OFFER_TIMEOUT.2",
-    "label": "Thiết bị không nhận được thông báo",
-    "tables": [
-     "trip_offer",
-     "sent",
-     "delivered",
-     "displayed",
-     "device_info",
+     "payment_transaction",
+     "trip_fare",
      "app_event_log"
     ],
     "evidence": {
-     "trip_offer": "ảnh chụp màn hình không có thông báo offer",
-     "device_info": "ảnh chụp màn hình cài đặt thông báo của ứng dụng",
-     "app_event_log": "ảnh chụp màn hình lịch sử thông báo của điện thoại"
+     "payment_transaction": "ảnh chụp màn hình lịch sử thanh toán của chuyến trên ứng dụng tài xế",
+     "trip_fare": "ảnh chụp màn hình tổng kết chuyến hiển thị thu tiền mặt",
+     "app_event_log": "ảnh chụp màn hình lỗi đồng bộ thanh toán hoặc phiếu báo lỗi tổng đài"
     }
    },
    {
-    "id": "OFFER_TIMEOUT.3",
-    "label": "Mạng yếu hoặc mất kết nối",
+    "id": "DOUBLE_CHARGING.2",
+    "label": "Khoản tiền mặt khách đưa là tiền boa hoặc phụ phí cầu đường, bến bãi ngoài cước ứng dụng",
     "tables": [
-     "app_event_log",
-     "driver_status_log",
-     "trip_offer"
+     "payment_transaction",
+     "trip_fare",
+     "communication_log",
+     "support_case"
     ],
     "evidence": {
-     "app_event_log": "ảnh chụp màn hình điện thoại báo mất mạng",
-     "driver_status_log": "xác nhận sự cố sóng của nhà mạng",
-     "trip_offer": "ảnh chụp màn hình offer hết hạn"
+     "payment_transaction": "biên lai cầu đường, vé gửi xe/sân bay khớp thời gian chuyến đi",
+     "trip_fare": "ảnh chụp màn hình chi tiết cước không bao gồm phụ phí cầu đường",
+     "communication_log": "ảnh tin nhắn khách xác nhận gửi thêm tiền boa/phụ phí",
+     "support_case": "xác nhận của khách về khoản tiền mặt đã đưa"
     }
    },
    {
-    "id": "OFFER_TIMEOUT.4",
-    "label": "Tài xế đang xử lý chuyến hoặc nhiệm vụ khác",
+    "id": "DOUBLE_CHARGING.3",
+    "label": "Tài xế thu nhầm tiền mặt do hiểu lầm và đã hoàn trả lại cho khách hoặc báo tổng đài xử lý",
     "tables": [
-     "trip_event",
+     "payment_transaction",
+     "trip_fare",
+     "support_case",
+     "communication_log"
+    ],
+    "evidence": {
+     "payment_transaction": "biên lai chuyển khoản hoàn lại tiền mặt cho khách",
+     "trip_fare": "ảnh chụp màn hình cước chuyến đã thanh toán không tiền mặt",
+     "support_case": "phiếu hỗ trợ tài xế chủ động báo thu nhầm để hoàn tiền",
+     "communication_log": "ảnh tin nhắn trao đổi hoàn tiền với khách"
+    }
+   }
+  ]
+ },
+ "PARCEL_THEFT_TAMPERING": {
+  "no": 18,
+  "name": "Chiếm đoạt, tráo đổi hoặc tự ý mở kiện hàng",
+  "description": "Chiếm đoạt, tráo hàng, tự ý mở kiện hàng hoặc báo mất/hỏng hàng giả trên đơn giao hàng.",
+  "reasons": [
+   {
+    "id": "PARCEL_THEFT_TAMPERING.1",
+    "label": "Kiện hàng đã bị rách, móp hoặc hư hỏng bao bì từ trước khi nhận tại điểm lấy hàng",
+    "tables": [
      "delivery_order",
-     "driver_status_log",
-     "trip_offer"
+     "trip_media",
+     "support_case"
     ],
     "evidence": {
-     "trip_event": "ảnh chụp màn hình chuyến đang thực hiện lúc offer tới",
-     "delivery_order": "ảnh chụp màn hình đơn đang giao",
-     "driver_status_log": "ảnh chụp màn hình trạng thái đang bận",
-     "trip_offer": "ảnh chụp màn hình offer hết hạn"
+     "delivery_order": "ảnh chụp màn hình ghi chú tình trạng hàng lúc nhận đơn",
+     "trip_media": "ảnh chụp tình trạng bao bì kiện hàng ngay tại điểm lấy hàng có ghi giờ",
+     "support_case": "xác nhận của người gửi hoặc phiếu báo tình trạng hàng trước khi giao"
+    }
+   },
+   {
+    "id": "PARCEL_THEFT_TAMPERING.2",
+    "label": "Hàng bị hư hỏng hoặc rơi rớt do sự cố giao thông hoặc thời tiết trên đường và đã báo cáo",
+    "tables": [
+     "delivery_order",
+     "trip_media",
+     "driver_gps_ping",
+     "support_case"
+    ],
+    "evidence": {
+     "delivery_order": "ảnh chụp màn hình trạng thái báo sự cố đơn hàng",
+     "trip_media": "ảnh/video hiện trường sự cố và tình trạng kiện hàng ngay lúc xảy ra",
+     "driver_gps_ping": "video camera hành trình tại vị trí xảy ra sự cố",
+     "support_case": "phiếu hỗ trợ tài xế gửi tổng đài ngay khi phát sinh sự cố"
+    }
+   },
+   {
+    "id": "PARCEL_THEFT_TAMPERING.3",
+    "label": "Quán hoặc người gửi đóng gói thiếu, nhầm sản phẩm trước khi bàn giao cho tài xế",
+    "tables": [
+     "delivery_order",
+     "trip_media",
+     "communication_log",
+     "support_case"
+    ],
+    "evidence": {
+     "delivery_order": "hóa đơn chi tiết đơn hàng của quán/người gửi",
+     "trip_media": "ảnh kiện hàng còn nguyên niêm phong khi bàn giao cho người nhận",
+     "communication_log": "ảnh tin nhắn quán/người gửi thừa nhận đóng thiếu hoặc nhầm hàng",
+     "support_case": "xác nhận của quán/người gửi gửi tổng đài"
+    }
+   },
+   {
+    "id": "PARCEL_THEFT_TAMPERING.4",
+    "label": "Khách yêu cầu mở kiểm tra hàng hoặc đồng kiểm khi nhận hàng",
+    "tables": [
+     "delivery_order",
+     "communication_log",
+     "trip_media",
+     "support_case"
+    ],
+    "evidence": {
+     "delivery_order": "ảnh chụp màn hình ghi chú đồng kiểm trên đơn hàng",
+     "communication_log": "ảnh tin nhắn/cuộc gọi khách yêu cầu mở kiểm tra hàng",
+     "trip_media": "ảnh/video quá trình đồng kiểm có mặt người nhận",
+     "support_case": "xác nhận của người nhận về việc mở đồng kiểm"
     }
    }
   ]
@@ -1229,60 +1258,56 @@
    }
   ]
  },
- "CUSTOMER_DATA_ABUSE": {
+ "UNAUTHORIZED_TRIP_POOLING": {
   "no": 20,
-  "name": "Lạm dụng dữ liệu hoặc thông tin liên hệ của khách hàng",
+  "name": "Ghép khách ngoài luồng hoặc gom đơn trái phép",
+  "description": "Ghép thêm khách ngoài luồng hoặc gom đơn trái phép trên cùng một chuyến để trục lợi cước hoặc phụ phí.",
   "reasons": [
    {
-    "id": "CUSTOMER_DATA_ABUSE.1",
-    "label": "Liên hệ để trả lại tài sản khách bỏ quên",
-    "tables": [
-     "support_case",
-     "communication_log",
-     "trip_event"
-    ],
-    "evidence": {
-     "support_case": "ảnh tài sản khách bỏ quên và biên bản bàn giao",
-     "communication_log": "ảnh tin nhắn trao đổi trả đồ",
-     "trip_event": "ảnh chụp màn hình chuyến liên quan"
-    }
-   },
-   {
-    "id": "CUSTOMER_DATA_ABUSE.2",
-    "label": "Khách chủ động liên hệ lại trước",
+    "id": "UNAUTHORIZED_TRIP_POOLING.1",
+    "label": "Dừng xe giữa chuyến theo yêu cầu của chính khách hàng để đón thêm người đi cùng hoặc ghé việc cá nhân",
     "tables": [
      "communication_log",
+     "driver_gps_ping",
+     "trip_route",
      "support_case"
     ],
     "evidence": {
-     "communication_log": "ảnh tin nhắn/cuộc gọi khách liên hệ trước",
-     "support_case": "xác nhận của khách về việc chủ động liên hệ"
+     "communication_log": "ảnh tin nhắn/ghi âm khách nhờ dừng đón thêm người quen hoặc ghé điểm phụ",
+     "driver_gps_ping": "video camera hành trình tại điểm dừng giữa chuyến",
+     "trip_route": "ảnh chụp màn hình lộ trình có điểm dừng theo yêu cầu khách",
+     "support_case": "xác nhận của khách về việc yêu cầu dừng giữa chuyến"
     }
    },
    {
-    "id": "CUSTOMER_DATA_ABUSE.3",
-    "label": "Chuyến hoặc giao dịch chưa hoàn tất, cần xác nhận điểm đón, điểm trả hoặc thanh toán",
+    "id": "UNAUTHORIZED_TRIP_POOLING.2",
+    "label": "Hệ thống tự động ghép chuyến hoặc ghép đơn hợp lệ theo tính năng của nền tảng",
     "tables": [
+     "trip_offer",
      "trip_event",
      "delivery_order",
-     "communication_log"
+     "policy_config"
     ],
     "evidence": {
-     "trip_event": "ảnh chụp màn hình chuyến chưa hoàn tất",
-     "delivery_order": "ảnh chụp màn hình đơn chưa hoàn tất",
-     "communication_log": "ảnh tin nhắn xác nhận điểm đón/trả hoặc thanh toán"
+     "trip_offer": "ảnh chụp màn hình lời mời ghép chuyến/đơn do hệ thống điều phối",
+     "trip_event": "ảnh chụp màn hình lịch sử các chuyến ghép hợp lệ trên ứng dụng",
+     "delivery_order": "ảnh chụp màn hình các đơn được hệ thống gom tuyến"
     }
    },
    {
-    "id": "CUSTOMER_DATA_ABUSE.4",
-    "label": "Hai bên đã quen biết trước chuyến đi",
+    "id": "UNAUTHORIZED_TRIP_POOLING.3",
+    "label": "Dừng giữa chuyến do tắc đường, sự cố phương tiện hoặc nhu cầu khẩn cấp ngắn chứ không ghép khách",
     "tables": [
-     "account_link",
-     "support_case"
+     "driver_gps_ping",
+     "map_context",
+     "depot_repair_order",
+     "vehicle_door_sensor"
     ],
     "evidence": {
-     "account_link": "giấy tờ/ảnh chứng minh hai bên quen biết từ trước",
-     "support_case": "xác nhận của khách về quan hệ quen biết"
+     "driver_gps_ping": "video camera hành trình cho thấy không đón thêm khách/đơn tại điểm dừng",
+     "map_context": "ảnh hiện trường tắc đường hoặc sự cố giao thông tại điểm dừng",
+     "depot_repair_order": "hóa đơn vá lốp/kiểm tra xe nhanh trên đường (nếu có sự cố xe)",
+     "vehicle_door_sensor": "xác nhận không mở cửa khoang hành khách trong lúc dừng"
     }
    }
   ]

@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "delivery_order.cod_amount > 0 với event_type=\"DELIVERED\" hoặc receiver_confirmation/otp_result=\"VERIFIED\", cod_settlement ghi nhận cod_collected_amount > 0 (hoặc quá hạn due_at) nhưng cod_remitted_amount < cod_expected_amount (remittance_status chưa nộp/thiếu) và payment_transaction không có giao dịch nộp COD tương ứng.",
+    "COD_FRAUD.2: khai khách từ chối nhận/hủy đơn nên không thu COD nhưng delivery_order ghi nhận DELIVERED hoặc support_case từ người gửi/nhận xác nhận khách đã trả tiền mặt COD cho tài xế."
+  ],
+  "supported": [
+    "COD_FRAUD.3: payment_transaction có giao dịch nộp/chuyển khoản COD SETTLED khớp cod_settlement.cod_expected_amount và thời gian, kèm app_event_log lỗi đồng bộ hoặc trạng thái chờ đối soát.",
+    "COD_FRAUD.1/COD_FRAUD.2: communication_log hoặc support_case từ người gửi xác nhận khách chuyển khoản trực tiếp (không thu tiền mặt delivery_order.cod_amount) hoặc đơn đã hủy và hoàn hàng nguyên vẹn."
+  ],
+  "insufficient": [
+    "cod_settlement chưa ghi nhận nộp tiền nhưng chưa quá due_at, hoặc có tranh chấp số tiền delivery_order.cod_amount giữa tài xế và hóa đơn mà thiếu support_case xác nhận từ người gửi và thiếu chứng từ payment_transaction."
+  ]
+}

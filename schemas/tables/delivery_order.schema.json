@@ -201,6 +201,18 @@
       ],
       "default": null,
       "title": "Merchant Complaint Ref"
+    },
+    "cod_amount": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cod Amount"
     }
   },
   "required": [
