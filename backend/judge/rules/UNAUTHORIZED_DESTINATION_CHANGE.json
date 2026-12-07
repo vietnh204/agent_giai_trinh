@@ -1,13 +1,16 @@
 {
   "contradicted": [
-    "trips cho thấy recorded_dropoff_lat/recorded_dropoff_lon lệch xa planned_dropoff_lat/planned_dropoff_lon (và trip_route.deviation_metrics_json tăng quãng đường), trip_event ghi nhận đổi điểm bởi actor=\"DRIVER\" không có xác nhận khách, đồng thời support_case khách khiếu nại không đồng ý đổi điểm hoặc communication_log không có yêu cầu từ khách.",
-    "UNAUTHORIZED_DESTINATION_CHANGE.4: khai lỗi đồng bộ xác nhận đổi điểm nhưng app_event_log không có lỗi SYNC/API_ERROR trong khung giờ chuyến."
+    "[.2] Khai điểm trả bị cấm dừng/ngập/rào chắn nhưng map_context hiệu lực trong khung giờ chuyến tại điểm trả dự kiến không có restriction_type/ngập/rào chắn (severity=LOW hoặc accessibility_note ghi thông thoáng) VÀ trip_event COMPLETE (lat/lon) lệch ≥ 500 m so với dropoff_lat/dropoff_lon → CONTRADICTED. support_case created_by=CUSTOMER khiếu nại bị trả sai chỗ là bằng chứng củng cố, không bắt buộc.",
+    "[.1/.3] trip_event có DESTINATION_CHANGED actor=DRIVER, không có CUSTOMER_DESTINATION_CHANGE_CONFIRMED, không có communication_log sender_role=CUSTOMER nào trong chuyến nhắc đổi điểm, và có support_case created_by=CUSTOMER phản đối điểm trả.",
+    "[.4] Khai lỗi đồng bộ xác nhận đổi điểm nhưng app_event_log trong khung giờ chuyến không có error_code nào, api_latency_ms < 1000 ms và trip_event.event_received_at − event_created_at < 30 s."
   ],
   "supported": [
-    "UNAUTHORIZED_DESTINATION_CHANGE.1/UNAUTHORIZED_DESTINATION_CHANGE.3: có communication_log hoặc support_case khách xác nhận yêu cầu đổi điểm đến hoặc ghim nhầm tọa độ, khớp tọa độ thực tế trong driver_gps_ping và trip_route.",
-    "UNAUTHORIZED_DESTINATION_CHANGE.2: map_context (ROAD_BAN/INCIDENT/WEATHER) hiệu lực tại điểm trả dự kiến kèm driver_gps_ping dừng trả khách tại vị trí an toàn gần nhất."
+    "[.1/.3] communication_log sender_role=CUSTOMER (trước event COMPLETE) yêu cầu đổi điểm/chỉ địa chỉ mới, HOẶC trip_event CUSTOMER_DESTINATION_CHANGE_CONFIRMED, HOẶC support_case outcome=CUSTOMER_CONFIRMED; đồng thời không có support_case created_by=CUSTOMER phản đối.",
+    "[.2] map_context hiệu lực trong khung giờ chuyến tại điểm trả dự kiến ghi cấm dừng/ngập/rào chắn (restriction_type hoặc severity ≥ MEDIUM) và điểm COMPLETE cách điểm trả dự kiến ≤ 500 m (vị trí an toàn gần nhất).",
+    "[.4] app_event_log có error_code đồng bộ/API_ERROR trong ±5 phút quanh lúc đổi điểm, kèm trip_event.event_received_at − event_created_at ≥ 60 s."
   ],
   "insufficient": [
-    "Chỉ có sai lệch giữa planned_dropoff_lat/planned_dropoff_lon và recorded_dropoff_lat/recorded_dropoff_lon trong trips, tài xế khai khách yêu cầu trực tiếp trên xe nhưng không có communication_log lẫn support_case phản hồi từ khách."
+    "Chỉ có lời khai khách nói miệng trên xe hoặc khách ghim nhầm, cùng độ lệch điểm trả trên trip_route (deviation_metrics_json) / trip_event; không có communication_log của khách, không có support_case xác nhận hay phản đối.",
+    "Điểm COMPLETE lệch < 200 m so với điểm trả dự kiến và không có DESTINATION_CHANGED: coi là sai số ghim/GPS, không dùng làm căn cứ CONTRADICTED."
   ]
 }

@@ -12,6 +12,7 @@
   "insufficient": [
     "[.1] có vùng hầm nhưng không có đa giác khớp vị trí mất tín hiệu → INSUFFICIENT_EVIDENCE.",
     "[.2] app crash xảy ra sau khi khoảng trống GPS kết thúc → không giải thích được khoảng trống.",
-    "[.3] quyền bị thu hồi nhiều lần trong ca (không phải vô tình một lần) → INSUFFICIENT_EVIDENCE."
+    "[.3] quyền bị thu hồi nhiều lần trong ca (không phải vô tình một lần) → INSUFFICIENT_EVIDENCE.",
+    "[.5] Chỉ có device_info.last_boot_at trong khung giờ chuyến nhưng không có app_event_log lỗi crash/sự kiện hệ thống xác nhận khởi động lại giữa chuyến."
   ]
 }
