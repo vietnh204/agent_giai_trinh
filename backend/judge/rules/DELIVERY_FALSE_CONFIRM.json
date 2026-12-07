@@ -1,0 +1,17 @@
+{
+  "contradicted": [
+    "[.1] driver_gps_ping cho thấy xe còn cách địa chỉ giao >1 km khi bấm COMPLETE VÀ otp_result ≠ VERIFIED VÀ không có trip_media ảnh giao hàng → xác nhận giao giả.",
+    "[.2] không có sự kiện khách hủy (trip_event CANCEL) VÀ đơn giao có otp_result=VERIFIED VÀ payment_transaction SETTLED xong → giao hàng đã thực hiện, không phải hủy.",
+    "[.3] có vùng cấm vào và khách đồng ý nhận tại vị trí khác (communication_log) nhưng vị trí giao không khớp tòa nhà → xác nhận giao không đúng địa chỉ."
+  ],
+  "supported": [
+    "[.1] communication_log khách không nghe máy + nhắn để hàng ở cửa VÀ driver_gps_ping cho thấy xe có mặt tại địa chỉ VÀ trip_media ảnh gói hàng tại cửa rõ ràng → giao đúng thực tế.",
+    "[.2] delivery_order address_changed sau khi lấy hàng VÀ communication_log khách nhắn đổi địa chỉ VÀ trip_media ảnh giao tại địa chỉ mới → đổi địa chỉ có xác nhận khách.",
+    "[.3] merchant_complaint_ref có ghi nhận giao thiếu/sai món VÀ support_case từ quán xác nhận → quán giao thiếu, không phải tài xế."
+  ],
+  "insufficient": [
+    "[.1] có người nhận hộ nhưng không có OTP hay ảnh xác nhận → INSUFFICIENT_EVIDENCE.",
+    "[.2] app lỗi đồng bộ nhưng không có evidence giao hàng sai → INSUFFICIENT_EVIDENCE.",
+    "[.3] thiếu GPS/ảnh mờ/UNREADABLE OCR không phải CONTRADICTED."
+  ]
+}

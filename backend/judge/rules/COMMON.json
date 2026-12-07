@@ -1,0 +1,19 @@
+{
+  "contradicted": [
+    "[.1] Có mâu thuẫn trực tiếp ở bảng [FOUND] → CONTRADICTED, không hạ xuống INSUFFICIENT_EVIDENCE.",
+    "[.2] trip_event event_received_at chỉ trễ vài giây (vd 5s) khi không có lỗi đồng bộ (bác bỏ khai app trễ/không đồng bộ).",
+    "[.3] delivery_order.otp_result=\"VERIFIED\" + payment_transaction SETTLED (bác bỏ \"không OTP/hủy hàng\"); payment_transaction SETTLED đủ tiền khớp trip_fare (bác bỏ \"khách trả thiếu\").",
+    "[.4] cờ mock_location=1, automation_flag=1, rooted=1, attestation_result=FAIL, hoặc response_time_ms < 200ms đều → mâu thuẫn với lời khai không dùng phần mềm tự động.",
+    "[.5] Chat thô tục/nhờ hủy do DRIVER gửi; pin cao khi khai hết pin."
+  ],
+  "supported": [
+    "[.1] SUPPORTED chỉ khi không có mâu thuẫn ở bảng [FOUND] nào VÀ có bằng chứng DB/hệ thống độc lập khớp nguyên nhân cốt lõi.",
+    "[.2] SYSTEM_VERIFIED (ROAD_CLOSURE_CONFIRMED, MAINTENANCE_VISIT_CONFIRMED, VEHICLE_BREAKDOWN_CONFIRMED...).",
+    "[.3] Không hạ xuống INSUFFICIENT_EVIDENCE chỉ vì bảng của lý do khác đang NO_EVENT."
+  ],
+  "insufficient": [
+    "[.1] Các trường hợp còn lại, đặc biệt khi thiếu xác minh độc lập hoặc tín hiệu hai chiều/tự khai.",
+    "[.2] Mâu thuẫn/sai lệch chi tiết chỉ trong dữ liệu tự khai (support_case created_by=\"DRIVER\" khác tên đồ vật) hoặc DRIVER tự hủy thiếu chat khách.",
+    "[.3] Triệu chứng/hành động đơn lẻ (screen_on=0 + speed=0 không chứng minh \"quên trong túi\"; last_boot_at không lỗi crash; accuracy_m cao không GPS_QUALITY_ZONE; ảnh/OCR tự nộp không map_context sự cố) hoặc chỉ có tín hiệu rủi ro chung. Thiếu GPS/ảnh mờ/UNREADABLE không phải CONTRADICTED."
+  ]
+}

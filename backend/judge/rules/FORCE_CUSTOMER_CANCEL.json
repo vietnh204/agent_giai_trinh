@@ -1,0 +1,17 @@
+{
+  "contradicted": [
+    "[.1] communication_log sender_role=DRIVER nh đề nghị khách hủy VÀ trip_event CANCEL actor=DRIVER hoặc driver_gps_ping cho thấy xe đứng yên lâu trước khi khách hủy → chính tài xế ép hủy.",
+    "[.2] map_context lệnh chặn/cấm dừng đã hết hiệu lực trước chuyến (EXPIRED_BEFORE_TRIP) VÀ driver_gps_ping cho thấy xe đứng xa điểm đón → điểm đón không bị chặn.",
+    "[.3] không có communication_log khách yêu cầu đổi điểm ngoài ứng dụng, chỉ có lời khai một bên → không đủ căn cứ."
+  ],
+  "supported": [
+    "[.1] communication_log có ít nhất 2 cuộc gọi đi (direction=OUTBOUND) không được nghe trước khi khách hủy → không thể liên lạc với khách.",
+    "[.2] map_context tắc đường/tai nạn/phân luồng ACTIVE_IN_WINDOW khớp giờ VÀ trip_route cho thấy ETA tăng VÀ driver_gps_ping nhích chậm theo hướng điểm đón → tắc đường gây chậm trễ.",
+    "[.3] driver_gps_ping độ chính xác tốt, chuỗi ping nhất quán, không có dấu hiệu lệch vị trí → tài xế đã đến gần điểm đón."
+  ],
+  "insufficient": [
+    "[.1] không có liên lạc ngoài ứng dụng về đổi điểm → INSUFFICIENT_EVIDENCE.",
+    "[.2] có vùng chặn, ETA không giảm nhưng xe đứng yên → chưa đủ kết luận.",
+    "[.3] GPS đứng yên trong thời gian ngắn hoặc không có bản ghi cuộc gọi chưa đủ để xác nhận hay bác bỏ."
+  ]
+}
