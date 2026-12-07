@@ -1,13 +1,17 @@
 {
   "contradicted": [
-    "delivery_order đã ghi nhận PICKED_UP (package_scan_result bình thường) nhưng trip_media lúc giao có edit_flag=1/similar_media_ids_json hoặc lệch exif_time/exif_lat/exif_lon, kèm driver_gps_ping dừng bất thường giữa tuyến và support_case/merchant_complaint_ref báo mất, tráo hoặc rách niêm phong kiện hàng.",
-    "PARCEL_THEFT_TAMPERING.1/PARCEL_THEFT_TAMPERING.2: khai hàng rách từ quán hoặc rơi hỏng trên đường nhưng không có trip_media chụp tại điểm lấy hàng/hiện trường và không có support_case báo cáo trước khi khách khiếu nại."
+    "[.1/.3] Khai hàng rách/thiếu từ trước nhưng lúc lấy hàng delivery_order.package_scan_result=SEAL_INTACT_OK/OK, hoặc trip_media HANDOVER_PHOTO/PICKUP_PHOTO (uploaded_by=MERCHANT, hoặc exif_time trong ±10 phút lúc lấy và exif ≤ 200 m điểm lấy) cho thấy nguyên vẹn; VÀ có ít nhất một tín hiệu: driver_gps_ping dừng ≥ 5 phút (speed=0) giữa đường ngoài điểm lấy/giao, ảnh của tài xế có edit_flag=1, exif_time trễ ≥ 30 phút sau DELIVERED, hoặc similar_media_ids_json trỏ ảnh cũ.",
+    "Tài xế báo DELIVERED/hư hỏng nhưng cả người gửi (merchant_complaint_ref) lẫn người nhận (support_case created_by=CUSTOMER) đều bác bỏ, và ảnh bàn giao cho thấy niêm phong nguyên vẹn."
   ],
   "supported": [
-    "PARCEL_THEFT_TAMPERING.1/PARCEL_THEFT_TAMPERING.3: trip_media tại điểm lấy hàng (khớp exif_time và tọa độ lấy hàng) hoặc communication_log/support_case từ người gửi xác nhận bao bì hỏng sẵn hoặc đóng gói thiếu/nhầm.",
-    "PARCEL_THEFT_TAMPERING.2/PARCEL_THEFT_TAMPERING.4: có support_case tài xế chủ động báo sự cố kèm trip_media hiện trường khớp driver_gps_ping, hoặc communication_log xác nhận khách yêu cầu mở đồng kiểm khi nhận hàng."
+    "[.1] package_scan_result=DAMAGED_ON_PICKUP, hoặc trip_media PICKUP_PHOTO có exif_time trong ±10 phút lúc lấy, exif ≤ 200 m điểm lấy, edit_flag=0 cho thấy hư hỏng; kèm support_case created_by=DRIVER tạo trước khi rời điểm lấy hàng.",
+    "[.2] support_case INCIDENT tạo trước lúc giao, kèm map_context sự cố/thời tiết hiệu lực trên tuyến hoặc driver_gps_ping dừng đột ngột khớp thời điểm báo.",
+    "[.3] communication_log/support_case của shop thừa nhận đóng thiếu/nhầm, hoặc package_scan_result=MISSING_ITEM ngay lúc lấy hàng; trip_media lúc giao cho thấy niêm phong nguyên vẹn.",
+    "[.4] delivery_order ghi đồng kiểm hoặc communication_log khách yêu cầu mở kiểm tra, và trip_media có ảnh/video đồng kiểm với người nhận."
   ],
   "insufficient": [
-    "Có support_case khách nghi ngờ kiện hàng bị mở/thiếu món nhưng delivery_order.receiver_confirmation chưa rõ, trip_media không đủ rõ tình trạng niêm phong lúc lấy–giao và driver_gps_ping không có điểm dừng bất thường."
+    "Không có ảnh lúc lấy hàng (chỉ có ảnh mặt ngoài lúc giao), package_scan_result=OK chung chung, không có video đóng gói của shop hay biên bản đồng kiểm; chỉ có lời qua lại giữa tài xế, shop và khách.",
+    "[.2] Khai sự cố dọc đường nhưng không có support_case báo trước lúc giao và không có map_context xác nhận.",
+    "Ảnh mờ hoặc evidences_ocr status=UNREADABLE không phải căn cứ CONTRADICTED."
   ]
 }

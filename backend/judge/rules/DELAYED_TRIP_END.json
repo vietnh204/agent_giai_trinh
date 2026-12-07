@@ -1,13 +1,17 @@
 {
   "contradicted": [
-    "driver_gps_ping cho thấy xe đã dừng tại trips.planned_dropoff_lat/planned_dropoff_lon rồi tiếp tục chạy thêm quãng đường dài mới bấm hoàn thành (trips.recorded_dropoff_lat/recorded_dropoff_lon lệch xa, trip_route.actual_duration_sec và trip_fare.final_fare tăng cao), kèm support_case khách xác nhận đã xuống xe trước đó và app_event_log không có lỗi treo/mất mạng.",
-    "DELAYED_TRIP_END.1: khai ứng dụng treo/mất mạng không bấm kết thúc được nhưng app_event_log bình thường và trip_event.event_created_at khớp event_received_at ở vị trí cách xa điểm trả."
+    "[.1] Khai treo app/mất mạng nhưng app_event_log từ lúc xe dừng tại điểm trả đến COMPLETE có network_type 4G/WIFI, api_latency_ms < 1000, không có error_code, VÀ trip_event COMPLETE có event_created_at (không chỉ event_received_at) trễ ≥ 5 phút so với lúc driver_gps_ping dừng (speed=0) trong bán kính 200 m quanh dropoff, trong khi xe chạy thêm ≥ 1 km.",
+    "[.2] Khai quên bấm do rời khu cấm dừng/đường đông nhưng xe chạy thêm ≥ 3 km hoặc ≥ 10 phút sau điểm trả và map_context không có vùng cấm dừng tại điểm trả.",
+    "[.3/.4] support_case created_by=CUSTOMER xác nhận đã xuống tại điểm trả ban đầu, sớm hơn COMPLETE, và không có communication_log sender_role=CUSTOMER nhờ đi tiếp hay quay lại."
   ],
   "supported": [
-    "DELAYED_TRIP_END.1: app_event_log ghi nhận CRASH/API_ERROR/SYNC hoặc mất kết nối ngay tại thời điểm xe ở điểm trả theo driver_gps_ping, khiến trip_event đồng bộ muộn.",
-    "DELAYED_TRIP_END.3/DELAYED_TRIP_END.4: communication_log hoặc support_case xác nhận khách yêu cầu đi thêm đoạn cuối hoặc quay lại trả đồ bỏ quên, khớp quỹ đạo driver_gps_ping và trip_route."
+    "[.1] app_event_log có error_code (NET_TIMEOUT/CRASH/SYNC) hoặc network_type=OFFLINE lúc xe ở điểm trả, và trip_event.event_created_at nằm trong ±2 phút so với lúc GPS dừng tại điểm trả (chỉ event_received_at/event_synced_at bị trễ).",
+    "[.2] map_context cấm dừng hiệu lực tại điểm trả, xe chạy thêm ≤ 1 km và ≤ 5 phút rồi dừng, COMPLETE ngay sau khi dừng.",
+    "[.3] communication_log sender_role=CUSTOMER trong chuyến nhờ đi thêm tới điểm mới, hoặc support_case khách xác nhận; điểm COMPLETE khớp vị trí khách yêu cầu (≤ 200 m).",
+    "[.4] communication_log/support_case từ CUSTOMER báo quên đồ sau khi xuống, driver_gps_ping cho thấy xe quay lại điểm trả hoặc tới điểm hẹn với khách."
   ],
   "insufficient": [
-    "DELAYED_TRIP_END.2: tài xế khai quên bấm hoàn thành do điểm trả cấm dừng (map_context có ROAD_BAN) nhưng không có support_case chủ động báo điều chỉnh cước hay xác nhận từ khách về thời điểm xuống xe."
+    "[.3/.4] Tài xế khai khách nhờ đi thêm hoặc quay lại trả đồ nhưng không có communication_log của khách và không có support_case xác nhận hay phản đối → INSUFFICIENT_EVIDENCE, kể cả khi GPS xác nhận xe có đi tiếp.",
+    "[.1] Khai mất mạng/treo app nhưng thiếu app_event_log trong khung giờ trả khách và không có support_case của khách."
   ]
 }

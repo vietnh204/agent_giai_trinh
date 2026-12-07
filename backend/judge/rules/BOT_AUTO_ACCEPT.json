@@ -1,0 +1,14 @@
+{
+  "contradicted": [
+    "device_info.automation_flag=1 hoặc rooted=1 hoặc attestation_result khác PASS, HOẶC app_event_log có ACCESSIBILITY_SERVICE_ENABLED với gói ứng dụng bên thứ ba (vd *autoaccept*, *autoclick*) trong ca → CONTRADICTED; khai không biết là bị cấm [.3] không phải căn cứ miễn trừ.",
+    "[.1] ≥ 5 offer liên tiếp có response_time_ms < 200 ms và chênh max−min ≤ 50 ms, không có app_event_log AUTO_ACCEPT_FEATURE_ENABLED → bác bỏ thao tác nhanh theo thói quen."
+  ],
+  "supported": [
+    "[.2] app_event_log có AUTO_ACCEPT_FEATURE_ENABLED (code PLATFORM_AUTO_ACCEPT) trước các offer và/hoặc policy_config cho phép auto-accept; device_info sạch (automation_flag=0, rooted=0, attestation PASS). Khi đó response_time_ms < 200 ms đều là hợp lệ.",
+    "[.1] response_time_ms phân tán tự nhiên trên ≥ 5 offer: phần lớn ≥ 400 ms, chênh max−min ≥ 500 ms; device_info sạch."
+  ],
+  "insufficient": [
+    "response_time_ms ở vùng biên 200–400 ms khá đều (chênh max−min < 100 ms) nhưng không có cờ trên device_info và không có app_event_log trợ năng/ứng dụng bên thứ ba.",
+    "Có < 5 offer để đối chiếu hoặc thiếu device_info trong khung giờ."
+  ]
+}

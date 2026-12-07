@@ -1,13 +1,16 @@
 {
   "contradicted": [
-    "driver_gps_ping và trip_route.deviation_metrics_json cho thấy xe đi lệch tuyến và dừng bất thường giữa chuyến (vehicle_door_sensor mở–đóng cửa phụ/sau và cabin_occupancy_sensor tăng passenger_count_est), kèm support_case khách khiếu nại bị ghép khách/đơn ngoài luồng trong khi trip_offer/trip_event không có chuyến ghép hợp lệ.",
-    "UNAUTHORIZED_TRIP_POOLING.2: khai hệ thống tự động ghép chuyến/đơn nhưng trip_offer và delivery_order không có lệnh ghép nào trong khung giờ chuyến."
+    "[.3] Khai dừng do tắc đường/sự cố xe nhưng map_context trong khung giờ chuyến ghi giao thông bình thường (severity=LOW, không ùn tắc/tai nạn), không có depot_repair_order hay support_case sự cố, VÀ vehicle_door_sensor ghi cửa khoang khách (REAR_*) OPEN tại điểm dừng ngoài tuyến hoặc cabin_occupancy_sensor.passenger_count_est tăng.",
+    "trip_route deviation_metrics_json có distance_diff_pct ≥ 20% hoặc detour_segments ≥ 2, kèm ≥ 2 lần mở cửa REAR_* ở các điểm dừng khác nhau ngoài lộ trình, không có communication_log sender_role=CUSTOMER yêu cầu dừng → CONTRADICTED. support_case created_by=CUSTOMER khiếu nại ghép khách là bằng chứng củng cố, không bắt buộc.",
+    "[.2] Khai hệ thống tự ghép nhưng không có trip_offer/trip_event ghép chuyến do SYSTEM trong cùng khung giờ."
   ],
   "supported": [
-    "UNAUTHORIZED_TRIP_POOLING.2: trip_offer, trip_event hoặc delivery_order ghi nhận chuyến/đơn ghép được hệ thống điều phối hợp lệ theo policy_config.",
-    "UNAUTHORIZED_TRIP_POOLING.1/UNAUTHORIZED_TRIP_POOLING.3: communication_log/support_case khách xác nhận yêu cầu dừng đón thêm người quen hoặc ghé điểm phụ; hoặc map_context (tắc đường/sự cố)/depot_repair_order khớp điểm dừng trong driver_gps_ping và vehicle_door_sensor không ghi nhận mở cửa đón khách."
+    "[.1] communication_log sender_role=CUSTOMER trước điểm dừng yêu cầu dừng đón người đi cùng/ghé việc riêng, hoặc support_case outcome=CUSTOMER_CONFIRMED; điểm dừng khớp yêu cầu và distance_diff_pct ≤ 15%.",
+    "[.2] trip_offer/trip_event cho thấy chuyến/đơn ghép do hệ thống điều phối (actor=SYSTEM) và policy_config cho phép ghép.",
+    "[.3] map_context ùn tắc/tai nạn severity ≥ MEDIUM hiệu lực tại điểm dừng, hoặc depot_repair_order/support_case sự cố xe cùng khung giờ; vehicle_door_sensor không ghi mở cửa khoang khách."
   ],
   "insufficient": [
-    "Chỉ có điểm dừng ngắn hoặc đi lệch nhẹ trên trip_route/driver_gps_ping nhưng không có support_case khiếu nại, không có communication_log và không có dữ liệu vehicle_door_sensor/cabin_occupancy_sensor xác nhận có thêm khách."
+    "Lệch lộ trình nhỏ (distance_diff_pct < 10%, detour_segments ≤ 1), một lần dừng ≤ 5 phút có mở cửa sau, không có communication_log của khách, không có support_case khiếu nại hay xác nhận.",
+    "Chỉ có điểm dừng trên driver_gps_ping, thiếu vehicle_door_sensor/cabin_occupancy_sensor và không có khiếu nại khách."
   ]
 }

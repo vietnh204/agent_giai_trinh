@@ -1,0 +1,15 @@
+{
+  "contradicted": [
+    "Tại lúc bấm PICKUP/PICKED_UP/COMPLETE (trip_event.event_created_at) hoặc DELIVERED (delivery_order.event_time), driver_gps_ping gần nhất (±60 s) có accuracy_m ≤ 20, cách điểm đón/trả ≥ 500 m VÀ speed ≥ 10 km/h; không có communication_log sender_role=CUSTOMER hẹn điểm khác và không có GPS_QUALITY_ZONE hiệu lực → CONTRADICTED.",
+    "[.4] Khai bấm nhầm không làm mất hiệu lực quy tắc trên nếu app_event_log không có DUPLICATE_ACTION/thao tác hoàn tác trong ≤ 2 phút sau khi bấm.",
+    "[.5] Khai mất mạng nên đồng bộ trễ nhưng event_received_at − event_created_at < 30 s và app_event_log không có error_code/OFFLINE → event_created_at là thời điểm bấm thật."
+  ],
+  "supported": [
+    "[.1] driver_gps_ping lúc bấm có accuracy_m ≥ 30 hoặc provider=CELL/NETWORK, kèm map_context GPS_QUALITY_ZONE (gps_quality_zone=1) hiệu lực; vị trí bấm cách điểm đón/trả ≤ 300 m.",
+    "[.2/.3/.6] communication_log sender_role=CUSTOMER trước lúc bấm hẹn đón/trả ở vị trí khác (bên kia đường, đầu ngõ, cổng, xuống sớm) và vị trí bấm khớp vị trí đó (≤ 200 m); hoặc map_context accessibility_note/restriction_type cho thấy xe không vào được điểm ghim.",
+    "[.5] app_event_log có OFFLINE/error_code đồng bộ quanh lúc bấm và event_created_at khớp lúc GPS ở điểm đón/trả (≤ 200 m), chỉ event_received_at bị trễ."
+  ],
+  "insufficient": [
+    "Tài xế khai khách xuống sớm, khách ra đầu ngõ hoặc bấm nhầm, nhưng chỉ có trip_event do DRIVER bấm (verification=DRIVER_ASSERTED), không có communication_log của khách, không có support_case, và GPS không thỏa quy tắc CONTRADICTED (vd xe gần như dừng, speed < 10 km/h)."
+  ]
+}

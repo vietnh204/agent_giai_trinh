@@ -1,13 +1,18 @@
 {
   "contradicted": [
-    "delivery_order.cod_amount > 0 với event_type=\"DELIVERED\" hoặc receiver_confirmation/otp_result=\"VERIFIED\", cod_settlement ghi nhận cod_collected_amount > 0 (hoặc quá hạn due_at) nhưng cod_remitted_amount < cod_expected_amount (remittance_status chưa nộp/thiếu) và payment_transaction không có giao dịch nộp COD tương ứng.",
-    "COD_FRAUD.2: khai khách từ chối nhận/hủy đơn nên không thu COD nhưng delivery_order ghi nhận DELIVERED hoặc support_case từ người gửi/nhận xác nhận khách đã trả tiền mặt COD cho tài xế."
+    "[.2] delivery_order event_type=CANCELLED (tài xế báo hủy/khách từ chối) nhưng cod_settlement.cod_collected_amount > 0, hoặc delivery_order.receiver_confirmation=RECEIVED_AND_PAID_CASH, hoặc communication_log sender_role=CUSTOMER xác nhận đã trả tiền mặt.",
+    "[.3] cod_settlement.remittance_status=OVERDUE_UNREMITTED (quá due_at) với cod_remitted_amount < cod_collected_amount, và không có payment_transaction/biên lai nộp tiền khớp số tiền.",
+    "[.1] Khai khách chuyển khoản thẳng cho người gửi nhưng cod_collected_amount = cod_expected_amount, remittance_status khác WAIVED_DIRECT_PAY và không có payment_transaction BANK_TRANSFER SETTLED đúng số tiền.",
+    "[.4] Khai lệch số tiền COD nhưng cod_expected_amount = delivery_order.cod_amount và cod_collected_amount > cod_remitted_amount."
   ],
   "supported": [
-    "COD_FRAUD.3: payment_transaction có giao dịch nộp/chuyển khoản COD SETTLED khớp cod_settlement.cod_expected_amount và thời gian, kèm app_event_log lỗi đồng bộ hoặc trạng thái chờ đối soát.",
-    "COD_FRAUD.1/COD_FRAUD.2: communication_log hoặc support_case từ người gửi xác nhận khách chuyển khoản trực tiếp (không thu tiền mặt delivery_order.cod_amount) hoặc đơn đã hủy và hoàn hàng nguyên vẹn."
+    "[.1] remittance_status=WAIVED_DIRECT_PAY và/hoặc payment_transaction method=BANK_TRANSFER, status=SETTLED, amount = cod_expected_amount (±1.000đ) trước lúc giao; cod_collected_amount=0.",
+    "[.2] delivery_order CANCELLED/RETURNED kèm cod_collected_amount=0 và support_case hoặc communication_log của người nhận/shop xác nhận từ chối nhận; không có receiver_confirmation đã trả tiền.",
+    "[.3] remittance_status=REMITTED, hoặc payment_transaction nộp COD SETTLED với amount = cod_collected_amount và settled_at ≤ due_at.",
+    "[.4] cod_expected_amount khác delivery_order.cod_amount, hoặc trip_media/support_case của shop xác nhận hóa đơn khác số trên app, và cod_remitted_amount bằng số tiền thực thu."
   ],
   "insufficient": [
-    "cod_settlement chưa ghi nhận nộp tiền nhưng chưa quá due_at, hoặc có tranh chấp số tiền delivery_order.cod_amount giữa tài xế và hóa đơn mà thiếu support_case xác nhận từ người gửi và thiếu chứng từ payment_transaction."
+    "[.3] remittance_status=PENDING_RECONCILIATION, chưa quá due_at, không có payment_transaction nộp tiền hay biên lai khớp số tiền.",
+    "Biên lai/ảnh chuyển khoản do tài xế tự nộp (OCR) khớp số tiền nhưng cod_settlement/payment_transaction chưa ghi nhận: chưa phân định được lỗi đối soát hay chiếm dụng."
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "contradicted": [
+    "[.1/.2] account_link giữa tài xế và khách/merchant có link_type=SHARED_DEVICE hoặc shared_device_ids_json không rỗng, hoặc shared_instrument_count ≥ 1, hoặc shared_ip_count ≥ 3 → dùng chung thiết bị/IP/phương tiện thanh toán, CONTRADICTED với lời khai chỉ là khách quen hoặc người quen.",
+    "[.3] Khai hoàn tiền hợp lệ nhưng delivery_order.package_scan_result=OK (không MISSING_ITEM) và có ≥ 2 payment_transaction REFUND cho cùng đơn, hoặc REFUND về counterpart_ref là tài khoản có account_link với tài xế.",
+    "payment_transaction cho thấy tiền quay vòng: tài khoản liên kết chuyển lại cho tài xế trong ≤ 24 giờ sau chuyến/đơn."
+  ],
+  "supported": [
+    "[.1] account_link link_strength < 0.7, shared_device_ids_json rỗng, shared_ip_count=0, shared_instrument_count=0; payment_transaction CARD/WALLET với instrument_hash khác của tài xế, không có REFUND hay tiền quay lại; trip_route có di chuyển thực tế.",
+    "[.3] package_scan_result=MISSING_ITEM ghi lúc lấy hàng, refund_status=REFUNDED, đúng 1 lần REFUND về chính khách đặt đơn (không phải tài khoản liên kết với tài xế), có merchant_complaint_ref.",
+    "[.2] Nhiều đơn lặp lại cùng merchant/khách nhưng account_link có dữ liệu và sạch (không chia sẻ thiết bị/IP/thanh toán), lịch sử delivery_order cho thấy tài xế hoạt động cố định trong khu vực đó."
+  ],
+  "insufficient": [
+    "Chỉ có tín hiệu lặp lại (nhiều đơn/chuyến cùng khách hoặc quán trong khu vực) mà không có account_link hay payment_transaction để kiểm tra việc chia sẻ thiết bị/IP/thanh toán và dòng tiền.",
+    "account_link chỉ có shared_ip_count 1–2 (có thể do wifi công cộng), không kèm thiết bị/phương tiện thanh toán chung hay hoàn tiền bất thường."
+  ]
+}

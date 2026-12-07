@@ -1,13 +1,16 @@
 {
   "contradicted": [
-    "payment_transaction ghi nhận giao dịch không tiền mặt (method là thẻ/ví/voucher, status=\"SETTLED\", có settled_at) khớp trip_fare.final_fare, đồng thời support_case (PAYMENT_DISPUTE/khiếu nại khách) và communication_log (sender_role=\"DRIVER\") cho thấy tài xế vẫn yêu cầu thu thêm tiền mặt mà không có lỗi app_event_log.",
-    "DOUBLE_CHARGING.1: khai ứng dụng hiển thị nhầm thu tiền mặt nhưng trip_fare.payment_method không phải CASH, payment_transaction.settled_at đã chốt trước/ngay khi kết thúc chuyến và app_event_log không có lỗi SYNC/API_ERROR."
+    "[.1] payment_transaction method thuộc CARD/WALLET/CORPORATE/VOUCHER, status=SETTLED, gateway_error_code rỗng, settled_at ≤ 2 phút sau created_at; trip_fare.payment_method cũng là phương thức không tiền mặt; app_event_log không có error_code thanh toán (vd PAY_STATUS_SYNC_ERR) → bác bỏ khai app hiển thị tiền mặt do lỗi đồng bộ. Khi có bằng chứng đã thu tiền mặt (support_case created_by=CUSTOMER, communication_log DRIVER đòi tiền mặt, hoặc chính giải trình thừa nhận) → CONTRADICTED.",
+    "[.2] Khai tiền boa/phụ phí nhưng số tiền mặt đúng bằng trip_fare.final_fare (±1.000đ), hoặc phí cầu đường/bến bãi đó đã có trong trip_fare.fare_items_json.",
+    "[.3] Khai đã hoàn trả/báo tổng đài nhưng không có support_case created_by=DRIVER tạo trước khiếu nại của khách và không có payment_transaction REFUND tương ứng."
   ],
   "supported": [
-    "DOUBLE_CHARGING.1: app_event_log ghi nhận lỗi đồng bộ thanh toán (SYNC/API_ERROR/PLATFORM_INCIDENT) khiến payment_transaction.settled_at cập nhật trễ sau khi kết thúc chuyến và tài xế đã chủ động báo support_case.",
-    "DOUBLE_CHARGING.2/DOUBLE_CHARGING.3: support_case hoặc communication_log khách xác nhận khoản tiền mặt là tiền boa/phụ phí cầu đường ngoài trip_fare.fare_items_json, hoặc payment_transaction xác nhận tài xế đã hoàn trả đủ tiền mặt cho khách."
+    "[.1] payment_transaction có gateway_error_code (vd SYNC_DELAY_*), hoặc settled_at trễ ≥ 5 phút sau kết thúc chuyến, hoặc status=FAILED/PENDING lúc kết thúc; kèm trip_fare.payment_method hiển thị tiền mặt (CASH/CASH_FALLBACK_DISPLAY) và/hoặc app_event_log PAY_STATUS_SYNC_ERR quanh lúc kết thúc.",
+    "[.2] communication_log sender_role=CUSTOMER hoặc support_case xác nhận khoản tiền mặt là tiền boa/phí cầu đường, bến bãi không có trong trip_fare.fare_items_json, và số tiền khác final_fare.",
+    "[.3] support_case created_by=DRIVER tạo trước khiếu nại của khách (hoặc ≤ 60 phút sau chuyến) báo thu nhầm, outcome=REFUNDED_TO_CUSTOMER hoặc có payment_transaction REFUND đúng số tiền."
   ],
   "insufficient": [
-    "payment_transaction.settled_at đã hoàn tất khớp trip_fare và có support_case khách phản ánh thu tiền mặt, nhưng không có communication_log đòi tiền, biên lai chuyển khoản hay xác nhận làm rõ đó là tiền cước hay tiền boa/phụ phí."
+    "Chuyến đã SETTLED qua ví/thẻ, support_case của khách phản ánh có đưa thêm tiền mặt nhưng không nêu số tiền/mục đích, không có communication_log thỏa thuận, tài xế khai là tiền boa/phụ phí.",
+    "Hai bên chỉ có lời khai, không bên nào có bằng chứng giao dịch tiền mặt."
   ]
 }
