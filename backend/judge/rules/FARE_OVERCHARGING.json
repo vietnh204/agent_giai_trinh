@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "support_case ghi nhận khiếu nại khách bị thu tiền mặt vượt trip_fare.final_fare kèm communication_log (sender_role=\"DRIVER\") đòi thêm tiền ngoài quy định, trong khi trip_fare.fare_items_json/adjustments_json không có phụ phí hợp lệ và không có biên lai cầu đường/bến bãi.",
+    "FARE_OVERCHARGING.4: khai ứng dụng hiển thị lệch cước nhưng app_event_log không có lỗi SYNC/API_ERROR và trip_fare.quoted_fare/final_fare khớp payment_transaction.amount."
+  ],
+  "supported": [
+    "FARE_OVERCHARGING.1/FARE_OVERCHARGING.2: có communication_log hoặc support_case khách xác nhận đồng ý phụ phí cầu đường/bến bãi hoặc thêm điểm dừng, khớp với lộ trình phát sinh trong trip_route hoặc chứng từ hợp lệ.",
+    "FARE_OVERCHARGING.3: payment_transaction ghi nhận giao dịch hoàn trả phần tiền dư cho khách hoặc support_case khách xác nhận chủ động boa thêm."
+  ],
+  "insufficient": [
+    "Tài xế khai nhầm lẫn khi thối tiền mặt hoặc khách đồng ý bằng miệng nhưng thiếu communication_log, support_case xác nhận từ khách và không có payment_transaction hoàn tiền."
+  ]
+}

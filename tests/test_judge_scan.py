@@ -5,11 +5,22 @@ from schemas.judge import JudgeOutcome, JudgeRequest, JudgeSuggestion
 
 
 def test_rule_for_violation_scans_only_real_tables():
-    tables = [t.table for t in rule_for_violation("OFFER_TIMEOUT").targets]
-    # catalog lẫn tên cột (sent, displayed...) và policy_config: không được thành bảng quét
-    assert {"trip_offer", "device_info", "app_event_log"} <= set(tables)
-    assert not {"sent", "delivered", "displayed", "policy_config"} & set(tables)
-    assert len(tables) == len(set(tables))
+    # SELECTIVE_CANCEL có policy_config (không phải bảng quét)
+    sel_tables = [t.table for t in rule_for_violation("SELECTIVE_CANCEL").targets]
+    assert {"trip_offer", "trip_event", "driver_gps_ping"} <= set(sel_tables)
+    assert "policy_config" not in sel_tables
+    assert len(sel_tables) == len(set(sel_tables))
+
+    # GPS_SPOOFING có lẫn tên cột (created_at, received_at): không được thành bảng quét
+    spoof_tables = [t.table for t in rule_for_violation("GPS_SPOOFING").targets]
+    assert {"driver_gps_ping", "device_info", "app_event_log"} <= set(spoof_tables)
+    assert not {"created_at", "received_at"} & set(spoof_tables)
+    assert len(spoof_tables) == len(set(spoof_tables))
+
+    # OFFLINE_PASSENGER_PICKUP (case mới) quét được các bảng cảm biến/telemetry mới
+    offline_tables = [t.table for t in rule_for_violation("OFFLINE_PASSENGER_PICKUP").targets]
+    assert {"vehicle_door_sensor", "cabin_occupancy_sensor", "vehicle_telemetry", "driver_status_log"} <= set(offline_tables)
+    assert len(offline_tables) == len(set(offline_tables))
 
 
 def test_rule_for_violation_unknown_type():

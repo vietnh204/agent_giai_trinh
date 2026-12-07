@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "trips cho thấy recorded_dropoff_lat/recorded_dropoff_lon lệch xa planned_dropoff_lat/planned_dropoff_lon (và trip_route.deviation_metrics_json tăng quãng đường), trip_event ghi nhận đổi điểm bởi actor=\"DRIVER\" không có xác nhận khách, đồng thời support_case khách khiếu nại không đồng ý đổi điểm hoặc communication_log không có yêu cầu từ khách.",
+    "UNAUTHORIZED_DESTINATION_CHANGE.4: khai lỗi đồng bộ xác nhận đổi điểm nhưng app_event_log không có lỗi SYNC/API_ERROR trong khung giờ chuyến."
+  ],
+  "supported": [
+    "UNAUTHORIZED_DESTINATION_CHANGE.1/UNAUTHORIZED_DESTINATION_CHANGE.3: có communication_log hoặc support_case khách xác nhận yêu cầu đổi điểm đến hoặc ghim nhầm tọa độ, khớp tọa độ thực tế trong driver_gps_ping và trip_route.",
+    "UNAUTHORIZED_DESTINATION_CHANGE.2: map_context (ROAD_BAN/INCIDENT/WEATHER) hiệu lực tại điểm trả dự kiến kèm driver_gps_ping dừng trả khách tại vị trí an toàn gần nhất."
+  ],
+  "insufficient": [
+    "Chỉ có sai lệch giữa planned_dropoff_lat/planned_dropoff_lon và recorded_dropoff_lat/recorded_dropoff_lon trong trips, tài xế khai khách yêu cầu trực tiếp trên xe nhưng không có communication_log lẫn support_case phản hồi từ khách."
+  ]
+}

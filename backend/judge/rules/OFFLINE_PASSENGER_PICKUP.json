@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "driver_status_log.status=\"OFFLINE\" (status_source=\"DRIVER\", app_event_log không có CRASH/API_ERROR) đồng thời vehicle_telemetry ghi nhận xe dừng đón rồi di chuyển liên tục, vehicle_door_sensor mở–đóng cửa phụ/cửa sau tại điểm dừng (vehicle_speed_kmh ~ 0) và cabin_occupancy_sensor báo dome_light_on=1 + occupancy_detected=1 (passenger_count_est >= 1), bác bỏ khai không chở khách hoặc chỉ vệ sinh/lấy đồ.",
+    "OFFLINE_PASSENGER_PICKUP.3: khai cảm biến báo nhầm nhưng depot_repair_order trống và vehicle_door_sensor + cabin_occupancy_sensor đồng loạt kích hoạt khớp điểm dừng đón–trả của vehicle_telemetry."
+  ],
+  "supported": [
+    "OFFLINE_PASSENGER_PICKUP.3: có depot_repair_order xác nhận kiểm tra/sửa lỗi cảm biến cửa hoặc cảm biến khoang khách khớp thời gian và plate.",
+    "OFFLINE_PASSENGER_PICKUP.4: app_event_log ghi nhận CRASH/API_ERROR/SYNC và driver_status_log.status_source là CRASH/SESSION_EXPIRED trùng thời điểm có chuyến hợp lệ trong trip_event khớp lộ trình vehicle_telemetry."
+  ],
+  "insufficient": [
+    "Chỉ có vehicle_door_sensor mở cửa hoặc cabin_occupancy_sensor.occupancy_detected=1 đơn lẻ khi driver_status_log.status=\"OFFLINE\" nhưng vehicle_telemetry không cho thấy chuỗi dừng đón–trả khách rõ ràng, hoặc khai chở người thân (OFFLINE_PASSENGER_PICKUP.1) mà thiếu bằng chứng đối chiếu hành vi thu cước."
+  ]
+}

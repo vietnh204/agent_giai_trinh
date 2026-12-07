@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "payment_transaction ghi nhận giao dịch không tiền mặt (method là thẻ/ví/voucher, status=\"SETTLED\", có settled_at) khớp trip_fare.final_fare, đồng thời support_case (PAYMENT_DISPUTE/khiếu nại khách) và communication_log (sender_role=\"DRIVER\") cho thấy tài xế vẫn yêu cầu thu thêm tiền mặt mà không có lỗi app_event_log.",
+    "DOUBLE_CHARGING.1: khai ứng dụng hiển thị nhầm thu tiền mặt nhưng trip_fare.payment_method không phải CASH, payment_transaction.settled_at đã chốt trước/ngay khi kết thúc chuyến và app_event_log không có lỗi SYNC/API_ERROR."
+  ],
+  "supported": [
+    "DOUBLE_CHARGING.1: app_event_log ghi nhận lỗi đồng bộ thanh toán (SYNC/API_ERROR/PLATFORM_INCIDENT) khiến payment_transaction.settled_at cập nhật trễ sau khi kết thúc chuyến và tài xế đã chủ động báo support_case.",
+    "DOUBLE_CHARGING.2/DOUBLE_CHARGING.3: support_case hoặc communication_log khách xác nhận khoản tiền mặt là tiền boa/phụ phí cầu đường ngoài trip_fare.fare_items_json, hoặc payment_transaction xác nhận tài xế đã hoàn trả đủ tiền mặt cho khách."
+  ],
+  "insufficient": [
+    "payment_transaction.settled_at đã hoàn tất khớp trip_fare và có support_case khách phản ánh thu tiền mặt, nhưng không có communication_log đòi tiền, biên lai chuyển khoản hay xác nhận làm rõ đó là tiền cước hay tiền boa/phụ phí."
+  ]
+}

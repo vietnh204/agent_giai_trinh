@@ -20,7 +20,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from backend.db import Base
 from schemas.tables import (
     AccountLinkRow,
-    AccountSecurityLogRow,
     AgentSuggestionsRow,
     AnalysesRow,
     AnalysisResultsRow,
@@ -30,7 +29,6 @@ from schemas.tables import (
     ChatMessagesRow,
     ChatSessionsRow,
     CommunicationLogRow,
-    DataSourceStatusRow,
     DeliveryOrderRow,
     DepotRepairOrderRow,
     DepotRow,
@@ -42,7 +40,6 @@ from schemas.tables import (
     ExplanationsRow,
     MapContextRow,
     PaymentTransactionRow,
-    PolicyAcknowledgementRow,
     PolicyConfigRow,
     ReviewerDecisionsRow,
     ReviewsRow,
@@ -56,7 +53,6 @@ from schemas.tables import (
     TripRouteRow,
     TripsRow,
     UsersRow,
-    VehicleRegistryRow,
 )
 
 

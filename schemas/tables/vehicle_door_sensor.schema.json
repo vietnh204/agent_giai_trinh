@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "Dòng của bảng `account_security_log`.",
+  "description": "Dòng của bảng `vehicle_door_sensor`.",
   "properties": {
     "id": {
       "anyOf": [
@@ -18,17 +18,36 @@
       "title": "Driver Ref",
       "type": "string"
     },
-    "event_type": {
-      "description": "LOGIN, PASSWORD_CHANGE, RECOVERY, DEVICE_CHANGE, FACE_VERIFY, LIVENESS, PROFILE_CHANGE",
-      "title": "Event Type",
-      "type": "string"
+    "plate": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Plate"
+    },
+    "trip_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trip Id"
     },
     "event_time": {
       "format": "date-time",
       "title": "Event Time",
       "type": "string"
     },
-    "device_id": {
+    "door_position": {
       "anyOf": [
         {
           "type": "string"
@@ -38,9 +57,9 @@
         }
       ],
       "default": null,
-      "title": "Device Id"
+      "title": "Door Position"
     },
-    "ip": {
+    "action": {
       "anyOf": [
         {
           "type": "string"
@@ -50,45 +69,9 @@
         }
       ],
       "default": null,
-      "title": "Ip"
+      "title": "Action"
     },
-    "ip_geo": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Ip Geo"
-    },
-    "result": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Result"
-    },
-    "failure_reason": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Failure Reason"
-    },
-    "face_match_score": {
+    "duration_sec": {
       "anyOf": [
         {
           "type": "number"
@@ -98,9 +81,9 @@
         }
       ],
       "default": null,
-      "title": "Face Match Score"
+      "title": "Duration Sec"
     },
-    "liveness_score": {
+    "lat": {
       "anyOf": [
         {
           "type": "number"
@@ -110,21 +93,33 @@
         }
       ],
       "default": null,
-      "title": "Liveness Score"
+      "title": "Lat"
     },
-    "attempt_count": {
+    "lon": {
       "anyOf": [
         {
-          "type": "integer"
+          "type": "number"
         },
         {
           "type": "null"
         }
       ],
       "default": null,
-      "title": "Attempt Count"
+      "title": "Lon"
     },
-    "profile_change_json": {
+    "vehicle_speed_kmh": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Vehicle Speed Kmh"
+    },
+    "source_ref": {
       "anyOf": [
         {
           "type": "string"
@@ -134,15 +129,13 @@
         }
       ],
       "default": null,
-      "description": "ảnh, số điện thoại, hồ sơ",
-      "title": "Profile Change Json"
+      "title": "Source Ref"
     }
   },
   "required": [
     "driver_ref",
-    "event_type",
     "event_time"
   ],
-  "title": "AccountSecurityLogRow",
+  "title": "VehicleDoorSensorRow",
   "type": "object"
 }

@@ -1,0 +1,13 @@
+{
+  "contradicted": [
+    "driver_gps_ping và trip_route.deviation_metrics_json cho thấy xe đi lệch tuyến và dừng bất thường giữa chuyến (vehicle_door_sensor mở–đóng cửa phụ/sau và cabin_occupancy_sensor tăng passenger_count_est), kèm support_case khách khiếu nại bị ghép khách/đơn ngoài luồng trong khi trip_offer/trip_event không có chuyến ghép hợp lệ.",
+    "UNAUTHORIZED_TRIP_POOLING.2: khai hệ thống tự động ghép chuyến/đơn nhưng trip_offer và delivery_order không có lệnh ghép nào trong khung giờ chuyến."
+  ],
+  "supported": [
+    "UNAUTHORIZED_TRIP_POOLING.2: trip_offer, trip_event hoặc delivery_order ghi nhận chuyến/đơn ghép được hệ thống điều phối hợp lệ theo policy_config.",
+    "UNAUTHORIZED_TRIP_POOLING.1/UNAUTHORIZED_TRIP_POOLING.3: communication_log/support_case khách xác nhận yêu cầu dừng đón thêm người quen hoặc ghé điểm phụ; hoặc map_context (tắc đường/sự cố)/depot_repair_order khớp điểm dừng trong driver_gps_ping và vehicle_door_sensor không ghi nhận mở cửa đón khách."
+  ],
+  "insufficient": [
+    "Chỉ có điểm dừng ngắn hoặc đi lệch nhẹ trên trip_route/driver_gps_ping nhưng không có support_case khiếu nại, không có communication_log và không có dữ liệu vehicle_door_sensor/cabin_occupancy_sensor xác nhận có thêm khách."
+  ]
+}

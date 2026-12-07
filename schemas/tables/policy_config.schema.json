@@ -211,6 +211,18 @@
       ],
       "default": null,
       "title": "Use Case Codes Json"
+    },
+    "stance": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Stance"
     }
   },
   "required": [

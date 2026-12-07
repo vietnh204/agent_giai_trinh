@@ -3,9 +3,7 @@
     "Có mâu thuẫn trực tiếp ở bảng [FOUND] → CONTRADICTED, không hạ xuống INSUFFICIENT_EVIDENCE.",
     "trip_event event_received_at chỉ trễ vài giây (vd 5s) khi không có lỗi đồng bộ (bác bỏ khai app trễ/không đồng bộ).",
     "delivery_order.otp_result=\"VERIFIED\" + payment_transaction SETTLED (bác bỏ \"không OTP/hủy hàng\"); payment_transaction SETTLED đủ tiền khớp trip_fare (bác bỏ \"khách trả thiếu\").",
-    "vehicle_registry hết hạn (inspection_valid_until < ngày chuyến không có đổi xe hiệu lực, temporary_approval_to < ngày chuyến).",
     "map_context EXPIRED_BEFORE_TRIP chỉ CONTRADICTED khi kèm bằng chứng trực tiếp ở bảng khác (vd DRIVER nhờ khách hủy / GPS xa điểm đón 3 km).",
-    "account_security_log chỉ CONTRADICTED khi (face_match_score < 0.4 + liveness < 0.4) HOẶC đăng nhập thành phố khác.",
     "Chat thô tục/nhờ hủy do DRIVER gửi; pin cao khi khai hết pin; cờ mock|automation|rooted|autoclick; BOT_AUTO_ACCEPT response_time_ms < 200ms đều.",
     "trip_media.exif_time sau chuyến hoặc similar_media_ids_json trỏ ảnh cũ."
   ],
