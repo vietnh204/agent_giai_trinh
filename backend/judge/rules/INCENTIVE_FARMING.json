@@ -1,0 +1,15 @@
+{
+  "contradicted": [
+    "[.1] driver_incentive_progress completed_trips đạt mốc trong cửa sổ khuyến mãi VÀ trip_route chuỗi nhiều chuyến ngắn (<400 m) liên tiếp cùng 1 khách/tuyến VÀ thời điểm sát giờ chốt thưởng → chia nhỏ chuyến cày thưởng.",
+    "[.2] chuỗi 4+ chuyến siêu ngắn liên tiếp cùng khách trong thời gian ngắn, quãng đường mỗi chuyến <500 m → không phải nhu cầu di chuyển thật.",
+    "[.3] một hành trình lớn được chia thành nhiều cuốc ngắn liên tiếp cùng tuyến để đạt mốc bonus → giả tạo khối lượng vận chuyển."
+  ],
+  "supported": [
+    "[.1] khách chủ động đặt nhiều chuyến ngắn liên tiếp (communication_log/support_case từ CUSTOMER xác nhận) để đi giữa các văn phòng gần nhau VÀ khách khác nhau → không phải tài xế chia nhỏ.",
+    "[.2] đặc thù khu vực công nghiệp/dân cư có nhiều nhu cầu di chuyển ngắn VÀ map_context khớp vị trí VÀ khách khác nhau → nhận theo điều phối, không cày thưởng."
+  ],
+  "insufficient": [
+    "[.1] chỉ có nhiều đơn cùng quán/khu vực nhưng không đủ dữ liệu để kết luận chia nhỏ chuyến → INSUFFICIENT_EVIDENCE.",
+    "[.2] chỉ có tín hiệu nhiều cuốc ngắn mà không có driver_incentive_progress hay communication_log khách xác nhận → INSUFFICIENT_EVIDENCE."
+  ]
+}

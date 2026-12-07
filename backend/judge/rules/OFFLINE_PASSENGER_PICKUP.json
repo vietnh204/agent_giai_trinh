@@ -1,0 +1,15 @@
+{
+  "contradicted": [
+    "[.1] driver_status_log status=OFFLINE trong toàn bộ chuyến VÀ driver_gps_ping chạy liên tục ≥30 phút (speed 35-45 km/h) VÀ vehicle_door_sensor mở cửa tại điểm dừng VÀ cabin_occupancy_sensor phát hiện người trong khoang → chở khách ngoài app.",
+    "[.2] app_event_log trạng thái tài khoản OFFLINE toàn đoạn VÀ driver_gps_ping dừng đón (speed=0 trong bán kính 200 m) rồi di chuyển liên tục ≥5 km VÀ cảm biến cửa mở/đóng tại điểm dừng → đón khách ngoài luồng.",
+    "[.3] driver_status_log OFFLINE do kết thúc ca (status_source=DRIVER) VÀ driver_gps_ping di chuyển cùng hướng ngắn VÀ cabin_occupancy_sensor không phát hiện hành khách lạ → chở người quen cùng hướng, không phải đón khách ngoài."
+  ],
+  "supported": [
+    "[.1] driver_status_log OFFLINE nhưng vehicle_door_sensor chập mạch báo mở liên tục khi xe chạy đến xưởng, không có cabin_occupancy_sensor xác nhận có khách → không chở khách.",
+    "[.2] hết ca tắt ứng dụng để chở em trai đi làm cùng hướng, hoàn toàn không phải đón khách ngoài → lý do đáng chấp nhận."
+  ],
+  "insufficient": [
+    "[.1] cảm biến cửa chập mạch nhưng không có cabin_occupancy_sensor/dome_light_scan xác nhận có người vào khoang → INSUFFICIENT_EVIDENCE.",
+    "[.2] chỉ có GPS di chuyển khi OFFLINE mà không có cảm biến cửa/cảm biếnoccupancy khách → INSUFFICIENT_EVIDENCE."
+  ]
+}

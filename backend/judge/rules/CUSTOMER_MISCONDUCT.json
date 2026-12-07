@@ -1,9 +1,0 @@
-{
-  "contradicted": [],
-  "supported": [
-    "CUSTOMER_MISCONDUCT.2: communication_log có tin CUSTOMER chửi/đe dọa TRƯỚC tin DRIVER và tin DRIVER không chửi bới thô tục (không coi lời đáp cứng rắn như \"nói chuyện cho đàng hoàng\" là bác bỏ)."
-  ],
-  "insufficient": [
-    "Khai khách chửi/xúc phạm qua điện thoại (CALL) và communication_log chỉ có bản ghi CALL không có transcript/nội dung → INSUFFICIENT_EVIDENCE."
-  ]
-}

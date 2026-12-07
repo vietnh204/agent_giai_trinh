@@ -1,9 +1,17 @@
 {
-  "contradicted": [],
+  "contradicted": [
+    "[.1] account_link link_type=SHARED_DEVICE hoặc TRANSFER_IN (dùng chung thiết bị/IP/thanh toán với khách) VÀ payment_transaction có tiền hoàn về tài khoản liên kết sau chuyến (ref_trip_id = trip_id) VÀ trip_route actual_distance_m thấp (≤1 km) → cuốc ảo, không có nhu cầu đi lại thật.",
+    "[.2] account_link trips_together_count cao (≥14 chuyến/30 ngày) với cùng khách VÀ payment_transaction tiền quay lại về tài khoản liên kết → thông đồng cày thưởng, cuốc không thật.",
+    "[.3] trip_route quãng đường ngắn lặp lại nhưng map_context không có đa giác khớp vị trí chuyến (không phải khu công nghiệp/bến xe/ngõ hẹp) → không đủ căn cứ đặc thù khu vực."
+  ],
   "supported": [
-    "FAKE_TRIP.1: thanh toán CARD SETTLED khớp trip_route bình thường + support_case khách xác nhận 5 sao + account_link yếu (ACQUAINTANCE, không SHARED_DEVICE, không TRANSFER_IN) dù trip_event trống."
+    "[.1] account_link yếu (ACQUAINTANCE, không SHARED_DEVICE, không TRANSFER_IN) VÀ payment_transaction CARD SETTLED khớp trip_route bình thường VÀ support_case khách xác nhận 5 sao → người quen đặt thật để ủng hộ.",
+    "[.2] account_link liên kết yếu, thanh toán thẻ hợp lệ, không có tiền quay lại → quan hệ thật, không phải thông đồng.",
+    "[.3] trip_route quãng đường ngắn VÀ map_context có khu công nghiệp/khu dân cư/bến xe/ngõ hẹp ACTIVE_IN_WINDOW khớp vị trí → đặc thù khu vực explains chuyến ngắn."
   ],
   "insufficient": [
-    "account_link ACQUAINTANCE + TRANSFER_IN (tuyệt đối không SUPPORTED)."
+    "[.1] có liên kết quen biết nhưng chỉ là bối cảnh, không có tiền quay lại hay bằng chứng thông đồng → INSUFFICIENT_EVIDENCE.",
+    "[.2] có hồ sơ khu công nghiệp nhưng không có đa giác khớp vị trí chuyến → INSUFFICIENT_EVIDENCE.",
+    "[.3] chỉ có tín hiệu rủi ro chung (quen biết, cùng khu vực) mà không có bằng chứng DB/hệ thống độc lập → INSUFFICIENT_EVIDENCE."
   ]
 }

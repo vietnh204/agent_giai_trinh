@@ -1,7 +1,16 @@
 {
   "contradicted": [
-    "max_implied_kmh > 150 km/h (vd >1000 km/h trong 10s, provider=GPS) không có TUNNEL/GPS_QUALITY_ZONE hiệu lực trong map_context (kể cả mock_location=0)."
+    "[.1] driver_gps_ping max_implied_kmh > 150 km/h hoặc bước nhảy tọa độ phi vật lý (vd >1 km trong <30 giây) VÀ không có TUNNEL/GPS_QUALITY_ZONE hiệu lực trong map_context VÀ device_info mock_location=1 hoặc rooted=1 hoặc attestation_result=FAIL → giả lập vị trí.",
+    "[.2] device_info mock_location=1, rooted=1, attestation_result=FAIL nhưng độ chính xác GPS tốt (accuracy_m thấp) → không phải thiết bị cũ kém, là can thiệp vị trí.",
+    "[.3] app_event_log network_type=4G/WIFI, api_latency_ms < 1000, không có error_code VÀ ping nhận đúng giờ (không gửi muộn) VÀ tọa độ vẫn nhảy xa → không phải mạng yếu."
   ],
-  "supported": [],
-  "insufficient": []
+  "supported": [
+    "[.1] driver_gps_ping sai số lớn nhưng trồi nhỏ, không có mock_location, map_context có GPS_QUALITY_ZONE (hầm/tầng hầm/cao ốc) khớp vị trí → thiết bị thật, GPS bị ảnh hưởng môi trường.",
+    "[.2] device_info đời cũ, accuracy_m cao, attestation đạt, không có mock flag → thiết bị thật có chất lượng GPS kém."
+  ],
+  "insufficient": [
+    "[.1] nhảy xa trong thời gian ngắn nhưng không có vùng GPS kém và không có cờ mock → INSUFFICIENT_EVIDENCE.",
+    "[.2] mạng yếu nhưng không có log đồng bộ/kết nối rõ ràng → INSUFFICIENT_EVIDENCE.",
+    "[.3] thiếu GPS/ảnh mờ/UNREADABLE không phải CONTRADICTED."
+  ]
 }

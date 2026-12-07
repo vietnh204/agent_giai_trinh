@@ -1,24 +1,19 @@
 {
   "contradicted": [
-    "Có mâu thuẫn trực tiếp ở bảng [FOUND] → CONTRADICTED, không hạ xuống INSUFFICIENT_EVIDENCE.",
-    "trip_event event_received_at chỉ trễ vài giây (vd 5s) khi không có lỗi đồng bộ (bác bỏ khai app trễ/không đồng bộ).",
-    "delivery_order.otp_result=\"VERIFIED\" + payment_transaction SETTLED (bác bỏ \"không OTP/hủy hàng\"); payment_transaction SETTLED đủ tiền khớp trip_fare (bác bỏ \"khách trả thiếu\").",
-    "vehicle_registry hết hạn (inspection_valid_until < ngày chuyến không có đổi xe hiệu lực, temporary_approval_to < ngày chuyến).",
-    "map_context EXPIRED_BEFORE_TRIP chỉ CONTRADICTED khi kèm bằng chứng trực tiếp ở bảng khác (vd DRIVER nhờ khách hủy / GPS xa điểm đón 3 km).",
-    "account_security_log chỉ CONTRADICTED khi (face_match_score < 0.4 + liveness < 0.4) HOẶC đăng nhập thành phố khác.",
-    "Chat thô tục/nhờ hủy do DRIVER gửi; pin cao khi khai hết pin; cờ mock|automation|rooted|autoclick; BOT_AUTO_ACCEPT response_time_ms < 200ms đều.",
-    "trip_media.exif_time sau chuyến hoặc similar_media_ids_json trỏ ảnh cũ."
+    "[.1] Có mâu thuẫn trực tiếp ở bảng [FOUND] → CONTRADICTED, không hạ xuống INSUFFICIENT_EVIDENCE.",
+    "[.2] trip_event event_received_at chỉ trễ vài giây (vd 5s) khi không có lỗi đồng bộ (bác bỏ khai app trễ/không đồng bộ).",
+    "[.3] delivery_order.otp_result=\"VERIFIED\" + payment_transaction SETTLED (bác bỏ \"không OTP/hủy hàng\"); payment_transaction SETTLED đủ tiền khớp trip_fare (bác bỏ \"khách trả thiếu\").",
+    "[.4] cờ mock_location=1, automation_flag=1, rooted=1, attestation_result=FAIL, hoặc response_time_ms < 200ms đều → mâu thuẫn với lời khai không dùng phần mềm tự động.",
+    "[.5] Chat thô tục/nhờ hủy do DRIVER gửi; pin cao khi khai hết pin."
   ],
   "supported": [
-    "SUPPORTED chỉ khi không có mâu thuẫn ở bảng [FOUND] nào VÀ có bằng chứng DB/hệ thống độc lập khớp nguyên nhân cốt lõi.",
-    "SYSTEM_VERIFIED (ROAD_CLOSURE_CONFIRMED, MAINTENANCE_VISIT_CONFIRMED...).",
-    "Sạc điện: map_context CHARGING_STATION (ACTIVE_IN_WINDOW) khớp khung giờ + driver_gps_ping có speed=0.0 tại khung giờ sạc (KHÔNG đòi hóa đơn/OCR hay depot_repair_order, không hạ IE vì xe chạy trước giờ sạc).",
-    "Không hạ xuống INSUFFICIENT_EVIDENCE chỉ vì bảng của lý do khác đang NO_EVENT."
+    "[.1] SUPPORTED chỉ khi không có mâu thuẫn ở bảng [FOUND] nào VÀ có bằng chứng DB/hệ thống độc lập khớp nguyên nhân cốt lõi.",
+    "[.2] SYSTEM_VERIFIED (ROAD_CLOSURE_CONFIRMED, MAINTENANCE_VISIT_CONFIRMED, VEHICLE_BREAKDOWN_CONFIRMED...).",
+    "[.3] Không hạ xuống INSUFFICIENT_EVIDENCE chỉ vì bảng của lý do khác đang NO_EVENT."
   ],
   "insufficient": [
-    "Các trường hợp còn lại, đặc biệt khi thiếu xác minh độc lập hoặc tín hiệu hai chiều/tự khai.",
-    "Mâu thuẫn/sai lệch chi tiết chỉ trong dữ liệu tự khai (support_case created_by=\"DRIVER\" khác tên đồ vật) hoặc DRIVER tự hủy thiếu chat khách.",
-    "map_context EXPIRED_BEFORE_TRIP đơn lẻ không kèm bằng chứng bảng khác.",
-    "Triệu chứng/hành động đơn lẻ (screen_on=0 + speed=0 không chứng minh \"quên trong túi\"; last_boot_at không lỗi crash; accuracy_m cao không GPS_QUALITY_ZONE; ảnh/OCR tự nộp không map_context sự cố) hoặc chỉ có tín hiệu rủi ro chung. Thiếu GPS/ảnh mờ/UNREADABLE không phải CONTRADICTED."
+    "[.1] Các trường hợp còn lại, đặc biệt khi thiếu xác minh độc lập hoặc tín hiệu hai chiều/tự khai.",
+    "[.2] Mâu thuẫn/sai lệch chi tiết chỉ trong dữ liệu tự khai (support_case created_by=\"DRIVER\" khác tên đồ vật) hoặc DRIVER tự hủy thiếu chat khách.",
+    "[.3] Triệu chứng/hành động đơn lẻ (screen_on=0 + speed=0 không chứng minh \"quên trong túi\"; last_boot_at không lỗi crash; accuracy_m cao không GPS_QUALITY_ZONE; ảnh/OCR tự nộp không map_context sự cố) hoặc chỉ có tín hiệu rủi ro chung. Thiếu GPS/ảnh mờ/UNREADABLE không phải CONTRADICTED."
   ]
 }

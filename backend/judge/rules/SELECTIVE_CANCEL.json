@@ -1,9 +1,17 @@
 {
   "contradicted": [
-    "SELECTIVE_CANCEL.3: trip_offer distance_to_pickup_m lớn (vd 1200m) + cancel_reason_code=\"PICKUP_TOO_FAR\" không có map_context TRAFFIC_JAM khớp giờ khi khai \"kẹt cứng tê liệt\"."
+    "[.1] trip_offer hiển thị distance_to_pickup_m nhỏ (≤1.200 m) và giá thấp, tài xế nhận rồi hủy do lý do \"điểm đón quá xa\" → mâu thuẫn, lý do không chính xác.",
+    "[.2] app_event_log có lỗi đồng bộ/lag nhưng trip_offer đã hiển thị và tài xế phản hồi trong thời gian bình thường (response_time_ms ≥1 giây) → không phải nhận nhầm do app lag.",
+    "[.3] depot_repair_order ticket_created_at tạo sau sự kiện/ghi bù muộn, hoặc sau khi hủy vẫn nhận thêm chuyến khác → hồ sơ sự cố xe không đáng tin cậy."
   ],
-  "supported": [],
+  "supported": [
+    "[.1] communication_log có tin nhắn khách yêu cầu hủy/đổi điểm trước trip_event CANCEL, cancel_by=CUSTOMER → khách yêu cầu hủy.",
+    "[.2] driver_gps_ping cho thấy xe chờ tại điểm đón (speed=0 ≤200 m) trong thời gian chờ quy định, communication_log gọi khách không nghe, trip_event CANCEL sau đó → khách không xuất hiện.",
+    "[.3] depot_repair_order có phiếu sửa cùng thời gian sau sự kiện, support_case xác nhận sự cố xe → xe gặp sự cố sau khi nhận chuyến."
+  ],
   "insufficient": [
-    "SELECTIVE_CANCEL.8: khai sự cố sức khỏe đột xuất chỉ có support_case(created_by=\"DRIVER\") → INSUFFICIENT_EVIDENCE (kể cả khi vẫn ONLINE hay nhận trip_offer khác sau >=15 phút: không chứng minh hay bác bỏ được lý do y tế)."
+    "[.1] có vùng cấm dừng nhưng không có đa giác khớp điểm đón → INSUFFICIENT_EVIDENCE.",
+    "[.2] không có dữ liệu nhiên liệu/pin liên quan chuyến → INSUFFICIENT_EVIDENCE.",
+    "[.3] chỉ có support_case created_by=\"DRIVER\" về sức khỏe/an toàn, không có hồ sơ y tế độc lập → INSUFFICIENT_EVIDENCE."
   ]
 }

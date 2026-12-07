@@ -1,7 +1,17 @@
 {
-  "contradicted": [],
-  "supported": [],
+  "contradicted": [
+    "[.1] device_info location_permission=ALWAYS và không có sự kiện đóng app (app_event_log event_type khác FORCED_LOGOUT/SESSION_LOST) → quyền vị trí không bị tắt thủ công.",
+    "[.2] device_info battery_level còn cao (>30%) khi tài xế khai hết pin/sập nguồn, không có log cạn pin → lời khai không khớp bằng chứng thiết bị.",
+    "[.3] device_info không có sự kiện đổi/khởi động lại thiết bị giữa chuyến, account_security_log không có đăng nhập mới → không thay đổi thiết bị."
+  ],
+  "supported": [
+    "[.1] device_info battery_level thấp (≤5%) trước khoảng trống GPS VÀ driver_status_log status=OFFLINE trong khoảng trống VÀ sau đó khởi động lại (last_boot_at sau gap) → điện thoại hết pin/sập nguồn giữa chuyến.",
+    "[.2] map_context hầm/khu vực sóng yếu ACTIVE_IN_WINDOW khớp khoảng trống GPS VÀ driver_gps_ping có gap lớn rồi gửi bù (received_at/client_time chênh lệch) → mất kết nối do vùng kín.",
+    "[.3] app_event_log có event_type CRASH/SESSION_LOST cùng thời điểm với khoảng trống GPS VÀ driver_status_log mất phiên đăng nhập → ứng dụng crash/mất phiên."
+  ],
   "insufficient": [
-    "GPS_OFF: PERMISSION_REVOKED khi khai máy nóng tự ngắt."
+    "[.1] có vùng hầm nhưng không có đa giác khớp vị trí mất tín hiệu → INSUFFICIENT_EVIDENCE.",
+    "[.2] app crash xảy ra sau khi khoảng trống GPS kết thúc → không giải thích được khoảng trống.",
+    "[.3] quyền bị thu hồi nhiều lần trong ca (không phải vô tình một lần) → INSUFFICIENT_EVIDENCE."
   ]
 }

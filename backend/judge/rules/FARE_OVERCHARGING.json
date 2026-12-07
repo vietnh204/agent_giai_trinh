@@ -1,0 +1,17 @@
+{
+  "contradicted": [
+    "[.1] trip_fare final_fare khớp quoted_fare VÀ payment_transaction SETTLED bằng số tiền app VÀ không có support_case khách khiếu nại thu dư → thu đúng cước, không thu lố.",
+    "[.2] khách khiếu nại thu dư nhưng không có hóa đơn/ảnh chuyển khoản và trip_fare không có adjustment lẻ → không đủ bằng chứng thu thêm phụ phí.",
+    "[.3] tiền dư/tiền boa do khách chủ động để lại (communication_log khách xác nhận) không phải tài xế cố tình thu lố."
+  ],
+  "supported": [
+    "[.1] support_case created_by=CUSTOMER khiếu nại thu dư VÀ trip_fare final_fare > quoted_fare vượt ngưỡng quy định (>10%) VÀ không có merchant_complaint về thiếu hàng → tài xế thu tiền mặt cao hơn cước app.",
+    "[.2] communication_log khách nh/thu thêm phụ phí không công bố (vd phí cổng sân bay không được đồng ý trước) VÀ trip_fare adjustments_json không ghi nhận → tự ý thu thêm.",
+    "[.3] trip_fare final_fare khớp quoted_fare VÀ communication_log khách đồng ý cộng phí thêm (điểm dừng thêm, phí cổng) VÀ adjustments_json có ghi nhận → thu thêm có cộng đồng ý."
+  ],
+  "insufficient": [
+    "[.1] khách phản ánh thu dư nhưng chỉ là lời một bên, không có trip_fare/hóa đơn đối chiếu → INSUFFICIENT_EVIDENCE.",
+    "[.2] tiền 20.000đ tiền dư làm tiền boa do trời mưa, khách chủ động → không phải thu lố.",
+    "[.3] đối chiếu cước hệ thống và hóa đơn/ảnh chuyển khoản thiếu → INSUFFICIENT_EVIDENCE."
+  ]
+}

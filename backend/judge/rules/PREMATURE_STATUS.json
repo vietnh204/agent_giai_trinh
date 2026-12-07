@@ -1,9 +1,0 @@
-{
-  "contradicted": [
-    "PREMATURE_STATUS.4: khai \"bấm nhầm\" khi app_event_log NO_EVENT và GPS chạy ~25 km/h xa điểm đón."
-  ],
-  "supported": [
-    "PREMATURE_STATUS.1: accuracy_m cao/CELL + GPS_QUALITY_ZONE/rìa điểm đón."
-  ],
-  "insufficient": []
-}

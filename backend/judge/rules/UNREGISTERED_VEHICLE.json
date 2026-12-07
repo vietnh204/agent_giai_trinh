@@ -1,9 +1,0 @@
-{
-  "contradicted": [],
-  "supported": [
-    "UNREGISTERED_VEHICLE: xe chính có depot_repair_order có check_in/check_out thực tế — KHÔNG coi check_in=NULL/chỉ có ticket_created_at là đang sửa — hoặc đổi xe PENDING/APPROVED_TEMP khớp giờ dù approval_status=\"PENDING\"."
-  ],
-  "insufficient": [
-    "UNREGISTERED_VEHICLE.1: depot_repair_order có check_in=NULL & check_out=NULL (chỉ có ticket_created_at) → TUYỆT ĐỐI KHÔNG chọn SUPPORTED → INSUFFICIENT_EVIDENCE."
-  ]
-}

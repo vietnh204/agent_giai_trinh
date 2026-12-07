@@ -1,7 +1,0 @@
-{
-  "contradicted": [
-    "account_link SHARED_DEVICE + nhiều REFUND về tài khoản liên kết (kể cả delivery_order ghi MISSING_ITEM)."
-  ],
-  "supported": [],
-  "insufficient": []
-}
