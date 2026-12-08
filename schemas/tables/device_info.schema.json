@@ -23,7 +23,6 @@
       "type": "string"
     },
     "observed_at": {
-      "description": "mỗi dòng là một snapshot (battery_level theo thời gian)",
       "format": "date-time",
       "title": "Observed At",
       "type": "string"
@@ -196,31 +195,6 @@
       ],
       "default": null,
       "title": "Automation Flag"
-    },
-    "first_seen_at": {
-      "anyOf": [
-        {
-          "format": "date-time",
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "First Seen At"
-    },
-    "linked_account_count": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Linked Account Count"
     }
   },
   "required": [

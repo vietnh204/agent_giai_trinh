@@ -100,20 +100,25 @@ def init_db() -> None:
 # Tên bảng/cột lấy từ hằng số bên dưới (không phải input người dùng) nên nối chuỗi SQL được.
 _KEY_COLUMNS = {
     "cases": {"violation_type": "VARCHAR(64)", "violation_from": "DATETIME", "violation_to": "DATETIME",
-              "order_id": "VARCHAR(64)", "account_id": "VARCHAR(64)"},
+              "order_id": "VARCHAR(64)"},
     "explanations": {"reason_code": "VARCHAR(64)", "evidence_ids_json": "TEXT"},
+    "trips": {"customer_ref": "VARCHAR(64)", "service_type": "VARCHAR(32)", "pickup_lat": "FLOAT", "pickup_lon": "FLOAT", "rating": "INTEGER"},
     # bảng phụ tra theo driver_ref hoặc device_id + cửa sổ thời gian
     "driver_gps_ping": {"device_id": "TEXT"},
     "driver_status_log": {"device_id": "TEXT"},
     "communication_log": {"device_id": "TEXT"},
-    "trip_event": {"case_id": "VARCHAR(64)", "source": "VARCHAR(128)", "source_ref": "VARCHAR(128)"},
-    "policy_config": {"status": "VARCHAR(32)", "title": "VARCHAR(256)", "clause_id": "VARCHAR(64)", "section": "VARCHAR(64)", "text": "TEXT", "document_ref": "VARCHAR(256)", "approved_by_ref": "VARCHAR(64)", "synthetic": "INTEGER", "source_ref": "VARCHAR(128)", "use_case_codes_json": "TEXT", "stance": "VARCHAR(32)"},
+    "trip_event": {"source": "VARCHAR(128)", "source_ref": "VARCHAR(128)"},
+    "policy_config": {"status": "VARCHAR(32)", "title": "VARCHAR(256)", "clause_id": "VARCHAR(64)", "section": "VARCHAR(64)", "text": "TEXT", "document_ref": "VARCHAR(256)", "approved_by_ref": "VARCHAR(64)", "source_ref": "VARCHAR(128)", "use_case_codes_json": "TEXT", "rule_params_json": "TEXT", "stance": "VARCHAR(32)"},
     "delivery_order": {"cod_amount": "REAL"},
-    "payment_transaction": {"settled_at": "DATETIME"},
+    "payment_transaction": {"settled_at": "DATETIME", "ref_order_id": "TEXT"},
+    "trip_media": {"order_id": "TEXT"},
+    "support_case": {"order_id": "TEXT"},
+    "reviewer_decisions": {"analysis_id": "VARCHAR(64)"},
+    "driver_incentive_progress": {"qualifying_trip_ids_json": "TEXT DEFAULT '[]'"},
 }
 _KEY_INDEXES = [  # (tên, bảng, cột)
     ("ix_cases_driver_ref", "cases", "driver_ref"), ("ix_cases_trip_id", "cases", "trip_id"),
-    ("ix_cases_order_id", "cases", "order_id"), ("ix_cases_account_id", "cases", "account_id"),
+    ("ix_cases_order_id", "cases", "order_id"),
     ("ix_explanations_case_id", "explanations", "case_id"),
     ("ix_gps_device_time", "driver_gps_ping", "device_id, created_at"),
     ("ix_status_device_time", "driver_status_log", "device_id, from_time"),
@@ -123,6 +128,9 @@ _KEY_INDEXES = [  # (tên, bảng, cột)
     ("ix_offer_trip", "trip_offer", "trip_id"),
     ("ix_repair_driver_time", "depot_repair_order", "driver_ref, check_in"),
     ("ix_link_account", "account_link", "account_id"),
+    ("ix_media_order", "trip_media", "order_id"),
+    ("ix_support_order", "support_case", "order_id"),
+    ("ix_pay_order", "payment_transaction", "ref_order_id"),
 ]
 
 

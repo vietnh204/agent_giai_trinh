@@ -19,7 +19,6 @@
       "type": "string"
     },
     "status": {
-      "description": "ONLINE, OFFLINE, BUSY, IN_SHIFT",
       "title": "Status",
       "type": "string"
     },
@@ -51,36 +50,7 @@
         }
       ],
       "default": null,
-      "description": "DRIVER, SESSION_EXPIRED, CRASH, TIMEOUT, SYSTEM",
       "title": "Status Source"
-    },
-    "app_state": {
-      "anyOf": [
-        {
-          "enum": [
-            "FOREGROUND",
-            "BACKGROUND"
-          ],
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "App State"
-    },
-    "screen_on": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Screen On"
     },
     "last_heartbeat_at": {
       "anyOf": [
@@ -118,30 +88,6 @@
       ],
       "default": null,
       "title": "Shift Id"
-    },
-    "queue_id": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Queue Id"
-    },
-    "queue_zone": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Queue Zone"
     },
     "device_id": {
       "anyOf": [

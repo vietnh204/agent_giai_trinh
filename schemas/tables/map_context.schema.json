@@ -15,7 +15,6 @@
       "title": "Id"
     },
     "context_type": {
-      "description": "TRAFFIC, INCIDENT, ROAD_BAN, WEATHER, SPEED_LIMIT, POI, GEOFENCE",
       "title": "Context Type",
       "type": "string"
     },
@@ -41,7 +40,6 @@
         }
       ],
       "default": null,
-      "description": "shortcut: lọc theo vùng ở tầng ứng dụng; cần R-tree/SpatiaLite nếu dữ liệu lớn",
       "title": "Polygon Geojson"
     },
     "valid_from": {
@@ -106,18 +104,6 @@
       "default": null,
       "title": "Map Version"
     },
-    "speed_limit_kmh": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Speed Limit Kmh"
-    },
     "restriction_type": {
       "anyOf": [
         {
@@ -141,19 +127,6 @@
       ],
       "default": null,
       "title": "Accessibility Note"
-    },
-    "gps_quality_zone": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "1 = khu vực GPS kém (hầm, nhà cao tầng)",
-      "title": "Gps Quality Zone"
     }
   },
   "required": [

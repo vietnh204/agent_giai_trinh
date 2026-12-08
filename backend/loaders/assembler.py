@@ -92,13 +92,13 @@ class CaseAssembler:
                     "lat": r.lat,
                     "lon": r.lon,
                     "accuracy_m": r.accuracy_m,
-                    "speed": r.speed,
+                    "speed_kmh": r.speed_kmh,
+                    "speed": r.speed_kmh,
                     "heading": r.heading,
                     "provider": r.provider,
                     "satellite_count": r.satellite_count,
                     "is_background": r.is_background,
                     "is_mock_flag": r.is_mock_flag,
-                    "gap_seconds": r.gap_seconds,
                     "device_id": r.device_id,
                 }
                 for r in gps_rows

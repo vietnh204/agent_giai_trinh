@@ -15,16 +15,22 @@ class AccountLinkRow(BaseModel):
     id: int | None = Field(None)
     account_id: str = Field(...)
     related_account_id: str = Field(...)
-    link_type: str = Field(..., description='DEVICE, IP, PAYMENT, DECLARED_RELATION, BUSINESS')
-    link_strength: float | None = Field(None)
-    first_seen: datetime | None = Field(None)
-    last_seen: datetime | None = Field(None)
+    related_account_role: Literal['CUSTOMER', 'MERCHANT', 'DRIVER'] = Field(...)
+    link_type: Literal['REPEAT_PAIR', 'SHARED_DEVICE', 'SHARED_PAYMENT', 'SHARED_IP', 'CIRCULAR_CASHFLOW', 'REFERRAL'] = Field(...)
+    risk_level: Literal['LOW', 'MEDIUM', 'HIGH'] | None = Field(None)
+    first_seen: datetime = Field(...)
+    last_seen: datetime = Field(...)
     shared_device_ids_json: str | None = Field(None)
     shared_ip_count: int | None = Field(None)
     shared_instrument_count: int | None = Field(None)
     trips_together_count: int | None = Field(None)
     trips_together_30d: int | None = Field(None)
+    customer_total_trips_30d: int | None = Field(None)
+    repeat_trip_ratio: float | None = Field(None)
+    promo_trips_together_count: int | None = Field(None)
+    circular_transfer_count: int | None = Field(None)
     merchant_orders_count: int | None = Field(None)
+    source_ref: str | None = Field(None)
 
 
 class AgentSuggestionsRow(BaseModel):
@@ -73,10 +79,10 @@ class AppEventLogRow(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: int | None = Field(None)
-    driver_ref: str | None = Field(None, description='NULL với sự cố toàn nền tảng')
+    driver_ref: str = Field(...)
     device_id: str | None = Field(None)
     trip_id: str | None = Field(None)
-    event_type: str = Field(..., description='CRASH, API_ERROR, LAG, SYNC, PUSH, ACTION, PLATFORM_INCIDENT')
+    event_type: str = Field(...)
     client_time: datetime | None = Field(None)
     server_time: datetime | None = Field(None)
     api_latency_ms: int | None = Field(None)
@@ -84,10 +90,6 @@ class AppEventLogRow(BaseModel):
     app_version: str | None = Field(None)
     os_version: str | None = Field(None)
     network_type: str | None = Field(None)
-    incident_id: str | None = Field(None)
-    incident_scope: str | None = Field(None)
-    incident_start: datetime | None = Field(None)
-    incident_end: datetime | None = Field(None)
 
 
 class CabinOccupancySensorRow(BaseModel):
@@ -142,7 +144,7 @@ class CasesRow(BaseModel):
 
     id: int | None = Field(None)
     case_id: str = Field(...)
-    trip_id: str = Field(...)
+    trip_id: str | None = Field(None)
     driver_ref: str = Field(...)
     tenant_id: str = Field(...)
     market: str = Field(...)
@@ -153,13 +155,12 @@ class CasesRow(BaseModel):
     flag_source: str = Field(...)
     case_version: int = Field(...)
     explanation_version: int = Field(...)
-    gps_availability: str = Field(...)
+    gps_availability: str | None = Field(None)
     status: str = Field(...)
     violation_type: str | None = Field(None)
     violation_from: datetime | None = Field(None)
     violation_to: datetime | None = Field(None)
     order_id: str | None = Field(None)
-    account_id: str | None = Field(None)
 
 
 class ChatMessagesRow(BaseModel):
@@ -203,7 +204,7 @@ class CodSettlementRow(BaseModel):
     cod_expected_amount: float | None = Field(None)
     cod_collected_amount: float | None = Field(None)
     cod_remitted_amount: float | None = Field(None)
-    remittance_status: str | None = Field(None)
+    remittance_status: Literal['PENDING_RECONCILIATION', 'REMITTED', 'SHORTFALL', 'OVERDUE_UNREMITTED', 'WAIVED_DIRECT_PAY', 'DISPUTED'] | None = Field(None)
     collected_at: datetime | None = Field(None)
     remitted_at: datetime | None = Field(None)
     due_at: datetime | None = Field(None)
@@ -228,8 +229,7 @@ class CommunicationLogRow(BaseModel):
     answered: int | None = Field(None)
     attempt_no: int | None = Field(None)
     sender_role: str | None = Field(None)
-    message_text: str | None = Field(None, description='hoặc bản tóm tắt')
-    moderation_flag: str | None = Field(None)
+    message_text: str | None = Field(None)
     device_id: str | None = Field(None)
 
 
@@ -274,7 +274,6 @@ class DepotRow(BaseModel):
     lat: float = Field(...)
     lon: float = Field(...)
     operational_status: str | None = Field(None)
-    gps_recorded_at: datetime | None = Field(None)
     source_ref: str | None = Field(None)
 
 
@@ -288,13 +287,10 @@ class DepotRepairOrderRow(BaseModel):
     driver_ref: str | None = Field(None)
     plate: str = Field(...)
     depot_id: str | None = Field(None)
-    depot_name: str | None = Field(None)
     is_partner: int | None = Field(None)
-    depot_lat: float | None = Field(None)
-    depot_lon: float | None = Field(None)
     check_in: datetime | None = Field(None)
     check_out: datetime | None = Field(None)
-    ticket_created_at: datetime | None = Field(None, description='so với check_in để phát hiện ghi bù')
+    ticket_created_at: datetime | None = Field(None)
     repair_items_json: str | None = Field(None)
     can_drive_after: int | None = Field(None)
     cost: float | None = Field(None)
@@ -310,7 +306,7 @@ class DeviceInfoRow(BaseModel):
     id: int | None = Field(None)
     device_id: str = Field(...)
     driver_ref: str = Field(...)
-    observed_at: datetime = Field(..., description='mỗi dòng là một snapshot (battery_level theo thời gian)')
+    observed_at: datetime = Field(...)
     model: str | None = Field(None)
     os_version: str | None = Field(None)
     app_version: str | None = Field(None)
@@ -325,8 +321,6 @@ class DeviceInfoRow(BaseModel):
     rooted: int | None = Field(None)
     attestation_result: str | None = Field(None)
     automation_flag: int | None = Field(None)
-    first_seen_at: datetime | None = Field(None)
-    linked_account_count: int | None = Field(None)
 
 
 class DriverGpsPingRow(BaseModel):
@@ -337,18 +331,17 @@ class DriverGpsPingRow(BaseModel):
     id: int | None = Field(None)
     driver_ref: str = Field(...)
     trip_id: str | None = Field(None)
-    created_at: datetime = Field(..., description='thời điểm thiết bị tạo ping')
-    received_at: datetime | None = Field(None, description='thời điểm server nhận')
+    created_at: datetime = Field(...)
+    received_at: datetime | None = Field(None)
     lat: float = Field(...)
     lon: float = Field(...)
     accuracy_m: float | None = Field(None)
-    speed: float | None = Field(None)
+    speed_kmh: float | None = Field(None)
     heading: float | None = Field(None)
     provider: Literal['GPS', 'WIFI', 'CELL'] | None = Field(None)
     satellite_count: int | None = Field(None)
     is_background: int | None = Field(None)
     is_mock_flag: int | None = Field(None)
-    gap_seconds: float | None = Field(None, description='so với ping trước (tính sẵn); distance_to_point tính lúc truy vấn vì phụ thuộc điểm cần so')
     device_id: str | None = Field(None)
 
 
@@ -369,6 +362,7 @@ class DriverIncentiveProgressRow(BaseModel):
     achieved_at: datetime | None = Field(None)
     status: str | None = Field(None)
     source_ref: str | None = Field(None)
+    qualifying_trip_ids_json: str | None = Field(None)
 
 
 class DriverStatusLogRow(BaseModel):
@@ -378,17 +372,13 @@ class DriverStatusLogRow(BaseModel):
 
     id: int | None = Field(None)
     driver_ref: str = Field(...)
-    status: str = Field(..., description='ONLINE, OFFLINE, BUSY, IN_SHIFT')
+    status: str = Field(...)
     from_time: datetime = Field(...)
     to_time: datetime | None = Field(None)
-    status_source: str | None = Field(None, description='DRIVER, SESSION_EXPIRED, CRASH, TIMEOUT, SYSTEM')
-    app_state: Literal['FOREGROUND', 'BACKGROUND'] | None = Field(None)
-    screen_on: int | None = Field(None)
+    status_source: str | None = Field(None)
     last_heartbeat_at: datetime | None = Field(None)
     heartbeat_gap_sec: int | None = Field(None)
     shift_id: str | None = Field(None)
-    queue_id: str | None = Field(None)
-    queue_zone: str | None = Field(None)
     device_id: str | None = Field(None)
 
 
@@ -446,18 +436,16 @@ class MapContextRow(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: int | None = Field(None)
-    context_type: str = Field(..., description='TRAFFIC, INCIDENT, ROAD_BAN, WEATHER, SPEED_LIMIT, POI, GEOFENCE')
+    context_type: str = Field(...)
     area_name: str | None = Field(None)
-    polygon_geojson: str | None = Field(None, description='shortcut: lọc theo vùng ở tầng ứng dụng; cần R-tree/SpatiaLite nếu dữ liệu lớn')
+    polygon_geojson: str | None = Field(None)
     valid_from: datetime | None = Field(None)
     valid_to: datetime | None = Field(None)
     severity: str | None = Field(None)
     source: str | None = Field(None)
     map_version: str | None = Field(None)
-    speed_limit_kmh: int | None = Field(None)
     restriction_type: str | None = Field(None)
     accessibility_note: str | None = Field(None)
-    gps_quality_zone: int | None = Field(None, description='1 = khu vực GPS kém (hầm, nhà cao tầng)')
 
 
 class PaymentTransactionRow(BaseModel):
@@ -467,20 +455,36 @@ class PaymentTransactionRow(BaseModel):
 
     id: int | None = Field(None)
     txn_id: str = Field(...)
-    driver_ref: str | None = Field(None)
-    txn_type: str = Field(..., description='PAYMENT, WALLET, CASH, REFUND, BONUS, PROMO')
+    driver_ref: str = Field(...)
+    ref_trip_id: str | None = Field(None)
+    ref_order_id: str | None = Field(None)
+    txn_type: Literal['TRIP_PAYMENT', 'COD_REMITTANCE', 'REFUND', 'BONUS', 'PROMO_DISCOUNT', 'FEE_ADJUSTMENT'] = Field(...)
+    method: Literal['CASH', 'WALLET', 'CARD', 'BANK_TRANSFER', 'CORPORATE', 'VOUCHER'] = Field(...)
     amount: float = Field(...)
     currency: str | None = Field(None)
-    status: str | None = Field(None)
-    method: str | None = Field(None, description='đã băm')
+    status: Literal['PENDING', 'PAID', 'SETTLED', 'FAILED', 'REFUNDED'] = Field(...)
     instrument_hash: str | None = Field(None)
-    created_at: datetime = Field(...)
-    ref_trip_id: str | None = Field(None)
-    counterpart_ref: str | None = Field(None, description='đã ẩn danh')
-    refund_reason: str | None = Field(None)
+    counterpart_ref: str | None = Field(None)
     promo_id: str | None = Field(None)
+    refund_reason: str | None = Field(None)
     gateway_error_code: str | None = Field(None)
+    created_at: datetime = Field(...)
     settled_at: datetime | None = Field(None)
+
+
+class PlatformIncidentRow(BaseModel):
+    """Dòng của bảng `platform_incident`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: int | None = Field(None)
+    incident_id: str = Field(...)
+    incident_scope: str = Field(...)
+    incident_type: str | None = Field(None)
+    incident_start: datetime = Field(...)
+    incident_end: datetime | None = Field(None)
+    description: str | None = Field(None)
+    source_ref: str | None = Field(None)
 
 
 class PolicyConfigRow(BaseModel):
@@ -495,23 +499,20 @@ class PolicyConfigRow(BaseModel):
     version: str = Field(...)
     tenant_id: str = Field(...)
     market: str = Field(...)
-    use_case_code: str | None = Field(None)
     clause_id: str = Field(...)
     section: str = Field(...)
     text: str = Field(...)
     document_ref: str | None = Field(None)
     approved_by_ref: str | None = Field(None)
     source_ref: str | None = Field(None)
-    synthetic: int | None = Field(None)
     effective_from: datetime = Field(...)
     effective_to: datetime | None = Field(None)
     rule_summary: str | None = Field(None)
     contract_type: str | None = Field(None)
-    allow_multi_app: int | None = Field(None)
-    wait_time_threshold_sec: int | None = Field(None)
     fee_rules_json: str | None = Field(None)
     promo_rules_json: str | None = Field(None)
     use_case_codes_json: str | None = Field(None)
+    rule_params_json: str | None = Field(None)
     stance: str | None = Field(None)
 
 
@@ -526,6 +527,7 @@ class ReviewerDecisionsRow(BaseModel):
     decision: str = Field(...)
     comment: str = Field(...)
     decided_at: datetime | None = Field(None)
+    analysis_id: str | None = Field(None)
 
 
 class ReviewsRow(BaseModel):
@@ -560,6 +562,7 @@ class SupportCaseRow(BaseModel):
     evidence_refs_json: str | None = Field(None)
     outcome: str | None = Field(None)
     handler_note: str | None = Field(None)
+    order_id: str | None = Field(None)
 
 
 class TicketReviewsRow(BaseModel):
@@ -603,13 +606,13 @@ class TripEventRow(BaseModel):
     event_id: str = Field(...)
     driver_ref: str = Field(...)
     trip_id: str | None = Field(None)
-    customer_ref: str | None = Field(None, description='đã ẩn danh/băm')
-    event_type: str = Field(..., description='CANCEL, PICKUP, STOP, COMPLETE, ROUTE_CHANGE...')
+    customer_ref: str | None = Field(None)
+    event_type: str = Field(...)
     actor: Literal['DRIVER', 'CUSTOMER', 'SYSTEM'] = Field(...)
     verification: Literal['SYSTEM_VERIFIED', 'DRIVER_ASSERTED'] | None = Field(None)
-    event_created_at: datetime = Field(..., description='lúc bấm trên thiết bị')
-    event_received_at: datetime | None = Field(None, description='server nhận')
-    event_synced_at: datetime | None = Field(None, description='đồng bộ')
+    event_created_at: datetime = Field(...)
+    event_received_at: datetime | None = Field(None)
+    event_synced_at: datetime | None = Field(None)
     lat: float | None = Field(None)
     lon: float | None = Field(None)
     cancel_by: Literal['DRIVER', 'CUSTOMER', 'SYSTEM'] | None = Field(None)
@@ -623,8 +626,6 @@ class TripEventRow(BaseModel):
     service_type: str | None = Field(None)
     wait_started_at: datetime | None = Field(None)
     wait_duration_sec: int | None = Field(None)
-    rating: int | None = Field(None)
-    case_id: str | None = Field(None)
     source: str | None = Field(None)
     source_ref: str | None = Field(None)
 
@@ -666,6 +667,7 @@ class TripMediaRow(BaseModel):
     perceptual_hash: str | None = Field(None)
     similar_media_ids_json: str | None = Field(None)
     edit_flag: int | None = Field(None)
+    order_id: str | None = Field(None)
 
 
 class TripOfferRow(BaseModel):
@@ -727,6 +729,11 @@ class TripsRow(BaseModel):
     recorded_dropoff_lon: float | None = Field(None)
     status: str = Field(...)
     source_ref: str = Field(...)
+    customer_ref: str | None = Field(None)
+    service_type: str | None = Field(None)
+    pickup_lat: float | None = Field(None)
+    pickup_lon: float | None = Field(None)
+    rating: int | None = Field(None)
 
 
 class UsersRow(BaseModel):
@@ -813,6 +820,7 @@ __all__ = [
     "ExplanationsRow",
     "MapContextRow",
     "PaymentTransactionRow",
+    "PlatformIncidentRow",
     "PolicyConfigRow",
     "ReviewerDecisionsRow",
     "ReviewsRow",

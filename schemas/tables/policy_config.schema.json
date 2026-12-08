@@ -38,18 +38,6 @@
       "title": "Market",
       "type": "string"
     },
-    "use_case_code": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Use Case Code"
-    },
     "clause_id": {
       "title": "Clause Id",
       "type": "string"
@@ -98,18 +86,6 @@
       "default": null,
       "title": "Source Ref"
     },
-    "synthetic": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Synthetic"
-    },
     "effective_from": {
       "format": "date-time",
       "title": "Effective From",
@@ -152,30 +128,6 @@
       "default": null,
       "title": "Contract Type"
     },
-    "allow_multi_app": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Allow Multi App"
-    },
-    "wait_time_threshold_sec": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Wait Time Threshold Sec"
-    },
     "fee_rules_json": {
       "anyOf": [
         {
@@ -211,6 +163,18 @@
       ],
       "default": null,
       "title": "Use Case Codes Json"
+    },
+    "rule_params_json": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Rule Params Json"
     },
     "stance": {
       "anyOf": [

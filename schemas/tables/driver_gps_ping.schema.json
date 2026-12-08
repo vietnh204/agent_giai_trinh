@@ -31,7 +31,6 @@
       "title": "Trip Id"
     },
     "created_at": {
-      "description": "thời điểm thiết bị tạo ping",
       "format": "date-time",
       "title": "Created At",
       "type": "string"
@@ -47,7 +46,6 @@
         }
       ],
       "default": null,
-      "description": "thời điểm server nhận",
       "title": "Received At"
     },
     "lat": {
@@ -70,7 +68,7 @@
       "default": null,
       "title": "Accuracy M"
     },
-    "speed": {
+    "speed_kmh": {
       "anyOf": [
         {
           "type": "number"
@@ -80,7 +78,7 @@
         }
       ],
       "default": null,
-      "title": "Speed"
+      "title": "Speed Kmh"
     },
     "heading": {
       "anyOf": [
@@ -146,19 +144,6 @@
       ],
       "default": null,
       "title": "Is Mock Flag"
-    },
-    "gap_seconds": {
-      "anyOf": [
-        {
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "so với ping trước (tính sẵn); distance_to_point tính lúc truy vấn vì phụ thuộc điểm cần so",
-      "title": "Gap Seconds"
     },
     "device_id": {
       "anyOf": [

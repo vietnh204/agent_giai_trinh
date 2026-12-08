@@ -125,6 +125,7 @@ RULE_APP_SYSTEM_ERROR = ScanRule(
     ),
     targets=(
         ScanTarget("app_event_log", "driver_ref", "Sự kiện app (crash, lỗi API, lag, đồng bộ…) liên quan tài xế"),
+        ScanTarget("platform_incident", "incident_id", "Sự cố toàn nền tảng trùng cửa sổ thời gian"),
         ScanTarget("trip_offer", "driver_ref", "Offer có displayed/sent/trạng thái bất thường quanh thời điểm sự kiện"),
         ScanTarget("trip_event", "driver_ref", "Sự kiện chuyến có timestamp sai hoặc đồng bộ muộn"),
         ScanTarget("payment_transaction", "driver_ref", "Lỗi cổng thanh toán, trạng thái giao dịch sai"),
@@ -164,7 +165,7 @@ RULE_DEVICE_ISSUE = ScanRule(
         ScanTarget("driver_status_log", "driver_ref", "Trạng thái tài xế ca làm"),
         ScanTarget("driver_gps_ping", "driver_ref", "Chuỗi GPS ping (khoảng trống, mock_flag)"),
     ),
-    evidence_fields=("battery_level", "power_saving_mode", "location_permission", "last_boot_at", "is_mock_flag", "gap_seconds"),
+    evidence_fields=("battery_level", "power_saving_mode", "location_permission", "last_boot_at", "is_mock_flag"),
     human_review_required=False,
 )
 SCAN_REGISTRY.register(RULE_DEVICE_ISSUE)
@@ -181,7 +182,7 @@ RULE_ROAD_MAP_CONTEXT = ScanRule(
         ScanTarget("driver_gps_ping", "driver_ref", "Lộ trình GPS thực tế so với bối cảnh"),
         ScanTarget("trip_route", "driver_ref", "Lộ trình thực tế và các tuyến thay thế"),
     ),
-    evidence_fields=("context_type", "area_name", "valid_from", "valid_to", "severity", "speed_limit_kmh"),
+    evidence_fields=("context_type", "area_name", "valid_from", "valid_to", "severity", "restriction_type"),
     human_review_required=False,
 )
 SCAN_REGISTRY.register(RULE_ROAD_MAP_CONTEXT)
@@ -198,7 +199,7 @@ RULE_RELATION_SHARED_NETWORK = ScanRule(
         ScanTarget("device_info", "driver_ref", "Thiết bị dùng chung"),
         ScanTarget("payment_transaction", "driver_ref", "Giao dịch thanh toán"),
     ),
-    evidence_fields=("link_type", "link_strength", "shared_device_ids", "shared_ip_count", "trips_together_count"),
+    evidence_fields=("link_type", "risk_level", "shared_device_ids_json", "shared_ip_count", "trips_together_count"),
     human_review_required=True,
 )
 SCAN_REGISTRY.register(RULE_RELATION_SHARED_NETWORK)
@@ -238,7 +239,7 @@ RULE_DRIVER_BUSY_OFF_DUTY = ScanRule(
         ScanTarget("trip_offer", "driver_ref", "Offer có được hiển thị hay không"),
         ScanTarget("map_context", "driver_ref", "Khu chờ hợp lệ, trạm sạc, cây xăng"),
     ),
-    evidence_fields=("status", "status_source", "from_time", "to_time", "queue_zone", "displayed_at", "response"),
+    evidence_fields=("status", "status_source", "from_time", "to_time", "displayed_at", "response"),
     human_review_required=False,
 )
 SCAN_REGISTRY.register(RULE_DRIVER_BUSY_OFF_DUTY)
@@ -255,7 +256,7 @@ RULE_GPS_INACCURATE = ScanRule(
         ScanTarget("map_context", "driver_ref", "Vùng GPS kém (hầm, nhà cao tầng)"),
         ScanTarget("device_info", "driver_ref", "Model thiết bị, integrity flags"),
     ),
-    evidence_fields=("accuracy_m", "provider", "satellite_count", "is_mock_flag", "gps_quality_zone", "gap_seconds"),
+    evidence_fields=("accuracy_m", "provider", "satellite_count", "is_mock_flag"),
     human_review_required=False,
 )
 SCAN_REGISTRY.register(RULE_GPS_INACCURATE)
@@ -310,7 +311,7 @@ RULE_FAKE_TRIP = ScanRule(
         ScanTarget("support_case", "driver_ref", "Cảnh báo thưởng, khiếu nại liên quan"),
         ScanTarget("map_context", "driver_ref", "Đặc thù khu vực (khu công nghiệp, bến xe, ngõ hẹp) giải thích chuyến ngắn"),
     ),
-    evidence_fields=("link_type", "link_strength", "shared_ip_count", "trips_together_count", "actual_distance_m", "txn_type", "amount", "counterpart_ref", "context_type", "area_name"),
+    evidence_fields=("link_type", "risk_level", "shared_ip_count", "trips_together_count", "actual_distance_m", "txn_type", "amount", "counterpart_ref", "context_type", "area_name"),
     human_review_required=True,
 )
 SCAN_REGISTRY.register(RULE_FAKE_TRIP)
@@ -335,7 +336,8 @@ def _now_utc() -> datetime:
 # Cột thời gian của từng bảng quét: (cột bắt đầu, cột kết thúc nếu bản ghi có khoảng hiệu lực).
 # Bảng không có trong danh sách (trip_route, trip_fare) chỉ lọc theo tài xế/chuyến.
 _TIME_COLS = {
-    "app_event_log": ("client_time", None), "trip_offer": ("sent_at", None), "trip_event": ("event_created_at", None),
+    "app_event_log": ("client_time", None), "platform_incident": ("incident_start", "incident_end"),
+    "trip_offer": ("sent_at", None), "trip_event": ("event_created_at", None),
     "payment_transaction": ("created_at", None), "communication_log": ("started_at", None), "support_case": ("created_at", None),
     "delivery_order": ("event_time", None), "device_info": ("observed_at", None), "driver_gps_ping": ("created_at", None),
     "trip_media": ("uploaded_at", None),
@@ -587,15 +589,17 @@ def _select_key_gps_indices(
     for idx in range(1, n - 1):
         row = rows[idx]
         acc = row.get("accuracy_m")
-        has_signal = (
-            row.get("speed") is not None
-            or row.get("provider") is not None
-            or (acc is not None and acc != 12.0)
+        spd = row.get("speed_kmh")
+        prov = row.get("provider")
+        high_signal = (
+            (prov is not None and prov != "GPS")
+            or (acc is not None and float(acc) >= 30.0)
+            or (spd is not None and float(spd) >= 20.0)
             or bool(row.get("is_mock_flag"))
-            or bool(row.get("gap_seconds"))
         )
+        has_signal = high_signal or spd is not None or (acc is not None and acc != 12.0)
         matches_trip = bool(trip_id and row.get("trip_id") == trip_id)
-        score = (2 if has_signal else 0) + (1 if matches_trip else 0)
+        score = (4 if high_signal else (2 if has_signal else 0)) + (1 if matches_trip else 0)
         scored.append((score, idx))
 
     scored.sort(key=lambda item: (-item[0], item[1]))
@@ -793,6 +797,10 @@ def get_scan_plan(reason_code: str) -> ScanRule | None:
     return SCAN_REGISTRY.get(reason_code)
 
 
+_MULTI_TRIP_VIOLATIONS = frozenset({"OFF_PLATFORM_TRIP"})
+_MULTI_TRIP_TABLES = frozenset({"trip_event", "trip_offer", "trip_route"})
+
+
 def execute_scan_rule(
     rule: ScanRule,
     context: dict[str, Any],
@@ -842,11 +850,18 @@ def execute_scan_rule(
             if subject in cols:  # bảng không gắn với tài xế (vd. map_context) chỉ lọc theo cửa sổ thời gian
                 where.append(f"{subject} = :driver_ref")
                 params["driver_ref"] = driver_ref
-            if trip_id and "trip_id" in cols:  # dòng không gắn chuyến (NULL) là dữ liệu cấp tài xế, vẫn nằm trong cửa sổ
+            if (
+                trip_id
+                and "trip_id" in cols
+                and not (rule.reason_code in _MULTI_TRIP_VIOLATIONS and target.table in _MULTI_TRIP_TABLES)
+            ):  # dòng không gắn chuyến (NULL) là dữ liệu cấp tài xế, vẫn nằm trong cửa sổ
                 where.append("(trip_id = :trip_id OR trip_id IS NULL)")
                 params["trip_id"] = trip_id
             if order_id and "order_id" in cols:
                 where.append("(order_id = :order_id OR order_id IS NULL)")
+                params["order_id"] = order_id
+            elif order_id and "ref_order_id" in cols:
+                where.append("(ref_order_id = :order_id OR ref_order_id IS NULL)")
                 params["order_id"] = order_id
 
             time_where, time_params, order = _build_time_filter(target.table, cols, from_time, to_time)
@@ -902,9 +917,19 @@ def execute_scan_rule(
             implied_by_idx, gps_segments, gps_kmhs = _compute_gps_segment_speeds(rows)
 
         if target.table == "map_context":
+            case_id = str(context.get("case_id") or "")
+            filtered_map = [
+                (row, status)
+                for row, status in _filter_map_context_rows(rows, lo_dt, lo_norm, hi_norm)
+                if not (
+                    row.get("context_type") == "AREA_PROFILE"
+                    and "Khu vực chuyến " in str(row.get("area_name") or "")
+                    and (not case_id or case_id not in str(row.get("area_name") or ""))
+                )
+            ]
             emit_items: list[tuple[int, Mapping[str, Any], dict[str, Any] | None]] = [
                 (idx, row, {"validity_status": status})
-                for idx, (row, status) in enumerate(_filter_map_context_rows(rows, lo_dt, lo_norm, hi_norm))
+                for idx, (row, status) in enumerate(filtered_map)
             ]
         elif target.table == "driver_gps_ping":
             keep_indices = _select_key_gps_indices(rows, trip_id)
@@ -916,6 +941,19 @@ def execute_scan_rule(
                 )
                 for idx in keep_indices
             ]
+        elif target.table == "trip_event":
+            emit_items = []
+            for idx, row in enumerate(rows):
+                extra: dict[str, Any] = {}
+                rlat, rlon = row.get("lat"), row.get("lon")
+                if rlat is not None and rlon is not None:
+                    plat, plon = row.get("pickup_lat"), row.get("pickup_lon")
+                    dlat, dlon = row.get("dropoff_lat"), row.get("dropoff_lon")
+                    if plat is not None and plon is not None:
+                        extra["distance_to_pickup_m"] = round(_haversine_km(float(rlat), float(rlon), float(plat), float(plon)) * 1000)
+                    if dlat is not None and dlon is not None:
+                        extra["distance_to_dropoff_m"] = round(_haversine_km(float(rlat), float(rlon), float(dlat), float(dlon)) * 1000)
+                emit_items.append((idx, row, extra or None))
         else:
             emit_items = [(idx, row, None) for idx, row in enumerate(rows)]
 

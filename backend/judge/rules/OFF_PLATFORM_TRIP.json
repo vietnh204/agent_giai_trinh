@@ -5,8 +5,8 @@
     "[.3] trip_event COMPLETE có event_created_at trễ ≥5 phút so với driver_gps_ping dừng tại dropoff VÀ app_event_log trong khung đó network_type=4G/WIFI, api_latency_ms <1000, không có error_code → mất mạng không chính xác."
   ],
   "supported": [
-    "[.1] trip_event CANCEL sau đó có trip_event COMPLETE trên rebooking mới (khách đặt lại trên app) VÀ communication_log khách xác nhận hủy do lý do cá nhân → không phải chở ngoài.",
-    "[.2] communication_log sender_role=CUSTOMER xác nhận hủy vì đổi kế hoạch cá nhân, không nhờ chở ngoài VÀ GPS xe không đi theo lộ trình trả khách → không chở khách ngoài app."
+    "[.2] trip_event CANCEL (cancel_by=CUSTOMER, ví dụ bấm nhầm) kèm communication_log khách nhắn báo bấm nhầm/đặt lại VÀ sau đó có trip_offer ACCEPT / trip_event COMPLETE trên chuyến đặt lại (rebooking) cho cùng khách trên nền tảng → SUPPORTED, không phải chở ngoài.",
+    "[.1] communication_log sender_role=CUSTOMER xác nhận hủy vì đổi kế hoạch cá nhân, không nhờ chở ngoài VÀ GPS xe không đi theo lộ trình trả khách → không chở khách ngoài app."
   ],
   "insufficient": [
     "[.1] khách hủy tại điểm đón và GPS xe di chuyển cùng trục đường với lộ trình dự kiến nhưng không có communication_log của khách xác nhận chở ngoài, không có thanh toán ngoài app → INSUFFICIENT_EVIDENCE.",

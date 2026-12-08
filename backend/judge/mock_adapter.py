@@ -233,7 +233,7 @@ class MockJudgeAdapter:
         for e in trusted_events:
             facts.append(JudgeFact(
                 text=f"Sự kiện hệ thống: {e.get('type', '')}",
-                source_refs=[e.get("source_ref", f"event:{case_id}")],
+                source_refs=[e.get("source_ref") or f"event:{case_id}"],
             ))
         if dist is not None:
             facts.append(JudgeFact(
