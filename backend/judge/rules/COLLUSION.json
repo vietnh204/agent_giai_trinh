@@ -5,7 +5,7 @@
     "payment_transaction cho thấy tiền quay vòng: tài khoản liên kết chuyển lại cho tài xế trong ≤ 24 giờ sau chuyến/đơn."
   ],
   "supported": [
-    "[.1] account_link link_strength < 0.7, shared_device_ids_json rỗng, shared_ip_count=0, shared_instrument_count=0; payment_transaction CARD/WALLET với instrument_hash khác của tài xế, không có REFUND hay tiền quay lại; trip_route có di chuyển thực tế.",
+    "[.1] account_link risk_level=LOW (không phải HIGH), shared_device_ids_json rỗng, shared_ip_count=0, shared_instrument_count=0; payment_transaction CARD/WALLET với instrument_hash khác của tài xế, không có REFUND hay tiền quay lại; trip_route có di chuyển thực tế.",
     "[.3] package_scan_result=MISSING_ITEM ghi lúc lấy hàng, refund_status=REFUNDED, đúng 1 lần REFUND về chính khách đặt đơn (không phải tài khoản liên kết với tài xế), có merchant_complaint_ref.",
     "[.2] Nhiều đơn lặp lại cùng merchant/khách nhưng account_link có dữ liệu và sạch (không chia sẻ thiết bị/IP/thanh toán), lịch sử delivery_order cho thấy tài xế hoạt động cố định trong khu vực đó."
   ],

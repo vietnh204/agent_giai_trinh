@@ -60,7 +60,6 @@ class DBCaseLoader:
             "violation_from": _iso(row.violation_from),
             "violation_to": _iso(row.violation_to),
             "order_id": row.order_id,
-            "account_id": row.account_id,
         }
 
     def load_all(self, data_dir: Path | None = None) -> list[dict[str, Any]]:
@@ -94,9 +93,19 @@ class DBTripLoader:
             ),
             "status": row.status,
             "source_ref": row.source_ref,
+            "customer_ref": row.customer_ref,
+            "service_type": row.service_type,
+            "pickup": (
+                {"lat": row.pickup_lat, "lon": row.pickup_lon}
+                if row.pickup_lat is not None or row.pickup_lon is not None
+                else None
+            ),
+            "rating": row.rating,
         }
 
     def load_for_case(self, case: dict[str, Any], data_dir: Path | None = None) -> dict[str, Any]:
+        if not case.get("trip_id"):
+            return {}
         return self.load(case["trip_id"], data_dir=data_dir)
 
 
@@ -106,12 +115,12 @@ class DBEventLoader:
     def load_for_case(
         self, case: dict[str, Any], data_dir: Path | None = None
     ) -> list[dict[str, Any]]:
-        # 41/48 dòng trip_event có case_id NULL (sự kiện mức chuyến); trip_id ↔ case là 1:1 nên lọc theo trip_id.
+        if not case.get("trip_id"):
+            return []
         with session_scope() as session:
             rows = (
                 session.query(TripEventORM)
                 .filter(TripEventORM.trip_id == case["trip_id"])
-                .filter(or_(TripEventORM.case_id.is_(None), TripEventORM.case_id == case["case_id"]))
                 .all()
             )
         return [self._row_to_dict(r) for r in rows]
@@ -120,7 +129,10 @@ class DBEventLoader:
         self, case_id: str, data_dir: Path | None = None
     ) -> list[dict[str, Any]]:
         with session_scope() as session:
-            rows = session.query(TripEventORM).filter_by(case_id=case_id).all()
+            case_row = session.query(CaseORM).filter_by(case_id=case_id).first()
+            if not case_row or not case_row.trip_id:
+                return []
+            rows = session.query(TripEventORM).filter_by(trip_id=case_row.trip_id).all()
         return [self._row_to_dict(r) for r in rows]
 
     def load(self, case_id: str, data_dir: Path | None = None) -> list[dict[str, Any]]:
@@ -130,7 +142,6 @@ class DBEventLoader:
     def _row_to_dict(row: TripEventORM) -> dict[str, Any]:
         return {
             "event_id": row.event_id,
-            "case_id": row.case_id,
             "trip_id": row.trip_id,
             "driver_ref": row.driver_ref,
             "type": row.event_type,   # matches JSON event_loader "type" key
@@ -156,7 +167,6 @@ class DBEventLoader:
             "service_type": row.service_type,
             "wait_started_at": _iso(row.wait_started_at),
             "wait_duration_sec": row.wait_duration_sec,
-            "rating": row.rating,
         }
 
 
@@ -313,16 +323,13 @@ class DBPolicyLoader:
                     "source_ref": row.source_ref,
                     "document_ref": row.document_ref,
                     "approved_by_ref": row.approved_by_ref,
-                    "synthetic": row.synthetic,
                     "stance": row.stance or "NEUTRAL",
-                    "use_case_code": row.use_case_code,
                     "use_case_codes": row.use_case_codes or [],
                     "rule_summary": row.rule_summary,
                     "contract_type": row.contract_type,
-                    "allow_multi_app": row.allow_multi_app,
-                    "wait_time_threshold_sec": row.wait_time_threshold_sec,
                     "fee_rules_json": row.fee_rules_json,
                     "promo_rules_json": row.promo_rules_json,
+                    "rule_params_json": row.rule_params_json,
                 }
             )
         candidates = select_versions(candidates, lambda p: p, policy_version)
@@ -368,7 +375,6 @@ class DBPolicyLoader:
             "source_ref": row.source_ref,
             "document_ref": row.document_ref,
             "approved_by_ref": row.approved_by_ref,
-            "synthetic": row.synthetic,
             "stance": row.stance or "NEUTRAL",
         }
 

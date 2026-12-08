@@ -74,6 +74,7 @@ from backend.db.repository import CaseRepository
 from backend.db import ticket_service, workflow
 from backend.db.data_importer import import_synthetic_data
 from backend.judge import build_judge_adapter, suggestion_to_assessment
+from backend.judge.rule_evidence import collect_rule_evidence
 from backend.judge.scan_registry import (
     evidence_requests, load_violation_catalog, resolve_reason, seed_violation_catalog, violation_entry, when_phrase,
 )
@@ -929,6 +930,11 @@ async def get_case_detail(
 
     assessment = await asyncio.to_thread(_run_ai_assessment, target_id) if assess else None
     decision = _latest_decisions().get(target_id)
+    try:
+        rule_evidence = collect_rule_evidence(case)
+    except Exception as exc:
+        logger.warning("Failed to collect rule_evidence for %s: %s", target_id, exc)
+        rule_evidence = None
     case_public = {k: v for k, v in case.items() if k not in ["trip", "events", "explanation", "evidence", "policies", "gps_points"]}
     case_public["status"] = _with_db_status([case_public])[0]["status"]
 
@@ -943,6 +949,7 @@ async def get_case_detail(
         # file_path is a server-side location: never send it to the browser (see evidence file route).
         "evidence": [{k: v for k, v in e.items() if k != "file_path"} for e in case.get("evidence", [])],
         "policies": case.get("policies", []),
+        "rule_evidence": rule_evidence,
         "gps_points_count": len(case.get("gps_points", [])),
         "gps_points": case.get("gps_points", []),
         "ai_assessment": assessment,

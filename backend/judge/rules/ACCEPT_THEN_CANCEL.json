@@ -2,7 +2,7 @@
   "contradicted": [
     "[.2] Khai hết pin/khởi động lại/mất kết nối nhưng device_info.battery_level ≥ 20% trong khoảng ACCEPT→CANCEL, last_boot_at không nằm trong khoảng đó và driver_status_log không có heartbeat_gap_sec ≥ 60 s.",
     "Trong ≤ 10 phút sau CANCEL tài xế nhận (response=ACCEPT) một trip_offer khác → bác bỏ lý do mất kết nối/sự cố xe/an toàn [.2/.4].",
-    "Giữ cuốc ≥ 3 phút (ACCEPT→CANCEL) mà driver_gps_ping có speed=0 hoặc khoảng cách tới pickup không giảm (tăng ≥ 300 m), không có lỗi trên app_event_log và không có communication_log sender_role=CUSTOMER.",
+    "Giữ cuốc ≥ 3 phút (ACCEPT→CANCEL) mà driver_gps_ping có speed_kmh=0 hoặc khoảng cách tới pickup không giảm (tăng ≥ 300 m), không có lỗi trên app_event_log và không có communication_log sender_role=CUSTOMER.",
     "[.1] Khai nhận nhầm do lag nhưng app_event_log không có API_TIMEOUT/DUPLICATE_ACTION/error_code trong ±60 s quanh lúc nhận và CANCEL xảy ra sau ≥ 3 phút."
   ],
   "supported": [
@@ -14,6 +14,6 @@
   "insufficient": [
     "[.3] Chỉ có cuộc gọi IN từ khách (communication_log CALL answered, không rõ nội dung) và tài xế tự hủy với cancel_reason_code=CUSTOMER_REQUEST; không có hủy từ khách trên app, không có support_case.",
     "Thiếu driver_gps_ping trong khoảng giữ cuốc và không có device_info/app_event_log để đối chiếu lý do.",
-    "Dùng nhiều ứng dụng không mặc định là vi phạm (xem policy_config.allow_multi_app); không dùng danh sách ứng dụng cài trên thiết bị làm căn cứ."
+    "Dùng nhiều ứng dụng không mặc định là vi phạm; không dùng danh sách ứng dụng cài trên thiết bị làm căn cứ."
   ]
 }

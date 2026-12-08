@@ -136,6 +136,18 @@
       ],
       "default": null,
       "title": "Handler Note"
+    },
+    "order_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Order Id"
     }
   },
   "required": [

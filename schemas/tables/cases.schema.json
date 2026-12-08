@@ -19,8 +19,16 @@
       "type": "string"
     },
     "trip_id": {
-      "title": "Trip Id",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trip Id"
     },
     "driver_ref": {
       "title": "Driver Ref",
@@ -65,8 +73,16 @@
       "type": "integer"
     },
     "gps_availability": {
-      "title": "Gps Availability",
-      "type": "string"
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Gps Availability"
     },
     "status": {
       "title": "Status",
@@ -121,23 +137,10 @@
       ],
       "default": null,
       "title": "Order Id"
-    },
-    "account_id": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Account Id"
     }
   },
   "required": [
     "case_id",
-    "trip_id",
     "driver_ref",
     "tenant_id",
     "market",
@@ -148,7 +151,6 @@
     "flag_source",
     "case_version",
     "explanation_version",
-    "gps_availability",
     "status"
   ],
   "title": "CasesRow",

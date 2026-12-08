@@ -22,48 +22,53 @@
       "title": "Related Account Id",
       "type": "string"
     },
+    "related_account_role": {
+      "enum": [
+        "CUSTOMER",
+        "MERCHANT",
+        "DRIVER"
+      ],
+      "title": "Related Account Role",
+      "type": "string"
+    },
     "link_type": {
-      "description": "DEVICE, IP, PAYMENT, DECLARED_RELATION, BUSINESS",
+      "enum": [
+        "REPEAT_PAIR",
+        "SHARED_DEVICE",
+        "SHARED_PAYMENT",
+        "SHARED_IP",
+        "CIRCULAR_CASHFLOW",
+        "REFERRAL"
+      ],
       "title": "Link Type",
       "type": "string"
     },
-    "link_strength": {
+    "risk_level": {
       "anyOf": [
         {
-          "type": "number"
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH"
+          ],
+          "type": "string"
         },
         {
           "type": "null"
         }
       ],
       "default": null,
-      "title": "Link Strength"
+      "title": "Risk Level"
     },
     "first_seen": {
-      "anyOf": [
-        {
-          "format": "date-time",
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "First Seen"
+      "format": "date-time",
+      "title": "First Seen",
+      "type": "string"
     },
     "last_seen": {
-      "anyOf": [
-        {
-          "format": "date-time",
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Last Seen"
+      "format": "date-time",
+      "title": "Last Seen",
+      "type": "string"
     },
     "shared_device_ids_json": {
       "anyOf": [
@@ -125,6 +130,54 @@
       "default": null,
       "title": "Trips Together 30D"
     },
+    "customer_total_trips_30d": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Customer Total Trips 30D"
+    },
+    "repeat_trip_ratio": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Repeat Trip Ratio"
+    },
+    "promo_trips_together_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Promo Trips Together Count"
+    },
+    "circular_transfer_count": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Circular Transfer Count"
+    },
     "merchant_orders_count": {
       "anyOf": [
         {
@@ -136,12 +189,27 @@
       ],
       "default": null,
       "title": "Merchant Orders Count"
+    },
+    "source_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Ref"
     }
   },
   "required": [
     "account_id",
     "related_account_id",
-    "link_type"
+    "related_account_role",
+    "link_type",
+    "first_seen",
+    "last_seen"
   ],
   "title": "AccountLinkRow",
   "type": "object"

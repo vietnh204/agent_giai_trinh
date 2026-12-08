@@ -1,0 +1,87 @@
+{
+  "additionalProperties": false,
+  "description": "Dòng của bảng `platform_incident`.",
+  "properties": {
+    "id": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Id"
+    },
+    "incident_id": {
+      "title": "Incident Id",
+      "type": "string"
+    },
+    "incident_scope": {
+      "title": "Incident Scope",
+      "type": "string"
+    },
+    "incident_type": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Incident Type"
+    },
+    "incident_start": {
+      "format": "date-time",
+      "title": "Incident Start",
+      "type": "string"
+    },
+    "incident_end": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Incident End"
+    },
+    "description": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Description"
+    },
+    "source_ref": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Source Ref"
+    }
+  },
+  "required": [
+    "incident_id",
+    "incident_scope",
+    "incident_start"
+  ],
+  "title": "PlatformIncidentRow",
+  "type": "object"
+}

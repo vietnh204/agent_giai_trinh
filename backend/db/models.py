@@ -62,7 +62,7 @@ class CaseORM(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     case_id: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
-    trip_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    trip_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     driver_ref: Mapped[str] = mapped_column(String(64), nullable=False)
     tenant_id: Mapped[str] = mapped_column(String(64), nullable=False)
     market: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -73,14 +73,13 @@ class CaseORM(Base):
     flag_source: Mapped[str] = mapped_column(String(64), nullable=False)
     case_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     explanation_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    gps_availability: Mapped[str] = mapped_column(String(16), nullable=False)
+    gps_availability: Mapped[str | None] = mapped_column(String(16), nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     # Khóa nối xuống bảng phụ (nullable: ca cũ chưa có). Nhiều chuyến/đơn của một ca nằm ở case_trips.
     violation_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
     violation_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     violation_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     order_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # -> delivery_order.order_id
-    account_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # -> account_link.account_id
 
     explanations: Mapped[list["ExplanationORM"]] = relationship(
         back_populates="case", cascade="all, delete-orphan"
@@ -179,6 +178,7 @@ class ViolationCatalogORM(Base):
 
 
 class ReviewORM(Base):
+    """(DEPRECATED) Dùng ReviewerDecisionORM thay thế."""
     __tablename__ = "reviews"
     __row_class__ = ReviewsRow
 
@@ -202,10 +202,11 @@ class ReviewerDecisionORM(Base):
     decision: Mapped[str] = mapped_column(String(32), nullable=False)  # APPROVE / REQUEST_MORE_INFO / CONFIRM_VIOLATION
     comment: Mapped[str] = mapped_column(Text, nullable=False)
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    analysis_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class TicketORM(Base):
-    """Driver appeal ticket — follows PENDING → UNRESOLVED → HUMAN_REVIEW → RESOLVED."""
+    """(DEPRECATED) Driver appeal ticket — follows PENDING → UNRESOLVED → HUMAN_REVIEW → RESOLVED."""
     __tablename__ = "tickets"
     __row_class__ = TicketsRow
 
@@ -246,7 +247,6 @@ class DepotORM(Base):
     lat: Mapped[float] = mapped_column(Float, nullable=False)
     lon: Mapped[float] = mapped_column(Float, nullable=False)
     operational_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    gps_recorded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
 
 
@@ -266,6 +266,11 @@ class TripsORM(Base):
     recorded_dropoff_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
     source_ref: Mapped[str] = mapped_column(String(128), nullable=False)
+    customer_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    service_type: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    pickup_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pickup_lon: Mapped[float | None] = mapped_column(Float, nullable=True)
+    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class TripEventORM(Base):
@@ -275,7 +280,6 @@ class TripEventORM(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     event_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
-    case_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     driver_ref: Mapped[str] = mapped_column(String(64), nullable=False)
     trip_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     customer_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -300,7 +304,6 @@ class TripEventORM(Base):
     service_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
     wait_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     wait_duration_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    rating: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 class PolicyConfigORM(Base):
@@ -315,33 +318,27 @@ class PolicyConfigORM(Base):
     version: Mapped[str] = mapped_column(String(32), nullable=False)
     tenant_id: Mapped[str] = mapped_column(String(64), nullable=False)
     market: Mapped[str] = mapped_column(String(16), nullable=False)
-    use_case_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     clause_id: Mapped[str] = mapped_column(String(64), nullable=False)
     section: Mapped[str] = mapped_column(String(64), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     document_ref: Mapped[str | None] = mapped_column(String(256), nullable=True)
     approved_by_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     source_ref: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    synthetic: Mapped[bool | None] = mapped_column(Integer, nullable=True)  # 0/1 for SQLite bool
     stance: Mapped[str | None] = mapped_column(String(32), nullable=True)  # FAVORS_DRIVER | AGAINST_DRIVER | NEUTRAL (scripts/set_policy_stance.py)
     effective_from: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     rule_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     contract_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    allow_multi_app: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    wait_time_threshold_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
     fee_rules_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     promo_rules_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Stored as JSON text in DB
     use_case_codes_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rule_params_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     @property
     def use_case_codes(self) -> list[str]:
         import json
         if self.use_case_codes_json:
             return json.loads(self.use_case_codes_json)
-        if self.use_case_code:
-            return [self.use_case_code]
         return []
 
 
@@ -358,13 +355,12 @@ class DriverGpsPingORM(Base):
     lat: Mapped[float] = mapped_column(Float, nullable=False)
     lon: Mapped[float] = mapped_column(Float, nullable=False)
     accuracy_m: Mapped[float | None] = mapped_column(Float, nullable=True)
-    speed: Mapped[float | None] = mapped_column(Float, nullable=True)
+    speed_kmh: Mapped[float | None] = mapped_column(Float, nullable=True)
     heading: Mapped[float | None] = mapped_column(Float, nullable=True)
     provider: Mapped[str | None] = mapped_column(String(16), nullable=True)
     satellite_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_background: Mapped[int | None] = mapped_column(Integer, nullable=True)
     is_mock_flag: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    gap_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
     device_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
@@ -479,7 +475,7 @@ __all__ = [
 
 
 class AgentSuggestionORM(Base):
-    """AI agent suggestion for a ticket — advisory only, never a final decision.
+    """(DEPRECATED) AI agent suggestion for a ticket — advisory only, never a final decision.
 
     Follows workflow.md §4.3: AI agent reads PENDING/UNRESOLVED tickets, compares
     with company policy, and pushes a *suggestion* to the human specialist. The
@@ -503,7 +499,7 @@ class AgentSuggestionORM(Base):
 
 
 class TicketReviewORM(Base):
-    """Human specialist review decision on a ticket.
+    """(DEPRECATED) Human specialist review decision on a ticket.
 
     decision ∈ {FRAUD, NOT_FRAUD}. Only a specialist may set this; the AI agent
     may only suggest. Once RESOLVED, a ticket must not be re-opened.

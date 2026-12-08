@@ -46,18 +46,6 @@
       "default": null,
       "title": "Depot Id"
     },
-    "depot_name": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Depot Name"
-    },
     "is_partner": {
       "anyOf": [
         {
@@ -69,30 +57,6 @@
       ],
       "default": null,
       "title": "Is Partner"
-    },
-    "depot_lat": {
-      "anyOf": [
-        {
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Depot Lat"
-    },
-    "depot_lon": {
-      "anyOf": [
-        {
-          "type": "number"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Depot Lon"
     },
     "check_in": {
       "anyOf": [
@@ -131,7 +95,6 @@
         }
       ],
       "default": null,
-      "description": "so với check_in để phát hiện ghi bù",
       "title": "Ticket Created At"
     },
     "repair_items_json": {

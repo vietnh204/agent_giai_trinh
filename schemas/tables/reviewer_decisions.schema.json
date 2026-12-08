@@ -42,6 +42,18 @@
       ],
       "default": null,
       "title": "Decided At"
+    },
+    "analysis_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Analysis Id"
     }
   },
   "required": [

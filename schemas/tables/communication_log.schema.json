@@ -153,20 +153,7 @@
         }
       ],
       "default": null,
-      "description": "hoặc bản tóm tắt",
       "title": "Message Text"
-    },
-    "moderation_flag": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Moderation Flag"
     },
     "device_id": {
       "anyOf": [

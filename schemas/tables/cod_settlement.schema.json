@@ -73,6 +73,14 @@
     "remittance_status": {
       "anyOf": [
         {
+          "enum": [
+            "PENDING_RECONCILIATION",
+            "REMITTED",
+            "SHORTFALL",
+            "OVERDUE_UNREMITTED",
+            "WAIVED_DIRECT_PAY",
+            "DISPUTED"
+          ],
           "type": "string"
         },
         {

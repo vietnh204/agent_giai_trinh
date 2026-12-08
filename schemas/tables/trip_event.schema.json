@@ -44,11 +44,9 @@
         }
       ],
       "default": null,
-      "description": "đã ẩn danh/băm",
       "title": "Customer Ref"
     },
     "event_type": {
-      "description": "CANCEL, PICKUP, STOP, COMPLETE, ROUTE_CHANGE...",
       "title": "Event Type",
       "type": "string"
     },
@@ -78,7 +76,6 @@
       "title": "Verification"
     },
     "event_created_at": {
-      "description": "lúc bấm trên thiết bị",
       "format": "date-time",
       "title": "Event Created At",
       "type": "string"
@@ -94,7 +91,6 @@
         }
       ],
       "default": null,
-      "description": "server nhận",
       "title": "Event Received At"
     },
     "event_synced_at": {
@@ -108,7 +104,6 @@
         }
       ],
       "default": null,
-      "description": "đồng bộ",
       "title": "Event Synced At"
     },
     "lat": {
@@ -272,30 +267,6 @@
       ],
       "default": null,
       "title": "Wait Duration Sec"
-    },
-    "rating": {
-      "anyOf": [
-        {
-          "type": "integer"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Rating"
-    },
-    "case_id": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Case Id"
     },
     "source": {
       "anyOf": [

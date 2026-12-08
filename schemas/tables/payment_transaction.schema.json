@@ -19,6 +19,10 @@
       "type": "string"
     },
     "driver_ref": {
+      "title": "Driver Ref",
+      "type": "string"
+    },
+    "ref_trip_id": {
       "anyOf": [
         {
           "type": "string"
@@ -28,11 +32,42 @@
         }
       ],
       "default": null,
-      "title": "Driver Ref"
+      "title": "Ref Trip Id"
+    },
+    "ref_order_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Ref Order Id"
     },
     "txn_type": {
-      "description": "PAYMENT, WALLET, CASH, REFUND, BONUS, PROMO",
+      "enum": [
+        "TRIP_PAYMENT",
+        "COD_REMITTANCE",
+        "REFUND",
+        "BONUS",
+        "PROMO_DISCOUNT",
+        "FEE_ADJUSTMENT"
+      ],
       "title": "Txn Type",
+      "type": "string"
+    },
+    "method": {
+      "enum": [
+        "CASH",
+        "WALLET",
+        "CARD",
+        "BANK_TRANSFER",
+        "CORPORATE",
+        "VOUCHER"
+      ],
+      "title": "Method",
       "type": "string"
     },
     "amount": {
@@ -52,29 +87,15 @@
       "title": "Currency"
     },
     "status": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
+      "enum": [
+        "PENDING",
+        "PAID",
+        "SETTLED",
+        "FAILED",
+        "REFUNDED"
       ],
-      "default": null,
-      "title": "Status"
-    },
-    "method": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "đã băm",
-      "title": "Method"
+      "title": "Status",
+      "type": "string"
     },
     "instrument_hash": {
       "anyOf": [
@@ -88,23 +109,6 @@
       "default": null,
       "title": "Instrument Hash"
     },
-    "created_at": {
-      "format": "date-time",
-      "title": "Created At",
-      "type": "string"
-    },
-    "ref_trip_id": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Ref Trip Id"
-    },
     "counterpart_ref": {
       "anyOf": [
         {
@@ -115,20 +119,7 @@
         }
       ],
       "default": null,
-      "description": "đã ẩn danh",
       "title": "Counterpart Ref"
-    },
-    "refund_reason": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Refund Reason"
     },
     "promo_id": {
       "anyOf": [
@@ -142,6 +133,18 @@
       "default": null,
       "title": "Promo Id"
     },
+    "refund_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Refund Reason"
+    },
     "gateway_error_code": {
       "anyOf": [
         {
@@ -153,6 +156,11 @@
       ],
       "default": null,
       "title": "Gateway Error Code"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
     },
     "settled_at": {
       "anyOf": [
@@ -170,8 +178,11 @@
   },
   "required": [
     "txn_id",
+    "driver_ref",
     "txn_type",
+    "method",
     "amount",
+    "status",
     "created_at"
   ],
   "title": "PaymentTransactionRow",

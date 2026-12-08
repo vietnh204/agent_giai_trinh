@@ -19,6 +19,7 @@ export const TABLE_LABEL: Record<string, string> = {
   account_link: "Liên kết tài khoản",
   account_security_log: "Bảo mật tài khoản",
   app_event_log: "Nhật ký ứng dụng",
+  cabin_occupancy_sensor: "Cảm biến khoang khách",
   communication_log: "Liên lạc",
   delivery_order: "Đơn giao hàng",
   depot_repair_order: "Phiếu sửa chữa",
@@ -29,10 +30,13 @@ export const TABLE_LABEL: Record<string, string> = {
   payment_transaction: "Giao dịch thanh toán",
   support_case: "Hồ sơ hỗ trợ",
   trip_event: "Sự kiện chuyến",
+  trip_fare: "Cước chuyến đi",
   trip_media: "Ảnh/video chuyến",
   trip_offer: "Lời mời chuyến",
   trip_route: "Lộ trình thực tế",
+  vehicle_door_sensor: "Cảm biến cửa xe",
   vehicle_registry: "Đăng ký xe",
+  vehicle_telemetry: "Dữ liệu hành trình xe",
 };
 
 export const FIELD_LABEL: Record<string, string> = {
@@ -46,7 +50,7 @@ export const FIELD_LABEL: Record<string, string> = {
   status: "Trạng thái",
   method: "Phương thức",
   instrument_hash: "Mã phương tiện thanh toán",
-  counterpart_ref: "Bên kia",
+  counterpart_ref: "Người nhận",
   ref_trip_id: "Chuyến liên quan",
   created_at: "Tạo lúc",
   created_by: "Tạo bởi",
@@ -108,6 +112,118 @@ export const FIELD_LABEL: Record<string, string> = {
   uploaded_at: "Tải lên lúc",
   media_type: "Loại tệp",
   validity_status: "Hiệu lực so với chuyến",
+  // Liên kết tài khoản (COLLUSION)
+  related_account_role: "Vai trò tài khoản",
+  risk_level: "Mức rủi ro",
+  shared_device_ids_json: "Thiết bị dùng chung",
+  shared_ip_count: "Số IP dùng chung",
+  shared_instrument_count: "Số thẻ/ví dùng chung",
+  trips_together_count: "Số chuyến chung",
+  trips_together_30d: "Chuyến chung (30 ngày)",
+  customer_total_trips_30d: "Tổng chuyến khách (30 ngày)",
+  repeat_trip_ratio: "Tỷ lệ lặp chuyến",
+  promo_trips_together_count: "Chuyến chung có KM",
+  circular_transfer_count: "Số lần chuyển vòng",
+  merchant_orders_count: "Số đơn với quán",
+  // Thanh toán & đơn hàng
+  ref_order_id: "Đơn liên quan",
+  promo_id: "Mã khuyến mãi",
+  refund_reason: "Lý do hoàn tiền",
+  gateway_error_code: "Mã lỗi cổng thanh toán",
+  settled_at: "Quyết toán lúc",
+  order_id: "Mã đơn",
+  merchant_id: "Mã quán/đối tác",
+  driver_lat: "Vĩ độ tài xế",
+  driver_lon: "Kinh độ tài xế",
+  address_original: "Địa chỉ gốc",
+  address_changed: "Địa chỉ mới",
+  address_changed_at: "Đổi địa chỉ lúc",
+  otp_result: "Kết quả OTP",
+  proof_type: "Loại bằng chứng",
+  proof_ref: "Mã bằng chứng",
+  receiver_confirmation: "Xác nhận người nhận",
+  handover_time: "Giờ bàn giao",
+  package_scan_result: "Kết quả quét gói",
+  refund_status: "Trạng thái hoàn tiền",
+  merchant_complaint_ref: "Mã khiếu nại quán",
+  cod_amount: "Tiền thu hộ (COD)",
+  // Hành trình xe, cửa xe & khoang khách
+  plate: "Biển số xe",
+  recorded_at: "Thời điểm ghi nhận",
+  observed_at: "Thời điểm ghi nhận",
+  lat: "Vĩ độ",
+  lon: "Kinh độ",
+  speed_kmh: "Tốc độ",
+  vehicle_speed_kmh: "Tốc độ xe",
+  ignition_on: "Trạng thái máy",
+  odometer_km: "Công-tơ-mét",
+  event_time: "Thời điểm",
+  door_position: "Vị trí cửa",
+  action: "Thao tác",
+  dome_light_on: "Đèn trần",
+  occupancy_detected: "Phát hiện có người",
+  passenger_count_est: "Số khách ước tính",
+  seat_sensor_json: "Cảm biến ghế",
+  // Trạng thái tài xế & tọa độ chuyến
+  status_source: "Nguồn trạng thái",
+  last_heartbeat_at: "Tín hiệu cuối",
+  heartbeat_gap_sec: "Khoảng mất tín hiệu",
+  shift_id: "Mã ca",
+  pickup_lat: "Vĩ độ đón",
+  pickup_lon: "Kinh độ đón",
+  pickup_address: "Địa chỉ đón",
+  dropoff_lat: "Vĩ độ trả",
+  dropoff_lon: "Kinh độ trả",
+  dropoff_address: "Địa chỉ trả",
+  service_type: "Loại dịch vụ",
+  wait_started_at: "Bắt đầu chờ",
+  wait_duration_sec: "Thời gian chờ",
+  event_synced_at: "Đồng bộ lúc",
+  // Các trường phụ khác
+  api_latency_ms: "Độ trễ API",
+  app_version: "Phiên bản app",
+  os_version: "Phiên bản HĐH",
+  network_type: "Loại mạng",
+  via_masked: "Qua tổng đài ẩn số",
+  attempt_no: "Lần thử",
+  depot_id: "Mã xưởng",
+  is_partner: "Xưởng đối tác",
+  repair_items_json: "Hạng mục sửa chữa",
+  can_drive_after: "Đủ điều kiện chạy",
+  cost: "Chi phí",
+  submitted_by: "Người lập phiếu",
+  evidence_ref: "Mã chứng từ",
+  background_permission: "Quyền chạy nền",
+  notification_permission: "Quyền thông báo",
+  attestation_result: "Xác thực thiết bị",
+  automation_flag: "Cờ tự động hóa",
+  received_at: "Hệ thống nhận lúc",
+  heading: "Hướng di chuyển",
+  satellite_count: "Số vệ tinh",
+  is_background: "Chạy nền",
+  transcript_ref: "Mã biên bản",
+  evidence_refs_json: "Tài liệu đính kèm",
+  handler_note: "Ghi chú xử lý",
+  quoted_fare: "Cước dự kiến",
+  final_fare: "Cước cuối cùng",
+  fare_items_json: "Chi tiết cước",
+  adjustments_json: "Điều chỉnh cước",
+  payment_method: "Phương thức thanh toán",
+  receipt_id: "Mã biên lai",
+  uploaded_by: "Người tải lên",
+  exif_time: "Giờ chụp (EXIF)",
+  exif_lat: "Vĩ độ (EXIF)",
+  exif_lon: "Kinh độ (EXIF)",
+  device_model: "Thiết bị chụp",
+  file_hash: "Mã băm tệp",
+  perceptual_hash: "Mã băm hình ảnh",
+  similar_media_ids_json: "Ảnh tương tự",
+  edit_flag: "Dấu hiệu chỉnh sửa",
+  delivered_at: "Gửi tới máy lúc",
+  offer_ttl_sec: "Thời hạn nhận",
+  revoked_at: "Thu hồi lúc",
+  expired_at: "Hết hạn lúc",
+  distance_to_pickup_m: "Khoảng cách tới điểm đón",
 };
 
 export const ENUM_LABEL: Record<string, string> = {
@@ -158,6 +274,23 @@ export const ENUM_LABEL: Record<string, string> = {
   REJECT: "Từ chối",
   TIMEOUT: "Hết giờ",
   ALWAYS: "Luôn cho phép",
+  OFFLINE: "Ngoại tuyến",
+  ONLINE: "Trực tuyến",
+  REAR_RIGHT: "Cửa sau phải",
+  REAR_LEFT: "Cửa sau trái",
+  FRONT_RIGHT: "Cửa trước phải",
+  FRONT_LEFT: "Cửa trước trái",
+  OPEN: "Mở",
+  CLOSE: "Đóng",
+  CLOSED: "Đóng",
+  MERCHANT: "Đối tác / Cửa hàng",
+  DISPATCH: "Giao hàng",
+  CAR_4: "Xe 4 chỗ",
+  CAR_7: "Xe 7 chỗ",
+  BIKE: "Xe máy",
+  REFUNDED: "Đã hoàn tiền",
+  MISSING_ITEM: "Thiếu món / thiếu hàng",
+  OK: "Đủ / Bình thường",
 };
 
 // Khóa trùng với hồ sơ hoặc đã nằm ở ref chân thẻ: không lặp lại trong thân thẻ (vẫn xem được ở bản ghi gốc).
@@ -166,7 +299,8 @@ const HIDDEN = new Set([
   "event_id", "txn_id", "support_case_id", "offer_id", "media_id", "ticket_id", "polygon_geojson", "actual_polyline",
 ]);
 const BOOL_KEYS = new Set(["answered", "power_saving_mode", "mock_location", "rooted", "is_mock_flag", "is_background",
-  "screen_on", "via_masked", "edit_flag", "gps_quality_zone", "can_drive_after", "is_partner"]);
+  "screen_on", "via_masked", "edit_flag", "gps_quality_zone", "can_drive_after", "is_partner",
+  "occupancy_detected", "automation_flag"]);
 
 // shortcut: lấy đúng giờ như chuỗi đã lưu (giờ địa phương của dữ liệu), không quy đổi múi giờ; đổi khi DB lưu UTC có offset.
 export const fmtTime = (v: unknown) => {
@@ -198,14 +332,17 @@ const isEmpty = (v: unknown) => {
 
 /** Một giá trị → chữ dễ đọc theo tên cột. */
 export function fmtValue(key: string, v: unknown, fields: Record<string, unknown> = {}): string {
+  if (key === "ignition_on") return Number(v) ? "Bật máy" : "Tắt máy";
+  if (key === "dome_light_on") return Number(v) ? "Bật" : "Tắt";
   if (BOOL_KEYS.has(key) || key.startsWith("is_")) return Number(v) ? "Có" : "Không";
   if (isTimeKey(key)) return fmtTime(v);
-  if (["amount", "price", "cost", "quoted_fare", "final_fare"].includes(key)) return fmtMoney(v, String(fields.currency ?? "VND"));
+  if (["amount", "price", "cost", "quoted_fare", "final_fare", "cod_amount"].includes(key)) return fmtMoney(v, String(fields.currency ?? "VND"));
   if (/(_m|_distance_m)$/.test(key) && typeof v === "number") return fmtDistance(v);
   if (/(_sec|_seconds)$/.test(key) && typeof v === "number") return fmtSeconds(v);
   if (key.endsWith("_ms")) return `${v} ms`;
-  if (key === "speed_limit_kmh") return `${v} km/h`;
-  if (key === "link_strength") return `${Math.round(Number(v) * 100)}%`;
+  if (["speed_limit_kmh", "speed_kmh", "vehicle_speed_kmh"].includes(key)) return `${v} km/h`;
+  if (key === "odometer_km") return `${v} km`;
+  if (key === "link_strength" || key === "repeat_trip_ratio") return `${Math.round(Number(v) * 100)}%`;
   if (key.endsWith("_json")) {
     const p = parseJson(v);
     return Array.isArray(p) ? `${p.length} mục` : typeof p === "object" ? JSON.stringify(p) : String(v);
@@ -289,7 +426,7 @@ const TEMPLATES: Record<string, Template> = {
   }),
 };
 
-export interface GpsLogRow { sortKey: string; time: string; pos: string; speed: number | null; implied: number | null; accuracy: number | null; flags: string[] }
+export interface GpsLogRow { sortKey: string; time: string; pos: string; speed: number | null; flags: string[] }
 export interface GpsLog { rows: GpsLogRow[]; summary: string; refs: string[] }
 
 export const isGpsPingFact = (f: ScanFact) => f.source_table === "driver_gps_ping" && f.data_status === "FOUND" && !!f.fields;
@@ -302,11 +439,10 @@ const fmtPingTime = (v: unknown) => {
 const numOrNull = (v: unknown) => (v === null || v === undefined || v === "" || Number.isNaN(Number(v)) ? null : Number(v));
 const range = (xs: number[]) => (Math.min(...xs) === Math.max(...xs) ? `${Math.min(...xs)}` : `${Math.min(...xs)}–${Math.max(...xs)}`);
 
-/** Các fact driver_gps_ping (từng điểm + dòng tổng hợp tốc độ ước tính) → một bảng nhật ký GPS theo thời gian. */
+/** Các fact driver_gps_ping → một bảng nhật ký GPS theo thời gian. */
 export function toGpsLog(facts: ScanFact[]): GpsLog | null {
   const gps = facts.filter(isGpsPingFact);
   if (!gps.length) return null;
-  const stat = gps.find((f) => f.fields!.segment_count !== undefined)?.fields;
   const rows: GpsLogRow[] = gps
     .filter((f) => f.fields!.segment_count === undefined)
     .map((f) => {
@@ -321,8 +457,6 @@ export function toGpsLog(facts: ScanFact[]): GpsLog | null {
         time: fmtPingTime(x.created_at),
         pos: lat !== null && lon !== null ? `${Number(lat.toFixed(2))}, ${Number(lon.toFixed(2))}` : "—",
         speed: numOrNull(x.speed),
-        implied: numOrNull(x.implied_segment_kmh),
-        accuracy: numOrNull(x.accuracy_m),
         flags,
       };
     })
@@ -331,7 +465,6 @@ export function toGpsLog(facts: ScanFact[]): GpsLog | null {
   const summary = [
     `${rows.length} điểm`,
     speeds.length ? `tốc độ ghi nhận ${range(speeds)} km/h` : "không có số liệu tốc độ",
-    stat && stat.min_implied_kmh != null ? `ước tính giữa các điểm ${range([Number(stat.min_implied_kmh), Number(stat.max_implied_kmh)])} km/h` : "",
   ].filter(Boolean).join(" · ");
   return { rows, summary, refs: gps.flatMap((f) => f.source_refs ?? []) };
 }

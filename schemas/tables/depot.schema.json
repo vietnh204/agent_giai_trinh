@@ -78,19 +78,6 @@
       "default": null,
       "title": "Operational Status"
     },
-    "gps_recorded_at": {
-      "anyOf": [
-        {
-          "format": "date-time",
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Gps Recorded At"
-    },
     "source_ref": {
       "anyOf": [
         {

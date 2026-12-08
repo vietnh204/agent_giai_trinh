@@ -550,7 +550,7 @@ class JudgeAdapter:
 
         map_indices = [i for i, f in enumerate(found_facts) if f.source_table == "map_context"]
         keep_map_indices: set[int] | None = None
-        if len(map_indices) > 4:
+        if len(map_indices) > 3:
             q_lower = (query_text or "").lower()
             q_words = {w for w in re.findall(r"\w+", q_lower) if len(w) >= 2}
             matched_kws = [kw for kw in _MAP_RELEVANCE_KEYWORDS if kw in q_lower]
@@ -569,7 +569,7 @@ class JudgeAdapter:
                 return (is_active, kw_hits, word_hits)
 
             ranked = sorted(map_indices, key=_map_score, reverse=True)
-            keep_map_indices = set(ranked[:4])
+            keep_map_indices = set(ranked[:3])
 
         found_lines: list[str] = []
         for i, f in enumerate(found_facts):
@@ -706,7 +706,7 @@ class JudgeAdapter:
             "case_id": case_orm.case_id,
             "trip_id": case_orm.trip_id,
             "order_id": case_orm.order_id,
-            "account_id": case_orm.account_id,
+            "account_id": case_orm.driver_ref,
             "driver_ref": case_orm.driver_ref,
             "tenant_id": case_orm.tenant_id,
             "market": case_orm.market,
@@ -1009,16 +1009,16 @@ class JudgeAdapter:
             {
                 "type": "text",
                 "text": (
+                    "=== LOẠI VI PHẠM VÀ LÝ DO GIẢI TRÌNH CHUẨN ===\n"
+                    f"{reasons_section}\n\n"
+                    "=== QUY TẮC ÁP DỤNG (rule base) ===\n"
+                    f"{rules_text(violation_type)}\n\n"
                     "=== LỜI GIẢI TRÌNH CỦA TÀI XẾ ===\n"
                     f"{request.explanation_text}\n\n"
                     "=== LÝ DO GẮN CỜ (giả định của hệ thống, chưa chứng thực) ===\n"
                     f"{flag_reason or '(không có)'}\n\n"
                     "=== THỜI ĐIỂM VỤ VIỆC / CHUYẾN ===\n"
                     f"occurred_at={occurred_at} | violation_from={from_time} | violation_to={to_time} | flagged_at={flagged_at}\n\n"
-                    "=== LOẠI VI PHẠM VÀ LÝ DO GIẢI TRÌNH CHUẨN ===\n"
-                    f"{reasons_section}\n\n"
-                    "=== QUY TẮC ÁP DỤNG (rule base) ===\n"
-                    f"{rules_text(violation_type)}\n\n"
                     "=== DỮ LIỆU QUÉT TỪ DB (dữ liệu hệ thống, chưa kết luận) ===\n"
                     f"{self._format_scan_facts(scan_facts, query_text=f'{request.explanation_text} {flag_reason}')}\n\n"
                     "=== SYSTEM EVENTS ===\n"
@@ -1042,8 +1042,8 @@ class JudgeAdapter:
             vlm_max_tokens = 16384 if is_deepseek else 16000
             retry_max_tokens = 32768 if is_deepseek else 16000
         elif is_deepseek:
-            vlm_max_tokens = 1536
-            retry_max_tokens = 2048
+            vlm_max_tokens = 1024
+            retry_max_tokens = 1536
         else:
             vlm_max_tokens = max(self.settings.nim_max_tokens, 10240)
             retry_max_tokens = max(self.settings.nim_max_tokens, 12288)

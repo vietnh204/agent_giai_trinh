@@ -17,12 +17,27 @@ import { isGpsPingFact, toFactCard, toGpsLog, type FactCard, type GpsLog, type S
 
 interface LatLon { lat: number; lon: number }
 
+interface RuleEvidenceItem {
+  table: string;
+  label: string;
+  count: number;
+  summary: string;
+  lines: string[];
+  records?: Record<string, unknown>[];
+}
+
+interface RuleEvidence {
+  items: RuleEvidenceItem[];
+  empty_tables: { table: string; label: string }[];
+}
+
 interface Detail extends CaseHistoryData {
   case: { case_id: string; trip_id: string; driver_ref: string; occurred_at: string; flagged_at: string; flag_source: string; flag_reason: string; gps_availability: string; case_version?: number; status: string; violation_type?: string | null };
   trip: { started_at?: string; ended_at?: string; planned_dropoff?: LatLon; recorded_dropoff?: LatLon };
   events: { event_id: string; type: string; occurred_at: string; source: string; verification: string }[];
   explanation: { version?: number; text?: string; submitted_at?: string; evidence_ids?: string[] };
   policies: { clause_id: string; policy_id: string; title: string; text: string }[];
+  rule_evidence?: RuleEvidence | null;
   gps_points: { lat: string; lon: string }[];
   evidence: { evidence_id: string; mime_type: string; size_bytes: number; sha256: string; claimed_captured_at?: string | null; uploaded_at?: string; exists?: boolean }[];
   reviewer_decision: ReviewerDecision | null;
@@ -297,12 +312,16 @@ function FactItem({ fact }: { fact: ScanFact }) {
     );
   }
   const depot = text.match(/^System-verified depot visit at (.+)\.$/);
-  return (
-    <li className="rounded-lg border border-slate-100 px-2.5 py-1.5 text-xs text-slate-800 leading-relaxed">
-      {depot ? `Hệ thống xác minh đã ghé kho ${depot[1]}.` : text}
-      <RefChips refs={fact.source_refs} />
-    </li>
-  );
+  if (depot) {
+    return (
+      <li className="rounded-lg border border-slate-100 px-2.5 py-1.5 text-xs text-slate-800 leading-relaxed">
+        {`Hệ thống xác minh đã ghé kho ${depot[1]}.`}
+        <RefChips refs={fact.source_refs} />
+      </li>
+    );
+  }
+  // Ẩn các dòng văn bản thô (không có cấu trúc bảng/OCR/sự kiện) vì không được thiết kế cho UI và thường trùng lặp với thẻ dữ liệu.
+  return null;
 }
 
 // Các điểm GPS gộp thành một bảng theo thời gian (thay vì mỗi ping một thẻ): dễ so tốc độ giữa các mốc; dòng có cờ bất thường tô vàng.
@@ -321,8 +340,6 @@ function GpsLogCard({ log }: { log: GpsLog }) {
               <th className="py-1 pr-3 font-semibold">Thời điểm</th>
               <th className="py-1 pr-3 font-semibold">Lat, Long</th>
               <th className="py-1 pr-3 font-semibold">Tốc độ</th>
-              <th className="py-1 pr-3 font-semibold" title="Tính từ khoảng cách giữa hai điểm liên tiếp">Ước tính</th>
-              <th className="py-1 pr-3 font-semibold">Sai số</th>
               <th className="py-1 font-semibold min-w-[12rem]">Ghi chú</th>
             </tr>
           </thead>
@@ -332,8 +349,6 @@ function GpsLogCard({ log }: { log: GpsLog }) {
                 <td className="py-1 pr-3 font-mono text-slate-700 whitespace-nowrap">{r.time}</td>
                 <td className="py-1 pr-3 font-mono text-slate-700 whitespace-nowrap">{r.pos}</td>
                 <td className="py-1 pr-3 font-semibold text-slate-900 whitespace-nowrap">{r.speed === null ? "—" : r.speed === 0 ? "Đứng yên" : `${r.speed} km/h`}</td>
-                <td className="py-1 pr-3 text-slate-700 whitespace-nowrap">{r.implied === null ? "—" : `${r.implied} km/h`}</td>
-                <td className="py-1 pr-3 text-slate-700 whitespace-nowrap">{r.accuracy === null ? "—" : `±${r.accuracy} m`}</td>
                 <td className="py-1 text-amber-900 min-w-[12rem]">{r.flags.join(" · ")}</td>
               </tr>
             ))}
@@ -482,15 +497,11 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
   const dropoff = hasDropoff(c.violation_type);
   const deviation = dropoff && trip.planned_dropoff && trip.recorded_dropoff ? distanceKm(trip.planned_dropoff, trip.recorded_dropoff) : null;
   const gps = GPS_STATUS[c.gps_availability] ?? GPS_STATUS.MISSING;
-  const events = [...detail.events].sort((a, b) => (a.occurred_at ?? "").localeCompare(b.occurred_at ?? ""));
   const pill = STATUS_PILL[c.status] ?? STATUS_PILL.PENDING_REVIEW;
   const driverName = names[c.driver_ref] ?? c.driver_ref;
-  const policies = Object.values(
-    detail.policies.reduce<Record<string, { ids: string[]; title: string; text: string }>>((acc, p) => {
-      (acc[p.text] ??= { ids: [], title: p.title, text: p.text }).ids.push(p.clause_id);
-      return acc;
-    }, {})
-  );
+  const ruleEvidence = detail.rule_evidence;
+  const ruleItems = (ruleEvidence?.items ?? []).filter((item) => item.table !== "map_context");
+  const emptyTables = (ruleEvidence?.empty_tables ?? []).filter((t) => t.table !== "map_context");
   const outcome = OUTCOME_LABEL[ai?.assessment ?? ""];
   // Bảng không có bản ghi (NO_EVENT / SOURCE_ERROR / NOT_COLLECTED) không hiện ở FACTS: đã được liệt kê ở mục MISSING.
   const EMPTY_STATUS = ["NO_EVENT", "SOURCE_ERROR", "NOT_COLLECTED"];
@@ -555,20 +566,52 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
 
           <Section icon="warning" title="Nội dung vi phạm ghi nhận">
             <p className="text-lg font-bold text-on-surface">{cleanReason(c.flag_reason)}</p>
-            {policies.length > 0 && (
-              <div className="space-y-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-700">Quy chế áp dụng ({policies.length})</p>
-                {policies.map((p) => (
-                  <details key={p.text} className="rounded-lg bg-surface-container-low px-3 py-2 text-xs">
-                    <summary className="cursor-pointer flex flex-wrap items-center gap-1.5">
-                      <span className="px-2 py-0.5 rounded bg-primary-container/30 text-on-primary-container font-bold font-mono">{p.ids.join(" / ")}</span>
-                      <span className="font-semibold text-on-surface">{p.title.replace(/\s*\(bổ sung\)/i, "")}</span>
-                    </summary>
-                    <p className="mt-1.5 text-slate-700">{p.text}</p>
-                  </details>
-                ))}
-              </div>
-            )}
+            <div className="space-y-2">
+              {ruleItems.length > 0 ? (
+                <div className="space-y-1.5">
+                  {ruleItems.map((item) => {
+                    const defaultOpen =
+                      item.table !== "map_context" &&
+                      item.table !== "driver_gps_ping" &&
+                      item.lines.length > 1 &&
+                      item.lines.length <= 12;
+                    return (
+                      <details key={item.table} open={defaultOpen} className="rounded-lg bg-surface-container-low px-3 py-2 text-xs">
+                        <summary className="cursor-pointer flex flex-wrap items-baseline gap-2">
+                          <span className="px-2 py-0.5 rounded bg-primary-container/30 text-on-primary-container font-bold shrink-0">
+                            {item.label}{item.count > 1 ? ` · ${item.count}` : ""}
+                          </span>
+                          <span className="font-semibold text-on-surface leading-relaxed">{item.summary}</span>
+                        </summary>
+                        {item.lines.length > 0 && (
+                          <ul className="mt-2 pt-2 border-t border-slate-200/70 space-y-1 text-slate-700">
+                            {item.lines.map((line, idx) => (
+                              <li key={idx} className="flex items-start gap-2 leading-relaxed">
+                                <span className="mt-1.5 w-1.5 h-1.5 shrink-0 rounded-full bg-primary/70"></span>
+                                <span>{line}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </details>
+                    );
+                  })}
+                </div>
+              ) : emptyTables.length === 0 ? (
+                <p className="text-xs text-slate-600">Chưa có dữ liệu đối chiếu rule base cho hồ sơ này.</p>
+              ) : null}
+
+              {emptyTables.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] text-slate-600">
+                  <span>Không có bản ghi trong khung giờ:</span>
+                  {emptyTables.map((t) => (
+                    <span key={t.table} className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700">
+                      {t.label}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </Section>
 
           <Section icon="route" title="Dữ liệu đối soát & sơ đồ lộ trình">
@@ -585,21 +628,6 @@ export default function ReviewerCaseDetail({ caseId, reviewerName, names, onBack
               {dropoff && <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-red-500"></span>Điểm trả ghi nhận</span>}
               <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-full bg-[#00696e]"></span>Điểm GPS</span>
             </div>
-            {events.length > 0 && (
-              <ul className="space-y-1.5">
-                {events.map((e) => {
-                  const v = VERIFICATION[e.verification] ?? VERIFICATION.UNVERIFIED;
-                  return (
-                    <li key={e.event_id} className="flex flex-wrap items-center gap-2 text-xs rounded-lg border border-slate-100 px-3 py-1.5">
-                      <span className="font-mono text-slate-600">{formatDateTime(e.occurred_at)}</span>
-                      <span className="font-bold text-on-surface" title={e.type}>{EVENT_TYPE[e.type] ?? e.type}</span>
-                      <span className="text-slate-600">· {e.source}</span>
-                      <span className={`ml-auto px-2 py-0.5 rounded-full border font-semibold ${v.className}`}>{v.label}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
           </Section>
 
           <Section

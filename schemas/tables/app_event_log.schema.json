@@ -15,17 +15,8 @@
       "title": "Id"
     },
     "driver_ref": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "NULL với sự cố toàn nền tảng",
-      "title": "Driver Ref"
+      "title": "Driver Ref",
+      "type": "string"
     },
     "device_id": {
       "anyOf": [
@@ -52,7 +43,6 @@
       "title": "Trip Id"
     },
     "event_type": {
-      "description": "CRASH, API_ERROR, LAG, SYNC, PUSH, ACTION, PLATFORM_INCIDENT",
       "title": "Event Type",
       "type": "string"
     },
@@ -141,59 +131,10 @@
       ],
       "default": null,
       "title": "Network Type"
-    },
-    "incident_id": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Incident Id"
-    },
-    "incident_scope": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Incident Scope"
-    },
-    "incident_start": {
-      "anyOf": [
-        {
-          "format": "date-time",
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Incident Start"
-    },
-    "incident_end": {
-      "anyOf": [
-        {
-          "format": "date-time",
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "title": "Incident End"
     }
   },
   "required": [
+    "driver_ref",
     "event_type"
   ],
   "title": "AppEventLogRow",
