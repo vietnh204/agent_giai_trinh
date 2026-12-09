@@ -13,7 +13,7 @@ applicable policy clauses, then produces a *suggested* assessment
 from __future__ import annotations
 
 from backend.judge.adapter import JudgeAdapter, build_judge_adapter
-from backend.judge.converter import suggestion_to_assessment
+from backend.judge.converter import should_use_judge_suggestion, suggestion_to_assessment
 from backend.judge.scan_registry import (
     SCAN_REGISTRY,
     ScanResult,
@@ -37,6 +37,7 @@ from schemas.judge import (
 __all__ = [
     "JudgeAdapter",
     "build_judge_adapter",
+    "should_use_judge_suggestion",
     "suggestion_to_assessment",
     "SCAN_REGISTRY",
     "ScanResult",

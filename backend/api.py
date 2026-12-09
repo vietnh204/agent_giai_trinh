@@ -73,7 +73,7 @@ from backend.db.models import (
 from backend.db.repository import CaseRepository
 from backend.db import ticket_service, workflow
 from backend.db.data_importer import import_synthetic_data
-from backend.judge import build_judge_adapter, suggestion_to_assessment
+from backend.judge import build_judge_adapter, should_use_judge_suggestion, suggestion_to_assessment
 from backend.judge.rule_evidence import collect_rule_evidence
 from backend.judge.scan_registry import (
     evidence_requests, load_violation_catalog, resolve_reason, seed_violation_catalog, violation_entry, when_phrase,
@@ -465,12 +465,34 @@ def _run_ai_assessment(case_id: str) -> dict[str, Any]:
     judge_req._flag_reason = case.get("flag_reason", "")
     judge_resp = judge_adapter.evaluate(judge_req)
 
+    sug = judge_resp.suggestion if judge_resp else None
+    used_judge = should_use_judge_suggestion(judge_resp)
+    if used_judge:
+        logger.info(
+            "Judge evaluated case=%s used_judge=True outcome=%s confidence=%s parse_failed=%s has_raw=%s mode=%s",
+            case_id,
+            sug.suggested_outcome.value if sug and sug.suggested_outcome else None,
+            sug.confidence if sug else None,
+            getattr(sug, "_parse_failed", False) if sug else None,
+            bool(judge_resp and judge_resp.raw_vlm_response is not None),
+            sug.mode if sug else None,
+        )
+    else:
+        logger.warning(
+            "Judge fallback to baseline case=%s used_judge=False outcome=%s confidence=%s parse_failed=%s has_raw=%s mode=%s draft_preview=%r",
+            case_id,
+            sug.suggested_outcome.value if sug and sug.suggested_outcome else None,
+            sug.confidence if sug else None,
+            getattr(sug, "_parse_failed", False) if sug else None,
+            bool(judge_resp and judge_resp.raw_vlm_response is not None),
+            sug.mode if sug else None,
+            ((sug.draft_reasoning or "")[:300]) if sug else None,
+        )
+
     result = baseline
-    if judge_resp.suggestion and judge_resp.suggestion.suggested_outcome:
-        judge_conf = judge_resp.suggestion.confidence or 0.0
-        if judge_conf >= 0.5 and judge_resp.suggestion.suggested_outcome.value != baseline.get("assessment"):
-            analysis_id = f"DEMO_A_{case_id}_v{case.get('case_version', 1)}"
-            result = suggestion_to_assessment(judge_resp.suggestion, analysis_id)
+    if used_judge:
+        analysis_id = f"DEMO_A_{case_id}_v{case.get('case_version', 1)}"
+        result = suggestion_to_assessment(judge_resp.suggestion, analysis_id)
     result = {**result, "notes": baseline.get("notes", [])}  # lưu ý tất định của baseline đúng với cả kết quả judge
     # LLM đã thật sự trả lời (có phản hồi thô, đọc được JSON): danh sách thiếu của nó là kết quả, kể cả khi rỗng.
     llm_answered = judge_resp.raw_vlm_response is not None and not getattr(judge_resp.suggestion, "_parse_failed", False)

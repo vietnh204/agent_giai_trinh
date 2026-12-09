@@ -13,7 +13,7 @@ import {
 } from "@/lib/reviewer";
 import CaseHistory, { type CaseHistoryData } from "@/components/CaseHistory";
 import { distanceKm, EVENT_TYPE, GPS_STATUS, hasDropoff, RouteSketch, VERIFICATION } from "@/components/CaseDetailModal";
-import { isGpsPingFact, toFactCard, toGpsLog, type FactCard, type GpsLog, type ScanFact, type Tone } from "@/lib/factFormat";
+import { toFactCard, type FactCard, type ScanFact, type Tone } from "@/lib/factFormat";
 
 interface LatLon { lat: number; lon: number }
 
@@ -324,54 +324,12 @@ function FactItem({ fact }: { fact: ScanFact }) {
   return null;
 }
 
-// Các điểm GPS gộp thành một bảng theo thời gian (thay vì mỗi ping một thẻ): dễ so tốc độ giữa các mốc; dòng có cờ bất thường tô vàng.
-function GpsLogCard({ log }: { log: GpsLog }) {
-  return (
-    <li className="min-w-0 rounded-lg border border-slate-200 bg-white p-2.5 space-y-2 text-xs">
-      <div>
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Điểm GPS</p>
-        <p className="font-bold text-slate-900">Nhật ký GPS &amp; tốc độ</p>
-        <p className="font-medium text-slate-800 tabular-nums">{log.summary}</p>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="w-full text-left tabular-nums">
-          <thead>
-            <tr className="text-[11px] text-slate-600 border-b border-slate-200">
-              <th className="py-1 pr-3 font-semibold">Thời điểm</th>
-              <th className="py-1 pr-3 font-semibold">Lat, Long</th>
-              <th className="py-1 pr-3 font-semibold">Tốc độ</th>
-              <th className="py-1 font-semibold min-w-[12rem]">Ghi chú</th>
-            </tr>
-          </thead>
-          <tbody>
-            {log.rows.map((r, i) => (
-              <tr key={i} className={`border-b border-slate-100 last:border-0 ${r.flags.length ? "bg-amber-50" : ""}`}>
-                <td className="py-1 pr-3 font-mono text-slate-700 whitespace-nowrap">{r.time}</td>
-                <td className="py-1 pr-3 font-mono text-slate-700 whitespace-nowrap">{r.pos}</td>
-                <td className="py-1 pr-3 font-semibold text-slate-900 whitespace-nowrap">{r.speed === null ? "—" : r.speed === 0 ? "Đứng yên" : `${r.speed} km/h`}</td>
-                <td className="py-1 text-amber-900 min-w-[12rem]">{r.flags.join(" · ")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!!log.refs.length && (
-        <details>
-          <summary className="cursor-pointer list-none font-mono text-[10px] text-slate-500 hover:text-slate-700">Nguồn: {log.refs.length} bản ghi · bấm để xem</summary>
-          <p className="mt-1 font-mono text-[10px] text-slate-600 break-all">{log.refs.join(" · ")}</p>
-        </details>
-      )}
-    </li>
-  );
-}
-
 function FactList({ items }: { items?: ScanFact[] }) {
-  if (!items?.length) return <p className="text-xs text-slate-600">Không có mục nào.</p>;
-  const gps = toGpsLog(items);
+  const visible = (items ?? []).filter((f) => f.source_table !== "driver_gps_ping");
+  if (!visible.length) return <p className="text-xs text-slate-600">Không có mục nào.</p>;
   return (
     <ul className="space-y-1.5">
-      {gps && <GpsLogCard log={gps} />}
-      {items.filter((f) => !isGpsPingFact(f)).map((f, i) => <FactItem key={i} fact={f} />)}
+      {visible.map((f, i) => <FactItem key={i} fact={f} />)}
     </ul>
   );
 }

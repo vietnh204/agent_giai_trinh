@@ -58,7 +58,7 @@ from backend.loaders.common import DATA_DIR, read_jsonl  # noqa: E402
 from backend.ocr import build_adapter  # noqa: E402
 from backend.rag import PolicyRetriever  # noqa: E402
 from backend.chatbot_rag import ChatbotRAGPipeline  # noqa: E402
-from backend.judge import build_judge_adapter, suggestion_to_assessment  # noqa: E402
+from backend.judge import build_judge_adapter, should_use_judge_suggestion, suggestion_to_assessment  # noqa: E402
 from backend.baseline import assess_case  # noqa: E402
 from backend.tracing import (
     flush as tracing_flush,
@@ -544,8 +544,8 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
         )
         raise
 
-    # Step 5: Use baseline as primary; judge is advisory only.
-    # Only override baseline when judge is highly confident (>=0.8) AND disagrees.
+    # Step 5: Prefer JudgeAdapter whenever it returns a usable suggestion;
+    # fall back to baseline only when judge is unavailable or low-confidence.
     judge_mode = "baseline"
     judge_raw = None
     if judge_response.suggestion and judge_response.suggestion.suggested_outcome:
@@ -553,7 +553,7 @@ def _assessment_from_case(case_id: str, data_dir_name: str = "synthetic_100") ->
         judge_conf = judge_response.suggestion.confidence or 0.0
         baseline_outcome = baseline_assessment.get("assessment", "")
 
-        if judge_conf >= 0.8 and judge_outcome.value != baseline_outcome:
+        if should_use_judge_suggestion(judge_response):
             analysis_id = f"DEMO_A_{case_id}_v{case.get('case_version', 1)}"
             assessment = suggestion_to_assessment(judge_response.suggestion, analysis_id)
             judge_raw = judge_response.raw_vlm_response
