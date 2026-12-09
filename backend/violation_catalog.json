@@ -1270,7 +1270,9 @@
      "communication_log",
      "driver_gps_ping",
      "trip_route",
-     "support_case"
+     "support_case",
+     "vehicle_door_sensor",
+     "cabin_occupancy_sensor"
     ],
     "evidence": {
      "communication_log": "ảnh tin nhắn/ghi âm khách nhờ dừng đón thêm người quen hoặc ghé điểm phụ",
@@ -1286,7 +1288,9 @@
      "trip_offer",
      "trip_event",
      "delivery_order",
-     "policy_config"
+     "policy_config",
+     "vehicle_door_sensor",
+     "cabin_occupancy_sensor"
     ],
     "evidence": {
      "trip_offer": "ảnh chụp màn hình lời mời ghép chuyến/đơn do hệ thống điều phối",
@@ -1301,7 +1305,8 @@
      "driver_gps_ping",
      "map_context",
      "depot_repair_order",
-     "vehicle_door_sensor"
+     "vehicle_door_sensor",
+     "cabin_occupancy_sensor"
     ],
     "evidence": {
      "driver_gps_ping": "video camera hành trình cho thấy không đón thêm khách/đơn tại điểm dừng",

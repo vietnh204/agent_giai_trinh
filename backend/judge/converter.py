@@ -23,6 +23,7 @@ from schemas.judge import (
     JudgeImageObservation,
     JudgeOutcome,
     JudgePolicyRef,
+    JudgeResponse,
     JudgeSuggestion,
     JudgeUnverifiedClaim,
 )
@@ -143,7 +144,23 @@ def assessment_from_suggestion(
     return suggestion_to_assessment(suggestion, analysis_id)
 
 
+def should_use_judge_suggestion(
+    response: JudgeResponse | None,
+    min_confidence: float = 0.5,
+) -> bool:
+    """Return True when JudgeAdapter produced a usable suggestion to prefer over baseline."""
+    if response is None or response.suggestion is None or not response.suggestion.suggested_outcome:
+        return False
+    sug = response.suggestion
+    if getattr(sug, "_parse_failed", False):
+        return False
+    if sug.confidence is not None:
+        return sug.confidence >= min_confidence
+    return response.raw_vlm_response is not None
+
+
 __all__ = [
+    "should_use_judge_suggestion",
     "suggestion_to_assessment",
     "assessment_from_suggestion",
     "_map_outcome",

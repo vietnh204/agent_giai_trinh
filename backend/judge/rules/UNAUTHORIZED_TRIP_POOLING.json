@@ -1,16 +1,17 @@
 {
   "contradicted": [
     "[.3] Khai dừng do tắc đường/sự cố xe nhưng map_context trong khung giờ chuyến ghi giao thông bình thường (severity=LOW, không ùn tắc/tai nạn), không có depot_repair_order hay support_case sự cố, VÀ vehicle_door_sensor ghi cửa khoang khách (REAR_*) OPEN tại điểm dừng ngoài tuyến hoặc cabin_occupancy_sensor.passenger_count_est tăng.",
-    "trip_route deviation_metrics_json có distance_diff_pct ≥ 20% hoặc detour_segments ≥ 2, kèm ≥ 2 lần mở cửa REAR_* ở các điểm dừng khác nhau ngoài lộ trình, không có communication_log sender_role=CUSTOMER yêu cầu dừng → CONTRADICTED. support_case created_by=CUSTOMER khiếu nại ghép khách là bằng chứng củng cố, không bắt buộc.",
-    "[.2] Khai hệ thống tự ghép nhưng không có trip_offer/trip_event ghép chuyến do SYSTEM trong cùng khung giờ."
+    "trip_route deviation_metrics_json có distance_diff_pct ≥ 20% hoặc detour_segments ≥ 2, kèm vehicle_door_sensor ghi ≥ 2 lần mở cửa REAR_* ở các điểm dừng khác nhau ngoài lộ trình hoặc cabin_occupancy_sensor.passenger_count_est tăng thêm ≥ 1 người, không có communication_log sender_role=CUSTOMER yêu cầu dừng → CONTRADICTED. support_case created_by=CUSTOMER khiếu nại ghép khách là bằng chứng củng cố, không bắt buộc.",
+    "[.2] Khai hệ thống tự ghép nhưng không có trip_offer/trip_event ghép chuyến do SYSTEM trong cùng khung giờ.",
+    "[.1] Tài xế khai chỉ dừng nhanh việc riêng (mua đồ/cà phê/chờ khách) và phủ nhận ghép khách, nhưng tại điểm dừng vehicle_door_sensor ghi mở cửa khoang khách (REAR_*) VÀ cabin_occupancy_sensor.passenger_count_est tăng thêm ≥ 1 người (có người mới lên xe), không có communication_log sender_role=CUSTOMER hoặc support_case outcome=CUSTOMER_CONFIRMED xác nhận đón người đi cùng → CONTRADICTED (kể cả khi lệch lộ trình nhỏ)."
   ],
   "supported": [
     "[.1] communication_log sender_role=CUSTOMER trước điểm dừng yêu cầu dừng đón người đi cùng/ghé việc riêng, hoặc support_case outcome=CUSTOMER_CONFIRMED; điểm dừng khớp yêu cầu và distance_diff_pct ≤ 15%.",
     "[.2] trip_offer/trip_event cho thấy chuyến/đơn ghép do hệ thống điều phối (actor=SYSTEM) và policy_config cho phép ghép.",
-    "[.3] map_context ùn tắc/tai nạn severity ≥ MEDIUM hiệu lực tại điểm dừng, hoặc depot_repair_order/support_case sự cố xe cùng khung giờ; vehicle_door_sensor không ghi mở cửa khoang khách."
+    "[.3] map_context ùn tắc/tai nạn severity ≥ MEDIUM hiệu lực tại điểm dừng, hoặc depot_repair_order/support_case sự cố xe cùng khung giờ; vehicle_door_sensor không ghi mở cửa khoang khách và cabin_occupancy_sensor.passenger_count_est không tăng."
   ],
   "insufficient": [
-    "Lệch lộ trình nhỏ (distance_diff_pct < 10%, detour_segments ≤ 1), một lần dừng ≤ 5 phút có mở cửa sau, không có communication_log của khách, không có support_case khiếu nại hay xác nhận.",
+    "Lệch lộ trình nhỏ (distance_diff_pct < 10%, detour_segments ≤ 1), một lần dừng ≤ 5 phút có mở cửa sau nhưng cabin_occupancy_sensor.passenger_count_est không tăng (hoặc thiếu dữ liệu cabin_occupancy_sensor), không có communication_log của khách, không có support_case khiếu nại hay xác nhận.",
     "Chỉ có điểm dừng trên driver_gps_ping, thiếu vehicle_door_sensor/cabin_occupancy_sensor và không có khiếu nại khách."
   ]
 }
